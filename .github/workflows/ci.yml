@@ -93,7 +93,7 @@ jobs:
     timeout-minutes: 10
     env:
       REPORT_ROOT: /srv/allure-reports/tonari
-      REPORT_BASE_URL: https://ci.leorxx.xyz/reports/tonari
+      REPORT_BASE_URL: https://ci.leorxx.com/reports/tonari
     steps:
       # Self-hosted workspaces persist between runs.
       - name: Clean workspace
