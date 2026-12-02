@@ -74,6 +74,6 @@
 - 源码层 `PRODUCT_BUNDLE_IDENTIFIER` 保持 `com.leo.tonari.native`（免费证书调试用）。
 - 正式包用项目自己的 `tools/sign-ipa.sh` 重签 Release 产物的 .app，不用公共的 `ios-resign` skill。证书材料放仓库 `证书/证书_*/`（已 gitignore），Team ID 与 Bundle ID 从描述文件读，Info.plist 的 Bundle ID 改成描述文件锁定的那个，产物为同目录 `Tonari-signed.ipa`。证书、Team 与正式版 Bundle ID 记在本地记忆，不写入版本库。
 - 重签只写 App 用到的 entitlements（当前多一项 Siri，给锁屏播放建议用）：描述文件带的其余付费能力声明了不用会破坏文件导入。新用到系统能力时同步加进脚本；描述文件是 explicit App ID，App 扩展签不了，只能在 App 内实现。
-- GitHub Release 发未签名 ipa，由 `.github/workflows/release.yml` 自动发布：改 `MARKETING_VERSION` 提交推送后，打带说明的 tag `git tag -a v<版本> -m "<更新说明>"` 并推送。tag 说明写中英两份更新（`## 更新` / `## What's new`），workflow 不签名构建、打包 `Tonari-<版本>-unsigned.ipa`，Release 说明 = tag 说明 + `.github/release-notes.md`（安装说明，自动填版本号与 SHA-256）。tag 与 `MARKETING_VERSION` 不一致或不是带说明的 tag 时失败。不要上传 `Tonari-signed.ipa`。
+- GitHub Release 发未签名 ipa，由 `.github/workflows/release.yml` 自动发布：改 `MARKETING_VERSION` 提交推送后，把更新说明写进文件，打带说明的 tag `git tag -a v<版本> -F <说明文件> --cleanup=verbatim` 并推送（git tag 默认删掉 `#` 开头的行，不加 `--cleanup=verbatim` 标题会丢）。tag 说明写中英两份更新（`## 更新` / `## What's new`），workflow 不签名构建、打包 `Tonari-<版本>-unsigned.ipa`，Release 说明 = tag 说明 + `.github/release-notes.md`（安装说明，自动填版本号与 SHA-256）。tag 与 `MARKETING_VERSION` 不一致或不是带说明的 tag 时失败。不要上传 `Tonari-signed.ipa`。
 - `p12`、`mobileprovision`、`证书_*` 目录永远不要进版本库。
 - 发版验收重点检查文件 App 导入文件夹时“打开”按钮有反应；签名 entitlements 配错最容易破坏这个功能。
