@@ -34,7 +34,9 @@ ASMR/  ← pick this to import 3 works
     └── RJ01234569 Title/
 ```
 
-Folders on 115, Google Drive and WebDAV follow the same rules: open the folder in the 浏览 (Browse) tab and tap 导入此文件夹 (Import This Folder). Works already in the library are skipped, so after adding new works to a folder, just import it again.
+Folders on 115, Google Drive, Baidu Netdisk and WebDAV follow the same rules: open the folder in the 浏览 (Browse) tab and tap 导入此文件夹 (Import This Folder). Works already in the library are skipped, so after adding new works to a folder, just import it again.
+
+To sign out of 115, Google Drive or Baidu Netdisk, swipe left on it or long-press it in the 浏览 (Browse) tab and tap 退出登录 (Sign Out), or sign out from its page in Settings.
 
 ## Signing in to Google Drive
 
@@ -43,6 +45,15 @@ Tap Google 云端硬盘 (Google Drive) in the 浏览 (Browse) tab, or 登录 Goo
 - The sign-in page warns that Google hasn't verified this app: tap Advanced, then Go to Tonari (unsafe). Reading a whole Drive requires a paid security review by Google, which this personal project has not gone through.
 - From mainland China you need a proxy; otherwise the app reports that it cannot reach Google.
 - To browse and import a folder someone shared with you, add a shortcut to it in My Drive.
+
+## Signing in to Baidu Netdisk
+
+Tap 百度网盘 (Baidu Netdisk) in the 浏览 (Browse) tab, or 登录百度网盘 (Sign In to Baidu Netdisk) under 设置 → 百度网盘 (Settings → Baidu Netdisk). The page shows an authorization code and a QR code:
+
+- Tap 在本机授权 (Authorize on This Device), sign in on the Baidu page that opens and approve access;
+- or scan the QR code with another device and approve on the page it opens.
+
+Tonari finishes signing in once you approve. The code is valid for 5 minutes; when it expires, tap 刷新授权码 (Refresh Code). Tonari only reads files and never changes or uploads anything. Streaming and download speeds depend on the limits Baidu sets for your membership level. Signing out of Baidu Netdisk also clears the Baidu account sign-in on the approval page, so you can sign in with another account next time.
 
 ## Inside a work and subtitles
 
@@ -67,5 +78,5 @@ RJ01234567 Title/
 
 ## Backups and re-signing
 
-- A backup folder holds credentials in plain text (115 cookie, Google sign-in token, WebDAV passwords, LLM API keys). Keep it private.
+- A backup folder holds credentials in plain text (115 cookie, Google and Baidu sign-in tokens, WebDAV passwords, LLM API keys). Keep it private.
 - A new signing certificate or Bundle ID makes a different app, and data does not carry over: export a backup from the old app and restore it in the new one. After restoring, import each local folder again to re-grant access.

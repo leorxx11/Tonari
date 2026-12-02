@@ -19,6 +19,8 @@ public enum AppEvents {
         case reauth
         /// Sign in to Google Drive again.
         case gdriveReauth
+        /// Sign in to Baidu Netdisk again.
+        case baiduReauth
         /// Sign in to DLsite again.
         case dlsiteLogin
         /// Open the backup page.

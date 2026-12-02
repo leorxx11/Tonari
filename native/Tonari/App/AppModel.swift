@@ -12,6 +12,8 @@ enum Route: Hashable {
     case p115Login
     case p115Settings
     case gdriveSettings
+    case baiduLogin
+    case baiduSettings
     case webdavServers
     /// Nil adds a new server.
     case webdavServer(String?)
@@ -149,6 +151,15 @@ final class AppModel {
         tab = .browse
     }
 
+    /// Opens Baidu Netdisk where the user left off, or its login when
+    /// signed out.
+    func openBaidu() {
+        browsePath = NavigationPath(
+            BaiduClient.shared.loginState == .loggedIn ? BrowseLocation.routes(BrowseLocation.baiduRoot) : [Route.baiduLogin]
+        )
+        tab = .browse
+    }
+
     /// Opens a WebDAV server where the user left off.
     func openWebdav(_ server: WebdavServer) {
         browsePath = NavigationPath(BrowseLocation.routes(server.root))
@@ -222,6 +233,8 @@ extension View {
             case .p115Login: P115LoginView()
             case .p115Settings: P115SettingsView()
             case .gdriveSettings: GDriveSettingsView()
+            case .baiduLogin: BaiduLoginView()
+            case .baiduSettings: BaiduSettingsView()
             case .webdavServers: WebdavServersView()
             case .webdavServer(let id): WebdavServerEditView(serverId: id)
             case .playbackSettings: PlaybackSettingsView()

@@ -1,8 +1,8 @@
 import Foundation
 import GRDB
 
-/// A video the player can open, wherever it came from: a 115, WebDAV or
-/// Google Drive file (browsed, in the library or in the history) or one
+/// A video the player can open, wherever it came from: a 115, WebDAV,
+/// Google Drive or Baidu file (browsed, in the library or in the history) or one
 /// imported from Files. Ids match the Flutter build, so history, library rows
 /// and covers line up.
 public struct PlayableVideo: Sendable, Hashable, Identifiable {
@@ -10,14 +10,14 @@ public struct PlayableVideo: Sendable, Hashable, Identifiable {
     public static let localSourceName = "本地导入"
 
     public let id: String
-    /// `p115`, `webdav`, `gdrive`, `local` (copied into Documents) or
+    /// `p115`, `webdav`, `gdrive`, `baidu`, `local` (copied into Documents) or
     /// `folder` (inside a work's imported folder).
     public let sourceKind: String
     public let sourceId: String
     public let sourceName: String
     /// The 115 file id (the pickcode for one met in a work), the WebDAV
-    /// server path, the Drive file id, a path relative to Documents for
-    /// imports, or the absolute path inside a folder.
+    /// server path, the Drive file id, the Baidu fs_id, a path relative to
+    /// Documents for imports, or the absolute path inside a folder.
     public let path: String
     public let fileName: String
     public let pickcode: String?
@@ -81,6 +81,19 @@ public struct PlayableVideo: Sendable, Hashable, Identifiable {
         self.size = size
     }
 
+    /// A video in a work imported from Baidu; the id matches the same file
+    /// browsed on Baidu.
+    public init(baiduFsId fsId: String, fileName: String, size: Int?) {
+        id = "baidu:\(fsId)"
+        sourceKind = RemoteKind.baidu.rawValue
+        sourceId = BaiduClient.sourceId
+        sourceName = BaiduClient.sourceName
+        path = fsId
+        self.fileName = fileName
+        pickcode = nil
+        self.size = size
+    }
+
     /// A video inside a work's imported folder, played where it lies.
     public init(folder: ImportedFolder, filePath: String, fileName: String, size: Int?) {
         id = "folder:\(folder.id):\(filePath)"
@@ -118,7 +131,7 @@ public struct PlayableVideo: Sendable, Hashable, Identifiable {
 
     /// The video a history entry played, when it is one this build can open.
     public init?(history entry: PlayHistoryEntry) {
-        guard entry.kind == "video", let sourceKind = entry.sourceKind, ["p115", "webdav", "gdrive", "local", "folder"].contains(sourceKind),
+        guard entry.kind == "video", let sourceKind = entry.sourceKind, ["p115", "webdav", "gdrive", "baidu", "local", "folder"].contains(sourceKind),
               let sourceId = entry.sourceId, let path = entry.path, let fileName = entry.fileName
         else { return nil }
         id = entry.id

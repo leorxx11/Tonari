@@ -31,7 +31,7 @@
 
 ## 项目背景
 
-- Tonari 是 iOS 端 ASMR 播放器，按 DLsite RJ 编号组织作品，支持本地导入与云端片库（115 网盘、Google 云端硬盘、WebDAV）。
+- Tonari 是 iOS 端 ASMR 播放器，按 DLsite RJ 编号组织作品，支持本地导入与云端片库（115 网盘、Google 云端硬盘、百度网盘、WebDAV）。
 - 技术栈：Swift 6 + SwiftUI（UIKit 补位）、GRDB、SwiftSoup、mdk-sdk（视频），iOS 26.1+，iPhone 优先。
 - 显示名 `Tonari`。仓库公开，MIT 许可。使用说明 `docs/USAGE.md`，需求与设计 `docs/REQUIREMENTS.md`，排期与实现要点 `docs/PLAN.md`，界面示意 `docs/design/`；功能变化时同步更新 `docs/REQUIREMENTS.md` 与 README 的功能列表，导入、字幕规则变化时同步更新使用说明；README 与使用说明都是中英两份。
 - UI 对标 Apple Music / iOS 26 原生组件。
@@ -44,7 +44,7 @@
 - 不做 Share Extension / Widget / Action Extension。
 - LLM 用途：作品标题、简介、曲目名翻译；不做字幕翻译，新用途先问。
 - DLsite 在线：发现（排行 / 人气 / 新作 / 特价 / 搜索，固定用户账号默认条件：男性向、同人、音声、日中文及无语言限制）、在线作品详情与 chobit 试听、DLsite 网页登录（只存 Cookie 与登录页 UA）、账号愿望单、本地待入库；不做购买。
-- 云存储：WebDAV 直连 + 115 网盘 cookie 扫码登录 + Google Drive 官方 API（只读，未验证正式版）；百度网盘开放平台接入中；115 OpenAPI、Alist 中间层已弃。
+- 云存储：WebDAV 直连 + 115 网盘 cookie 扫码登录 + Google Drive 官方 API（只读，未验证正式版）+ 百度网盘开放平台（设备码登录，密钥在 gitignore 的 `native/Config/Secrets.xcconfig`，CI 从仓库 Secrets 写入）；115 OpenAPI、Alist 中间层已弃。
 - 远程作品走快照式导入，远程目录结构按“根目录 -> RJ 子目录”处理。
 
 ## 工程结构
@@ -74,6 +74,6 @@
 - 源码层 `PRODUCT_BUNDLE_IDENTIFIER` 保持 `com.leo.tonari.native`（免费证书调试用）。
 - 正式包用项目自己的 `tools/sign-ipa.sh` 重签 Release 产物的 .app，不用公共的 `ios-resign` skill。证书材料放仓库 `证书/证书_*/`（已 gitignore），Team ID 与 Bundle ID 从描述文件读，Info.plist 的 Bundle ID 改成描述文件锁定的那个，产物为同目录 `Tonari-signed.ipa`。证书、Team 与正式版 Bundle ID 记在本地记忆，不写入版本库。
 - 重签只写 App 用到的 entitlements（当前多一项 Siri，给锁屏播放建议用）：描述文件带的其余付费能力声明了不用会破坏文件导入。新用到系统能力时同步加进脚本；描述文件是 explicit App ID，App 扩展签不了，只能在 App 内实现。
-- GitHub Release 发未签名 ipa，由 `.github/workflows/release.yml` 自动发布：改 `MARKETING_VERSION` 提交推送后，把更新说明写进文件，打带说明的 tag `git tag -a v<版本> -F <说明文件> --cleanup=verbatim` 并推送（git tag 默认删掉 `#` 开头的行，不加 `--cleanup=verbatim` 标题会丢）。tag 说明写中英两份更新（`## 更新` / `## What's new`），workflow 不签名构建、打包 `Tonari-<版本>-unsigned.ipa`，Release 说明 = tag 说明 + `.github/release-notes.md`（安装说明，自动填版本号与 SHA-256）。tag 与 `MARKETING_VERSION` 不一致或不是带说明的 tag 时失败。不要上传 `Tonari-signed.ipa`。
-- `p12`、`mobileprovision`、`证书_*` 目录永远不要进版本库。
+- GitHub Release 发未签名 ipa，由 `.github/workflows/release.yml` 自动发布：改 `MARKETING_VERSION` 提交推送后，把更新说明写进文件，打带说明的 tag `git tag -a v<版本> -F <说明文件> --cleanup=verbatim` 并推送（git tag 默认删掉 `#` 开头的行，不加 `--cleanup=verbatim` 标题会丢）。tag 说明写中英两份更新（`## 更新` / `## What's new`），workflow 先从仓库 Secrets（`BAIDU_APP_KEY` / `BAIDU_SECRET_KEY`）写出 `Secrets.xcconfig`，再不签名构建、打包 `Tonari-<版本>-unsigned.ipa`，Release 说明 = tag 说明 + `.github/release-notes.md`（安装说明，自动填版本号与 SHA-256）。tag 与 `MARKETING_VERSION` 不一致或不是带说明的 tag 时失败。不要上传 `Tonari-signed.ipa`。
+- `p12`、`mobileprovision`、`证书_*` 目录、`native/Config/Secrets.xcconfig` 永远不要进版本库；密钥不要打印到输出。
 - 发版验收重点检查文件 App 导入文件夹时“打开”按钮有反应；签名 entitlements 配错最容易破坏这个功能。

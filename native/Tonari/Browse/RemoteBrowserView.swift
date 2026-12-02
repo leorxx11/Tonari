@@ -262,6 +262,8 @@ struct RemoteBrowserView: View {
                     NavigationLink("重新登录", value: Route.p115Login)
                 } else if error as? GDriveError == .authExpired || error as? GDriveError == .notLoggedIn {
                     NavigationLink("重新登录", value: Route.gdriveSettings)
+                } else if error as? BaiduError == .authExpired || error as? BaiduError == .notLoggedIn {
+                    NavigationLink("重新登录", value: Route.baiduLogin)
                 } else if error as? WebdavError == .unauthorized {
                     NavigationLink("编辑服务器", value: Route.webdavServer(current.sourceId))
                 } else {
@@ -302,6 +304,9 @@ enum BrowseLocation {
     static let p115Root = RemoteEntry(id: "0", path: "0", name: P115Client.sourceName, kind: .folder, sourceId: P115Client.sourceId)
     static let gdriveRoot = RemoteEntry(
         id: GDriveClient.rootId, path: GDriveClient.rootId, name: GDriveClient.sourceName, kind: .folder, sourceId: GDriveClient.sourceId
+    )
+    static let baiduRoot = RemoteEntry(
+        id: BaiduClient.rootPath, path: BaiduClient.rootPath, name: BaiduClient.sourceName, kind: .folder, sourceId: BaiduClient.sourceId
     )
 
     private struct Stored: Codable {

@@ -4,7 +4,7 @@
 
 ## 1. 定位
 
-iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单位组织音视频。音源可以在手机本地，也可以放在 115 网盘、Google 云端硬盘或 WebDAV 服务器上；元数据从 DLsite 抓取，标题、简介、曲目名可用自己配置的 LLM 翻译成中文。
+iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单位组织音视频。音源可以在手机本地，也可以放在 115 网盘、Google 云端硬盘、百度网盘或 WebDAV 服务器上；元数据从 DLsite 抓取，标题、简介、曲目名可用自己配置的 LLM 翻译成中文。
 
 ## 2. 范围与约束
 
@@ -20,7 +20,7 @@ iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单
 - **音频**：AVPlayer + AVAudioSession
 - **视频**：mdk-sdk，自写 Swift 封装，外部 Metal 渲染
 - **网络 / 解析**：URLSession；HTML 用 SwiftSoup；WebDAV 自写 PROPFIND
-- **凭据**：Keychain（115 Cookie、Google refresh token、WebDAV 密码、LLM API Key）
+- **凭据**：Keychain（115 Cookie、Google refresh token、百度 token、WebDAV 密码、LLM API Key）
 - **工程**：纯逻辑放 SPM 包 `TonariCore`，可在 macOS 上 `swift test`
 
 ### 2.3 不做
@@ -35,7 +35,7 @@ iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单
 
 ### 3.1 资料库与导入
 
-- **导入来源**：文件 App 里选的本地文件夹（security-scoped bookmark）、115 网盘目录、Google 云端硬盘目录、WebDAV 目录。入口在资料库右上角 ＋；在「浏览」Tab 里也能直接导入远程目录。
+- **导入来源**：文件 App 里选的本地文件夹（security-scoped bookmark）、115 网盘目录、Google 云端硬盘目录、百度网盘目录、WebDAV 目录。入口在资料库右上角 ＋；在「浏览」Tab 里也能直接导入远程目录。
 - **作品识别**：文件夹名含 `RJ` + 6–8 位数字即为一部作品。所选文件夹本身、子文件夹、孙文件夹（如 合集 → 系列 → RJxxx）都会识别，作品内部递归扫描、不限深度。
 - **文件分类**按扩展名：音频（wav / mp3 / flac / m4a / ogg / opus / aac）、视频（mp4 / mkv / mov / m4v / webm / ts）、图片、字幕（srt / lrc / vtt / ass / ssa）、文本（txt / md / html）、PDF。
 - **快照式导入**：导入时记下文件清单，之后不自动同步。重扫默认跳过已导入的作品，单部作品可在详情页「重新扫描」。
@@ -80,7 +80,7 @@ iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单
 ### 3.6 视频
 
 - mdk-sdk 解码，支持 MKV / HEVC / 10-bit 等 AVPlayer 放不了的格式。
-- 来源：作品内的视频、115 / Google 云端硬盘 / WebDAV 浏览时直接打开、从文件 App 导入；视频库单独展示。
+- 来源：作品内的视频、115 / Google 云端硬盘 / 百度网盘 / WebDAV 浏览时直接打开、从文件 App 导入；视频库单独展示。
 - 播放页始终全屏黑底，控制条 3 秒无操作后隐藏。横屏时横向滑动拖进度、抬手才跳转（对流播友好）；竖屏只用进度条，下滑缩回迷你播放栏。双击左右半屏快退 / 快进。
 - 按文件记进度；停在最后 10 秒以内的下次从头播放。后台暂停超过 10 分钟释放播放器。
 - 不做竖屏内嵌播放和视频画中画。
@@ -91,7 +91,9 @@ iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单
 
 - **115 网盘**：TV 端二维码扫码登录拿 Cookie（115 OpenAPI 已对个人开发者关停）。请求串行、间隔不少于 1.2 秒，子文件夹不预读内容，以免触发风控。播放时把签名直链和请求头（登录 Cookie、防盗链 Cookie、Referer）直接交给播放器，不经本地代理。音频直链在过期前 2 分钟重取，播放中出错或卡住时重取一次。
 - **Google 云端硬盘**：iOS OAuth 客户端，系统网页登录（`ASWebAuthenticationSession` + PKCE，无 client secret），只申请 `drive.readonly`；Google 项目是「正式版、未验证」，登录页有未验证警告，项目终身 100 个用户上限。Keychain 只存 refresh token，access token（1 小时）放内存，提前 5 分钟刷新。目录按文件夹 id 列，根目录是「我的云端硬盘」，快捷方式按目标处理，Google 文档等原生文件不显示。播放用 `files/<id>?alt=media` 加 `Authorization: Bearer` 头直连，链接随 token 过期，复用音频过期重取。国内需要代理，连不上时提示检查网络或代理。暂不支持离线下载。
+- **百度网盘**：开放平台应用（个人使用），设备码登录：显示授权码和二维码，「在本机授权」用 App 内浏览器打开带授权码的百度授权页，或另一台设备扫码，轮询到授权后把 access / refresh token 存 Keychain；access token 30 天，到期前一天用 refresh token 换新（会换发新 refresh token）。AppKey / SecretKey 不进仓库，放 gitignore 的 `Secrets.xcconfig`，经 Info.plist 读取，缺失时提示没有配置密钥。目录按路径列（`xpan/file?method=list`），文件按 fs_id 记录（改名移动不变）。播放先用 `filemetas` 取 dlink，带 access token 发 HEAD 不跟随跳转拿到 CDN 直链交给播放器；百度 CDN 签名绑定请求 dlink 时的 User-Agent，所以所有请求和播放器都用 `pan.baidu.com`。链接 8 小时有效，复用音频过期重取。速度受账号会员等级限速。退出登录时一并清掉 App 内浏览器的网站数据，否则下次授权页会以原账号自动通过，换不了账号。暂不支持离线下载。
 - **WebDAV**：标准 PROPFIND，只支持 Basic 认证，密码存 Keychain；文件 URL 加 `Authorization` 头直连播放，链接不过期。http 服务器依赖 ATS 例外（`NSAllowsArbitraryLoads`）。
+- **退出登录**：「浏览」里左滑或长按已登录的 115 / Google / 百度网盘，或在设置里对应页面退出；退出后忘掉上次浏览位置（下个账号未必有那个目录）。
 - **播放失败时**对来源做一次探测，连不上或认证失败就点名该服务器，并记入消息。
 - **115 离线下载**：作品可「下载到本机」，下载当前曲目目录（音频 + 字幕），用后台 `URLSession`，App 被挂起或退出也能继续；播放与冷启动恢复优先用本地文件。文件存在 `Documents/offline/<RJ>/`，不进备份。
 
@@ -111,7 +113,7 @@ iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单
 
 - **备份与恢复**：导出为一个文件夹，含数据库、图片目录、偏好（`prefs.json`）和 Keychain 凭据（`secrets.json`，明文，需自行妥善保管）。恢复在下次启动时生效。可恢复 Flutter 版备份并自动迁移；原生版备份不能恢复到 Flutter 版。
 - **备份提醒**：上次备份超过 30 天时在消息里提醒。侧载签名换证书时数据会丢，备份是唯一的保底。
-- **消息**：后台失败（导入、元数据、115 / Google 登录失效等）和耗时任务的结果；设置齿轮上显示未读数。
+- **消息**：后台失败（导入、元数据、115 / Google / 百度登录失效等）和耗时任务的结果；设置齿轮上显示未读数。
 - **存储空间**：仿 iPhone 储存空间页，可清理能重新下载的缓存，管理离线下载。
 - **诊断日志**：手动开启的 JSONL 事件日志，可导出反馈问题。
 - **崩溃报告**：通过 MetricKit 收集崩溃和卡死诊断，下次启动时写入消息与诊断日志。
@@ -135,7 +137,7 @@ App Intents：继续收听、播放作品、随机播放、睡眠定时、打开
 | 实现 | 原生 Swift 6 + SwiftUI（2026-09 起；Flutter 版归档） |
 | 数据库 | GRDB，沿用 Flutter 版 Drift schema |
 | 音频 / 视频 | AVPlayer / mdk-sdk |
-| 云存储 | WebDAV 直连 + 115 Cookie 登录直连 + Google Drive API（只读）；115 OpenAPI、Alist 中间层、本地流播代理都已放弃 |
+| 云存储 | WebDAV 直连 + 115 Cookie 登录直连 + Google Drive API（只读）+ 百度网盘开放平台；115 OpenAPI、Alist 中间层、本地流播代理都已放弃 |
 | 后端 / 同步 | 无后端，纯客户端，不做云同步 |
 | LLM 协议 | OpenAI 兼容 |
 | 分发 | Releases 发布未签名 ipa，自行签名侧载，不上架 |

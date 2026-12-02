@@ -259,6 +259,7 @@ final class VideoController: SleepTarget {
                 : try await P115Client.shared.resolve(pickcode: video.pickcode!)
         case .webdav: try database.webdavClient(video.sourceId).media(video.path)
         case .gdrive: try await GDriveClient.shared.media(video.path)
+        case .baidu: try await BaiduClient.shared.media(video.path)
         }
         return (media.url.absoluteString, media.headers, media.expiresAt)
     }
@@ -330,7 +331,7 @@ final class VideoController: SleepTarget {
             return
         }
         offersTranscode = error is VideoError && video?.isP115 == true && !usesTranscode
-        errorMessage = error is P115Error || error is WebdavError || error is GDriveError || error is VideoError
+        errorMessage = error is P115Error || error is WebdavError || error is GDriveError || error is BaiduError || error is VideoError
             ? error.localizedDescription : "无法播放：\(error.localizedDescription)"
     }
 

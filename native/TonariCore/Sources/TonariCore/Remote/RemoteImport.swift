@@ -3,7 +3,7 @@ import GRDB
 
 /// Imports RJ works from a remote folder. Tracks store the file's handle as
 /// their path (115: the pickcode, WebDAV: the server path, Google Drive: the
-/// file id) and works the path of their folder, which is all playback and
+/// file id, Baidu: the fs_id) and works the path of their folder, which is all playback and
 /// rescans need.
 public struct RemoteImport: Sendable {
     /// (works found so far, the work being scanned)

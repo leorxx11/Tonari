@@ -102,8 +102,6 @@ public final class MDKPlayer: @unchecked Sendable {
         }
     }
 
-    /// FFmpeg only honours a caller User-Agent that follows a line break, so
-    /// callers must not put User-Agent first.
     public func setHTTPHeaders(_ headers: [(name: String, value: String)]) {
         setProperty("avio.headers", headers.map { "\($0.name): \($0.value)\r\n" }.joined())
     }

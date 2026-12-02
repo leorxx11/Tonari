@@ -64,6 +64,7 @@ struct VideoLibraryView: View {
                         .disabled(model.tasks.isBusy)
                     Button("从 115 添加", systemImage: "icloud") { model.openP115() }
                     Button("从 Google 云端硬盘添加", systemImage: "cloud") { model.openGDrive() }
+                    Button("从百度网盘添加", systemImage: "externaldrive.badge.icloud") { model.openBaidu() }
                 }
                 Section("排序") {
                     ForEach(VideoSortField.allCases, id: \.self) { field in

@@ -11,7 +11,7 @@ struct GDriveSettingsView: View {
     @State private var state = RemoteLoginState.loggedOut
     @State private var signingIn = false
     @State private var failure: String?
-    @State private var confirmingLogout = false
+    @State private var loggingOut: RemoteAccount?
 
     var body: some View {
         List {
@@ -23,7 +23,7 @@ struct GDriveSettingsView: View {
             }
             Section {
                 if state == .loggedIn {
-                    Button("退出 Google 登录", role: .destructive) { confirmingLogout = true }
+                    Button("退出 Google 登录", role: .destructive) { loggingOut = .gdrive }
                 } else {
                     Button(signingIn ? "正在登录…" : "登录 Google") { Task { await signIn() } }
                         .disabled(signingIn)
@@ -44,15 +44,8 @@ struct GDriveSettingsView: View {
         } message: {
             Text(failure ?? "")
         }
-        .alert("退出登录", isPresented: $confirmingLogout) {
-            Button("取消", role: .cancel) {}
-            Button("退出", role: .destructive) {
-                try! GDriveAuth().logout()
-                BrowseLocation.forget(GDriveClient.sourceId)
-                state = GDriveClient.shared.loginState
-            }
-        } message: {
-            Text("将清除本机保存的 Google 登录信息。需要时可重新登录。")
+        .logoutConfirmation($loggingOut) {
+            state = GDriveClient.shared.loginState
         }
     }
 

@@ -15,7 +15,7 @@ Your library, play history, favorites, settings and cover images are stored only
 Only when you use the related feature, and directly from your device, never through any server of the developer:
 
 - **DLsite / chobit**: work information, covers and audio previews; your wishlist after you sign in.
-- **115, WebDAV servers, Google Drive**: browsing, playing and downloading the files you keep there.
+- **115, WebDAV servers, Google Drive, Baidu Netdisk**: browsing, playing and downloading the files you keep there.
 - **A translation service you configure yourself** (OpenAI-compatible API): when translation is on, work titles, descriptions and track names (which may come from cloud file names) are sent for translation.
 
 How each service handles your data is governed by its own privacy policy.

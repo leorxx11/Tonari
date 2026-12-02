@@ -29,7 +29,7 @@
 ## 功能
 
 - **以作品为单位**：导入含 RJ 编号的文件夹，自动识别作品，从 DLsite 抓取封面、声优、社团、标签和简介。
-- **本地与云端**：本地文件夹、115 网盘（扫码登录）、Google 云端硬盘、WebDAV 服务器；远程作品直连流播，115 作品还能下载到本机离线听。
+- **本地与云端**：本地文件夹、115 网盘（扫码登录）、Google 云端硬盘、百度网盘、WebDAV 服务器；远程作品直连流播，115 作品还能下载到本机离线听。
 - **播放体验对标 Apple Music**：后台播放、锁屏控制、AirPlay，连上耳机时锁屏播放建议里会出现最近在听的作品；睡眠定时可按时间或曲数，结束前淡出；倍速、四种播放模式，按作品记住进度。
 - **字幕**：自动关联 srt / lrc / vtt / ass，像歌词一样滚动；画中画字幕让你在别的 App 里也能看到当前句。
 - **视频**：mdk-sdk 解码，MKV、HEVC、10-bit 都能放。
@@ -59,6 +59,15 @@ open Tonari/native/Tonari.xcodeproj
 
 在 Xcode 里选中 Tonari target →「Signing & Capabilities」，把 Team 换成你自己的，Bundle Identifier 改成你自己的（例如 `com.example.tonari`），然后选你的设备运行。
 
+百度网盘要用百度网盘开放平台的应用密钥：在 [百度网盘开放平台](https://pan.baidu.com/union) 创建应用，把 AppKey 和 SecretKey 写进 `native/Config/Secrets.xcconfig`（已被 git 忽略）：
+
+```
+BAIDU_APP_KEY = 你的 AppKey
+BAIDU_SECRET_KEY = 你的 SecretKey
+```
+
+不配置也能构建，只是登录百度网盘时会提示没有配置密钥。
+
 命令行跑测试与不签名的 Release 构建：
 
 ```bash
@@ -78,7 +87,7 @@ cd native && xcodebuild -project Tonari.xcodeproj -scheme Tonari -configuration 
 | 路径 | 内容 |
 |---|---|
 | `native/Tonari/` | App（SwiftUI） |
-| `native/TonariCore/` | 纯逻辑 Swift 包：数据库、导入、DLsite、115、Google Drive、WebDAV、字幕、翻译、备份，可在 macOS 上 `swift test` |
+| `native/TonariCore/` | 纯逻辑 Swift 包：数据库、导入、DLsite、115、Google Drive、百度网盘、WebDAV、字幕、翻译、备份，可在 macOS 上 `swift test` |
 | `native/Packages/MDK/` | mdk-sdk 二进制与 Swift 封装 |
 | `docs/` | [使用说明](docs/USAGE.md)、[需求与设计](docs/REQUIREMENTS.md)、[排期与实现要点](docs/PLAN.md)、[界面示意](docs/design/) |
 | `AGENTS.md` | 给 AI 编码助手的协作约定 |
@@ -95,7 +104,7 @@ cd native && xcodebuild -project Tonari.xcodeproj -scheme Tonari -configuration 
 
 ## 声明
 
-Tonari 是非官方的第三方客户端，与 DLsite、115 网盘、Google 及其运营方没有任何关联。App 不提供、不托管任何作品内容，作品请在 DLsite 购买。
+Tonari 是非官方的第三方客户端，与 DLsite、115 网盘、Google、百度及其运营方没有任何关联。App 不提供、不托管任何作品内容，作品请在 DLsite 购买。
 
 ## 友情链接
 

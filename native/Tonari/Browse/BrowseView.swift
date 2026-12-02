@@ -1,9 +1,10 @@
 import SwiftUI
 import TonariCore
 
-/// Places to browse, after the Files app's locations: 115, Google Drive and
-/// each WebDAV server, where each was left, and a local folder picked
-/// through Files to import.
+/// Places to browse, after the Files app's locations: 115, Google Drive,
+/// Baidu and each WebDAV server, where each was left, and a local folder
+/// picked through Files to import. Swiping left on a signed-in account, or
+/// long-pressing it, signs out.
 struct BrowseView: View {
     @Environment(AppModel.self) private var model
     @Environment(EnrichmentQueue.self) private var enrichment
@@ -12,6 +13,9 @@ struct BrowseView: View {
     @State private var p115Location: [RemoteEntry] = []
     @State private var gdrive = RemoteLoginState.loggedOut
     @State private var gdriveLocation: [RemoteEntry] = []
+    @State private var baidu = RemoteLoginState.loggedOut
+    @State private var baiduLocation: [RemoteEntry] = []
+    @State private var loggingOut: RemoteAccount?
     @State private var servers: [WebdavServer] = []
     @State private var serverStacks: [String: [RemoteEntry]] = [:]
     @State private var pickingFolder = false
@@ -30,6 +34,7 @@ struct BrowseView: View {
                         }
                     }
                     .tint(.primary)
+                    .logoutActions(.p115, when: p115 == .loggedIn) { loggingOut = $0 }
                     Button { model.openGDrive() } label: {
                         FileRow(
                             icon: "cloud.fill", tint: .green, title: GDriveClient.sourceName,
@@ -39,6 +44,17 @@ struct BrowseView: View {
                         }
                     }
                     .tint(.primary)
+                    .logoutActions(.gdrive, when: gdrive == .loggedIn) { loggingOut = $0 }
+                    Button { model.openBaidu() } label: {
+                        FileRow(
+                            icon: "externaldrive.fill.badge.icloud", tint: .indigo, title: BaiduClient.sourceName,
+                            detail: accountDetail(baidu, at: baiduLocation, signIn: "点击登录")
+                        ) {
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                    }
+                    .tint(.primary)
+                    .logoutActions(.baidu, when: baidu == .loggedIn) { loggingOut = $0 }
                     ForEach(servers) { server in
                         Button { model.openWebdav(server) } label: {
                             FileRow(icon: "externaldrive.connected.to.line.below.fill", tint: .gray, title: server.name, detail: detail(server)) {
@@ -61,6 +77,7 @@ struct BrowseView: View {
             .toolbar {
                 NavigationLink(value: Route.webdavServer(nil)) { Label("添加 WebDAV 服务器", systemImage: "plus") }
             }
+            .logoutConfirmation($loggingOut) { loadAccounts() }
             .appDestinations()
             .safeAreaInset(edge: .bottom) { TaskBanner() }
             .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
@@ -68,10 +85,7 @@ struct BrowseView: View {
                 Task { await model.importLocalFolder(url, database: database, enrichment: enrichment) }
             }
             .onAppear {
-                p115 = P115Client.shared.loginState
-                p115Location = BrowseLocation.load(P115Client.sourceId) ?? []
-                gdrive = GDriveClient.shared.loginState
-                gdriveLocation = BrowseLocation.load(GDriveClient.sourceId) ?? []
+                loadAccounts()
                 loadServerLocations()
             }
             .task {
@@ -81,6 +95,15 @@ struct BrowseView: View {
                 }
             }
         }
+    }
+
+    private func loadAccounts() {
+        p115 = P115Client.shared.loginState
+        p115Location = BrowseLocation.load(P115Client.sourceId) ?? []
+        gdrive = GDriveClient.shared.loginState
+        gdriveLocation = BrowseLocation.load(GDriveClient.sourceId) ?? []
+        baidu = BaiduClient.shared.loginState
+        baiduLocation = BrowseLocation.load(BaiduClient.sourceId) ?? []
     }
 
     private func loadServerLocations() {
@@ -102,7 +125,7 @@ struct BrowseView: View {
 /// Reached from settings, whose stack navigates by value like every other.
 struct P115SettingsView: View {
     @State private var state = RemoteLoginState.loggedOut
-    @State private var confirmingLogout = false
+    @State private var loggingOut: RemoteAccount?
 
     var body: some View {
         List {
@@ -114,7 +137,7 @@ struct P115SettingsView: View {
             }
             Section {
                 if state == .loggedIn {
-                    Button("退出 115 登录", role: .destructive) { confirmingLogout = true }
+                    Button("退出 115 登录", role: .destructive) { loggingOut = .p115 }
                 } else {
                     NavigationLink("登录 115", value: Route.p115Login)
                 }
@@ -125,14 +148,8 @@ struct P115SettingsView: View {
         .onAppear {
             state = P115Client.shared.loginState
         }
-        .alert("退出登录", isPresented: $confirmingLogout) {
-            Button("取消", role: .cancel) {}
-            Button("退出", role: .destructive) {
-                try! P115Auth().logout()
-                state = P115Client.shared.loginState
-            }
-        } message: {
-            Text("将清除本机保存的 115 登录信息（Cookie）。需要时可重新扫码登录。")
+        .logoutConfirmation($loggingOut) {
+            state = P115Client.shared.loginState
         }
     }
 }
@@ -143,6 +160,22 @@ extension RemoteLoginState {
         case .loggedIn: "已登录"
         case .loggedOut: "未登录"
         case .unreadable: "读取失败"
+        }
+    }
+}
+
+private extension View {
+    func logoutActions(_ account: RemoteAccount, when signedIn: Bool, _ logout: @escaping (RemoteAccount) -> Void) -> some View {
+        swipeActions {
+            if signedIn {
+                Button("退出登录", systemImage: "rectangle.portrait.and.arrow.right") { logout(account) }
+                    .tint(.red)
+            }
+        }
+        .contextMenu {
+            if signedIn {
+                Button("退出登录", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { logout(account) }
+            }
         }
     }
 }

@@ -106,8 +106,6 @@ public actor P115Client {
         DiagnosticLog.shared.write("p115", "resolved", ["host": url.host() ?? "", "expiresIn": expiry.map { Int($0 - Date.now.timeIntervalSince1970) } ?? -1])
         return ResolvedMedia(
             url: url,
-            // FFmpeg only honours a caller User-Agent after a line break, so
-            // it must not come first.
             headers: [("Cookie", cookie), ("Referer", "https://115.com/"), ("User-Agent", Self.userAgent)],
             expiresAt: expiry.map(Date.init(timeIntervalSince1970:))
         )

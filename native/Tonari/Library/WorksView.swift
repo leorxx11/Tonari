@@ -72,6 +72,7 @@ struct WorksView: View {
                         model.openP115()
                     }
                     Button("从 Google 云端硬盘导入", systemImage: "cloud") { model.openGDrive() }
+                    Button("从百度网盘导入", systemImage: "externaldrive.badge.icloud") { model.openBaidu() }
                     if pendingEnrichment > 0 && !enrichment.isActive {
                         Button("补全 \(pendingEnrichment) 个作品的资料", systemImage: "arrow.down.circle") {
                             Task { await enrichment.runPending(reset: true) }

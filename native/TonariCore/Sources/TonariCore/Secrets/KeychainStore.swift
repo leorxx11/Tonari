@@ -2,9 +2,10 @@ import Foundation
 import Security
 
 /// Credentials (115 cookie, WebDAV passwords, Google Drive refresh token,
-/// LLM API keys) as generic passwords. Keys match the Flutter build:
-/// `p115_cookie`, `webdav_password:<serverId>`, `llm_provider_key:<providerId>`;
-/// `gdrive_refresh_token` is native only.
+/// Baidu token pair, LLM API keys) as generic passwords. Keys match the
+/// Flutter build: `p115_cookie`, `webdav_password:<serverId>`,
+/// `llm_provider_key:<providerId>`; `gdrive_refresh_token` and `baidu_token`
+/// are native only.
 public struct KeychainStore: Sendable {
     public static let shared = KeychainStore(service: "com.leo.tonari.secrets")
 
