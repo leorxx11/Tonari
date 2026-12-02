@@ -24,6 +24,7 @@
 /* Begin PBXFileReference section */
 		7A0000000000000000000005 /* Tonari.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Tonari.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7A0000000000000000000050 /* TonariUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TonariUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7A0000000000000000000060 /* Tonari.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config/Tonari.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -56,6 +57,7 @@
 			children = (
 				7A0000000000000000000003 /* Tonari */,
 				7A0000000000000000000051 /* TonariUITests */,
+				7A0000000000000000000060 /* Tonari.xcconfig */,
 				7A0000000000000000000004 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -246,6 +248,7 @@
 		};
 		7A0000000000000000000034 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7A0000000000000000000060 /* Tonari.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
@@ -277,6 +280,7 @@
 		};
 		7A0000000000000000000035 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7A0000000000000000000060 /* Tonari.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;

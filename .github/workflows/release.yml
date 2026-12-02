@@ -28,6 +28,13 @@ jobs:
           fi
           git tag -l --format='%(contents)' "$TAG" > "$RUNNER_TEMP/changes.md"
 
+      # The Baidu Netdisk keys stay out of the public repo.
+      - name: Write API keys
+        env:
+          BAIDU_APP_KEY: ${{ secrets.BAIDU_APP_KEY }}
+          BAIDU_SECRET_KEY: ${{ secrets.BAIDU_SECRET_KEY }}
+        run: printf 'BAIDU_APP_KEY = %s\nBAIDU_SECRET_KEY = %s\n' "$BAIDU_APP_KEY" "$BAIDU_SECRET_KEY" > native/Config/Secrets.xcconfig
+
       - name: Build
         working-directory: native
         run: |

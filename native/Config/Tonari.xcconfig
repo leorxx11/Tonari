@@ -1,0 +1,4 @@
+// Third-party API keys live in Secrets.xcconfig, which is gitignored; the
+// release workflow writes it from repository secrets. Without it the keys
+// are empty and those services report that this build lacks them.
+#include? "Secrets.xcconfig"
