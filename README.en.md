@@ -106,7 +106,7 @@ The original Flutter version is archived on the [`flutter`](https://github.com/l
 
 ## Disclaimer
 
-Tonari is an unofficial third-party client with no affiliation with DLsite, 115, Google, Baidu or their operators. The app neither provides nor hosts any content; buy works on DLsite.
+Tonari is an unofficial third-party client with no affiliation with DLsite, 115, Google, Baidu or their operators. The 115, Google Drive and Baidu Netdisk icons in the app are trademarks of their owners and are not covered by this project's MIT license. The app neither provides nor hosts any content; buy works on DLsite.
 
 ## Links
 

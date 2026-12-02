@@ -104,7 +104,7 @@ cd native && xcodebuild -project Tonari.xcodeproj -scheme Tonari -configuration 
 
 ## 声明
 
-Tonari 是非官方的第三方客户端，与 DLsite、115 网盘、Google、百度及其运营方没有任何关联。App 不提供、不托管任何作品内容，作品请在 DLsite 购买。
+Tonari 是非官方的第三方客户端，与 DLsite、115 网盘、Google、百度及其运营方没有任何关联。App 里 115 网盘、Google 云端硬盘、百度网盘的图标是各自的商标，归其所有者，不在本项目的 MIT 许可范围内。App 不提供、不托管任何作品内容，作品请在 DLsite 购买。
 
 ## 友情链接
 

@@ -1,21 +1,53 @@
 import SwiftUI
 
-/// The files page and 115 browser row: a tinted type symbol, the name and a
-/// detail line, with an optional trailing accessory.
+/// The files page and remote browser row: a tinted type symbol (or a cloud
+/// service's own app icon), the name and a detail line, with an optional
+/// trailing accessory.
 struct FileRow<Accessory: View>: View {
-    let icon: String
-    let tint: Color
+    enum Icon {
+        case symbol(String, Color)
+        /// An asset catalog image, drawn as an app icon.
+        case logo(String)
+    }
+
+    let icon: Icon
     let title: String
     let detail: String
-    @ViewBuilder var accessory: Accessory
+    let accessory: Accessory
+
+    init(icon: String, tint: Color, title: String, detail: String, @ViewBuilder accessory: () -> Accessory) {
+        self.init(icon: .symbol(icon, tint), title: title, detail: detail, accessory: accessory)
+    }
+
+    init(logo: String, title: String, detail: String, @ViewBuilder accessory: () -> Accessory) {
+        self.init(icon: .logo(logo), title: title, detail: detail, accessory: accessory)
+    }
+
+    private init(icon: Icon, title: String, detail: String, @ViewBuilder accessory: () -> Accessory) {
+        self.icon = icon
+        self.title = title
+        self.detail = detail
+        self.accessory = accessory()
+    }
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.body)
-                .foregroundStyle(tint)
-                .frame(width: 34, height: 34)
-                .background(tint.opacity(0.12), in: .rect(cornerRadius: 8))
+            switch icon {
+            case .symbol(let name, let tint):
+                Image(systemName: name)
+                    .font(.body)
+                    .foregroundStyle(tint)
+                    .frame(width: 34, height: 34)
+                    .background(tint.opacity(0.12), in: .rect(cornerRadius: 8))
+            case .logo(let name):
+                // The icons are white-backed, so a hairline keeps their shape
+                // on a white row.
+                Image(name)
+                    .resizable()
+                    .frame(width: 34, height: 34)
+                    .clipShape(.rect(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator, lineWidth: 0.5))
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline).lineLimit(3)
                 Text(detail).font(.caption).foregroundStyle(.secondary)
