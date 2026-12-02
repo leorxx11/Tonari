@@ -181,6 +181,7 @@ final class PlaybackController: SleepTarget {
         queue = .work(workQueue)
         self.index = index
         startCurrent(from: positionMs)
+        MediaSuggestions.workStarted(workQueue.work, database: database)
     }
 
     func play(files: [RemoteEntry], at index: Int, sourceName: String) {

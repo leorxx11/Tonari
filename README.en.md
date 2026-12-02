@@ -32,7 +32,7 @@ The app's interface is in Chinese.
 
 - **Organized by work**: import folders whose names contain an RJ code; Tonari finds each work and pulls the cover, voice actors, circle, tags and description from DLsite.
 - **Local and cloud**: local folders, 115 cloud drive (QR-code login) and WebDAV servers. Remote works stream directly, and 115 works can be downloaded for offline listening.
-- **Playback modeled on Apple Music**: background audio, lock-screen controls and AirPlay; a sleep timer by time or by track count that fades out at the end; playback speed, four play modes, and per-work resume.
+- **Playback modeled on Apple Music**: background audio, lock-screen controls and AirPlay, with recently played works in the lock screen's playback suggestions when headphones connect; a sleep timer by time or by track count that fades out at the end; playback speed, four play modes, and per-work resume.
 - **Subtitles**: srt / lrc / vtt / ass files are matched automatically and scroll like lyrics; Picture-in-Picture subtitles keep the current line visible over other apps.
 - **Video**: decoded by mdk-sdk, so MKV, HEVC and 10-bit files play.
 - **DLsite online**: browse rankings, new releases and sales, open live work pages with chobit previews, and sync your account wishlist after signing in on DLsite's own page.

@@ -7,8 +7,22 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<key>INIntentsSupported</key>
+	<array>
+		<string>INPlayMediaIntent</string>
+	</array>
+	<key>INSupportedMediaCategories</key>
+	<array>
+		<string>INMediaCategoryAudiobooks</string>
+	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>用于连接局域网内的 WebDAV 服务器</string>
+	<key>NSSiriUsageDescription</key>
+	<string>让锁屏与 Siri 建议里出现最近在听的作品，点一下就能接着播放</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>INPlayMediaIntent</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

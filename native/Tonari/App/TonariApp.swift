@@ -53,6 +53,8 @@ struct TonariApp: App {
                 await lists
             }
             let player = PlaybackController(database: database)
+            AppDelegate.playMedia = PlayMediaHandler(player: player, database: database)
+            MediaSuggestions.publishUserContext(database: database)
             AppDependencyManager.shared.add(dependency: player)
             AppDependencyManager.shared.add(dependency: model)
             let appDatabase = database

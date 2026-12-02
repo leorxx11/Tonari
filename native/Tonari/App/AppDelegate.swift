@@ -1,9 +1,17 @@
+import Intents
 import UIKit
 
 /// Portrait everywhere except the video player, which may turn sideways;
-/// also takes the system's wake-up for finished offline downloads.
+/// also takes the system's wake-up for finished offline downloads and
+/// Siri's requests to play a suggested work.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     static var orientations = UIInterfaceOrientationMask.portrait
+    static var playMedia: PlayMediaHandler!
+
+    /// Only `INPlayMediaIntent` is listed in Info.plist's `INIntentsSupported`.
+    func application(_ application: UIApplication, handlerFor intent: INIntent) -> Any? {
+        Self.playMedia
+    }
 
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         Self.orientations

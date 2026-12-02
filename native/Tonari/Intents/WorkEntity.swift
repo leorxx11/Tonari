@@ -41,8 +41,12 @@ struct WorkEntityQuery: EntityStringQuery {
         try await database.reader.read { try Work.fetchAll($0, keys: identifiers) }.map(WorkEntity.init)
     }
 
-    /// The works played last, newest first.
     func suggestedEntities() async throws -> [WorkEntity] {
+        try await Self.recentlyPlayed(in: database)
+    }
+
+    /// The works played last, newest first.
+    static func recentlyPlayed(in database: AppDatabase) async throws -> [WorkEntity] {
         try await database.reader.read { db in
             let ids = try CollectionQueries.recentlyPlayed(limit: 10, db).compactMap(\.workId)
             let works = try Work.filter(keys: ids).filter(Column("is_removed") == false).fetchAll(db)

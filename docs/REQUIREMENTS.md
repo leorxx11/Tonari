@@ -119,6 +119,8 @@ iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单
 
 App Intents：继续收听、播放作品、随机播放、睡眠定时、打开作品。前三个在后台执行，不拉起 App，可用 Siri 和操作按钮触发。
 
+锁屏播放建议：连上耳机时锁屏顶部那排推荐里可以出现 Tonari 最近播放的作品，点开从上次停下的地方接着播。走 SiriKit 媒体意图（`INPlayMediaIntent`，在 App 内处理，作品作为 `mediaContainer`，媒体类别为有声书）：每次开播一部作品就上报一次播放记录，同时把最近播放的 10 部设为建议；出不出现、排第几由系统决定。第一次开播作品时申请 Siri 权限，需要签名带 Siri 能力（GitHub 发布的未签名包自签时看各自证书）。不支持语音点播具体作品。
+
 ## 4. 数据
 
 - 表结构定义在 `native/TonariCore/Sources/TonariCore/Database/Schema.swift`：前 17 版逐字沿用 Flutter 版 Drift schema（snake_case 列名、日期存 Unix 秒、字符串列表存 JSON 文本），之后的改动写成迁移。
