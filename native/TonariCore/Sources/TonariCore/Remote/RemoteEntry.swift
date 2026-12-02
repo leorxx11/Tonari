@@ -1,13 +1,14 @@
 import Foundation
 
-/// A file or folder in a remote source (115 or WebDAV).
+/// A file or folder in a remote source (115, WebDAV or Google Drive).
 public struct RemoteEntry: Sendable, Hashable, Identifiable, Codable {
     public enum Kind: String, Sendable, Codable {
         case folder, audio, video, image, subtitle, text, document, other
     }
 
     public let id: String
-    /// 115: the folder cid or file id. WebDAV: the path.
+    /// 115: the folder cid or file id. WebDAV: the path. Google Drive: the
+    /// file or folder id.
     public let path: String
     public let name: String
     public let kind: Kind
@@ -15,7 +16,7 @@ public struct RemoteEntry: Sendable, Hashable, Identifiable, Codable {
     public let modifiedAt: Date?
     /// 115 only: the handle used to fetch a file's direct link.
     public let pickcode: String?
-    /// `p115`, or the WebDAV server's id.
+    /// `p115`, `gdrive`, or the WebDAV server's id.
     public let sourceId: String
 
     public var isFolder: Bool { kind == .folder }

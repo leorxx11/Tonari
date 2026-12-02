@@ -1,7 +1,7 @@
 import Foundation
 
-/// Reaches files on either remote source: 115 through the app-wide client,
-/// WebDAV through the server an entry names.
+/// Reaches files on any remote source: 115 and Google Drive through their
+/// app-wide clients, WebDAV through the server an entry names.
 public struct RemoteFiles: Sendable {
     let database: AppDatabase
 
@@ -10,36 +10,43 @@ public struct RemoteFiles: Sendable {
     }
 
     public func list(_ folder: RemoteEntry) async throws -> [RemoteEntry] {
-        folder.sourceId == P115Client.sourceId
-            ? try await P115Client.shared.list(folder.path)
-            : try await database.webdavClient(folder.sourceId).list(folder.path)
+        switch folder.remoteKind {
+        case .p115: try await P115Client.shared.list(folder.path)
+        case .webdav: try await database.webdavClient(folder.sourceId).list(folder.path)
+        case .gdrive: try await GDriveClient.shared.list(folder.path)
+        }
     }
 
     public func media(_ file: RemoteEntry) async throws -> ResolvedMedia {
-        file.sourceId == P115Client.sourceId
-            ? try await P115Client.shared.resolve(pickcode: file.pickcode!)
-            : try database.webdavClient(file.sourceId).media(file.path)
+        switch file.remoteKind {
+        case .p115: try await P115Client.shared.resolve(pickcode: file.pickcode!)
+        case .webdav: try database.webdavClient(file.sourceId).media(file.path)
+        case .gdrive: try await GDriveClient.shared.media(file.path)
+        }
     }
 
     public func download(_ file: RemoteEntry) async throws -> Data {
-        file.sourceId == P115Client.sourceId
-            ? try await P115Client.shared.download(pickcode: file.pickcode!)
-            : try await database.webdavClient(file.sourceId).download(file.path)
+        switch file.remoteKind {
+        case .p115: try await P115Client.shared.download(pickcode: file.pickcode!)
+        case .webdav: try await database.webdavClient(file.sourceId).download(file.path)
+        case .gdrive: try await GDriveClient.shared.download(file.path)
+        }
     }
 }
 
 extension RemoteEntry {
-    /// A file of a work imported from 115 or WebDAV, by the path its row
-    /// keeps: the pickcode or the server path.
+    /// A file of a work imported from a remote source, by the path its row
+    /// keeps: the 115 pickcode, the WebDAV server path or the Drive file id.
     public init(file path: String, name: String, of source: ImportedFolder) {
-        let p115 = source.type == "p115"
+        let kind = source.remoteKind!
+        let sourceId = switch kind {
+        case .p115: P115Client.sourceId
+        case .webdav: source.serverId!
+        case .gdrive: GDriveClient.sourceId
+        }
         self.init(
             id: path, path: path, name: name, kind: .init(FileKind(fileName: name)),
-            pickcode: p115 ? path : nil, sourceId: p115 ? P115Client.sourceId : source.serverId!
+            pickcode: kind == .p115 ? path : nil, sourceId: sourceId
         )
     }
-}
-
-extension ImportedFolder {
-    public var isRemote: Bool { type == "p115" || type == "webdav" }
 }

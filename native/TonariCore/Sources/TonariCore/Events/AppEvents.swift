@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// The message inbox: background failures (imports, metadata, 115 auth) and
+/// The message inbox: background failures (imports, metadata, sign-ins) and
 /// the outcome of long jobs the user walked away from, like backups. Kept
 /// across launches so they outlive the alert that first reported them.
 public enum AppEvents {
@@ -17,6 +17,8 @@ public enum AppEvents {
         case enrich
         /// Sign in to 115 again.
         case reauth
+        /// Sign in to Google Drive again.
+        case gdriveReauth
         /// Sign in to DLsite again.
         case dlsiteLogin
         /// Open the backup page.

@@ -52,6 +52,7 @@ struct MediaSourcesView: View {
         case "local": "本地"
         case "webdav": "WebDAV"
         case "p115": "115 网盘"
+        case "gdrive": GDriveClient.sourceName
         default: type
         }
     }

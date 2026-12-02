@@ -161,7 +161,7 @@ public struct PlaybackStore: Sendable {
                         file_name = excluded.file_name, size = excluded.size, position_ms = 0, played_at = excluded.played_at
                     """,
                 arguments: [
-                    Self.historyId(entry), Self.fileTitle(entry.name), entry.sourceId == P115Client.sourceId ? "p115" : "webdav",
+                    Self.historyId(entry), Self.fileTitle(entry.name), entry.remoteKind.rawValue,
                     entry.sourceId, sourceName, entry.path, entry.name, entry.pickcode, entry.size, date.unixSeconds,
                 ]
             )
@@ -248,7 +248,11 @@ public struct PlaybackStore: Sendable {
     }
 
     public static func historyId(_ entry: RemoteEntry) -> String {
-        if let pickcode = entry.pickcode, !pickcode.isEmpty { "p115:\(pickcode)" } else { "webdav:\(entry.sourceId):\(entry.path)" }
+        switch entry.remoteKind {
+        case .p115: "p115:\(entry.pickcode!)"
+        case .webdav: "webdav:\(entry.sourceId):\(entry.path)"
+        case .gdrive: "gdrive:\(entry.path)"
+        }
     }
 
     public static func fileTitle(_ fileName: String) -> String {
@@ -281,10 +285,10 @@ public struct PlaybackStore: Sendable {
 }
 
 extension PlayHistoryEntry {
-    /// The 115 or WebDAV audio file an entry played from the browser, to
-    /// play it again.
+    /// The remote audio file an entry played from the browser, to play it
+    /// again.
     public var remoteFile: RemoteEntry? {
-        guard kind == "audio", sourceKind == "p115" || sourceKind == "webdav", let path, let fileName, let sourceId else { return nil }
+        guard kind == "audio", let sourceKind, RemoteKind(rawValue: sourceKind) != nil, let path, let fileName, let sourceId else { return nil }
         return RemoteEntry(id: path, path: path, name: fileName, kind: .audio, size: size, pickcode: pickcode, sourceId: sourceId)
     }
 }

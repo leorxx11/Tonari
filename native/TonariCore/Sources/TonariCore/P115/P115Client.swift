@@ -46,13 +46,7 @@ public actor P115Client {
         session = URLSession(configuration: config)
     }
 
-    public enum LoginState: Equatable, Sendable {
-        case loggedIn, loggedOut
-        /// The Keychain could not be read.
-        case unreadable(String)
-    }
-
-    public nonisolated var loginState: LoginState {
+    public nonisolated var loginState: RemoteLoginState {
         do {
             return try keychain.string(for: Self.cookieKey) == nil ? .loggedOut : .loggedIn
         } catch {

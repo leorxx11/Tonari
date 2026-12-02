@@ -34,7 +34,15 @@ ASMR/  ← pick this to import 3 works
     └── RJ01234569 Title/
 ```
 
-Folders on 115 and WebDAV follow the same rules: open the folder in the 浏览 (Browse) tab and tap 导入此文件夹 (Import This Folder). Works already in the library are skipped, so after adding new works to a folder, just import it again.
+Folders on 115, Google Drive and WebDAV follow the same rules: open the folder in the 浏览 (Browse) tab and tap 导入此文件夹 (Import This Folder). Works already in the library are skipped, so after adding new works to a folder, just import it again.
+
+## Signing in to Google Drive
+
+Tap Google 云端硬盘 (Google Drive) in the 浏览 (Browse) tab, or 登录 Google (Sign In to Google) under 设置 → Google 云端硬盘 (Settings → Google Drive), then sign in and allow access on the Google page that opens. Tonari asks for read-only access and never changes or uploads anything.
+
+- The sign-in page warns that Google hasn't verified this app: tap Advanced, then Go to Tonari (unsafe). Reading a whole Drive requires a paid security review by Google, which this personal project has not gone through.
+- From mainland China you need a proxy; otherwise the app reports that it cannot reach Google.
+- To browse and import a folder someone shared with you, add a shortcut to it in My Drive.
 
 ## Inside a work and subtitles
 
@@ -59,5 +67,5 @@ RJ01234567 Title/
 
 ## Backups and re-signing
 
-- A backup folder holds credentials in plain text (115 cookie, WebDAV passwords, LLM API keys). Keep it private.
+- A backup folder holds credentials in plain text (115 cookie, Google sign-in token, WebDAV passwords, LLM API keys). Keep it private.
 - A new signing certificate or Bundle ID makes a different app, and data does not carry over: export a backup from the old app and restore it in the new one. After restoring, import each local folder again to re-grant access.

@@ -31,7 +31,7 @@ The app's interface is in Chinese.
 ## Features
 
 - **Organized by work**: import folders whose names contain an RJ code; Tonari finds each work and pulls the cover, voice actors, circle, tags and description from DLsite.
-- **Local and cloud**: local folders, 115 cloud drive (QR-code login) and WebDAV servers. Remote works stream directly, and 115 works can be downloaded for offline listening.
+- **Local and cloud**: local folders, 115 cloud drive (QR-code login), Google Drive and WebDAV servers. Remote works stream directly, and 115 works can be downloaded for offline listening.
 - **Playback modeled on Apple Music**: background audio, lock-screen controls and AirPlay, with recently played works in the lock screen's playback suggestions when headphones connect; a sleep timer by time or by track count that fades out at the end; playback speed, four play modes, and per-work resume.
 - **Subtitles**: srt / lrc / vtt / ass files are matched automatically and scroll like lyrics; Picture-in-Picture subtitles keep the current line visible over other apps.
 - **Video**: decoded by mdk-sdk, so MKV, HEVC and 10-bit files play.
@@ -80,7 +80,7 @@ Which folder to import, how subtitles are matched, and what to know about backup
 | Path | Contents |
 |---|---|
 | `native/Tonari/` | The app (SwiftUI) |
-| `native/TonariCore/` | Logic-only Swift package: database, import, DLsite, 115, WebDAV, subtitles, translation, backup; `swift test` runs on macOS |
+| `native/TonariCore/` | Logic-only Swift package: database, import, DLsite, 115, Google Drive, WebDAV, subtitles, translation, backup; `swift test` runs on macOS |
 | `native/Packages/MDK/` | mdk-sdk binary and its Swift wrapper |
 | `docs/` | [Usage guide](docs/USAGE.en.md); [spec](docs/REQUIREMENTS.md), [plan and implementation notes](docs/PLAN.md), [UI mockups](docs/design/) (in Chinese) |
 | `AGENTS.md` | Working agreement for AI coding agents |
@@ -97,7 +97,7 @@ The original Flutter version is archived on the [`flutter`](https://github.com/l
 
 ## Disclaimer
 
-Tonari is an unofficial third-party client with no affiliation with DLsite, 115 or their operators. The app neither provides nor hosts any content; buy works on DLsite.
+Tonari is an unofficial third-party client with no affiliation with DLsite, 115, Google or their operators. The app neither provides nor hosts any content; buy works on DLsite.
 
 ## Links
 

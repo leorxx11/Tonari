@@ -11,6 +11,7 @@ enum Route: Hashable {
     case remoteFolder([RemoteEntry])
     case p115Login
     case p115Settings
+    case gdriveSettings
     case webdavServers
     /// Nil adds a new server.
     case webdavServer(String?)
@@ -139,6 +140,15 @@ final class AppModel {
         tab = .browse
     }
 
+    /// Opens Google Drive where the user left off, or its sign-in when
+    /// signed out.
+    func openGDrive() {
+        browsePath = NavigationPath(
+            GDriveClient.shared.loginState == .loggedIn ? BrowseLocation.routes(BrowseLocation.gdriveRoot) : [Route.gdriveSettings]
+        )
+        tab = .browse
+    }
+
     /// Opens a WebDAV server where the user left off.
     func openWebdav(_ server: WebdavServer) {
         browsePath = NavigationPath(BrowseLocation.routes(server.root))
@@ -211,6 +221,7 @@ extension View {
             case .remoteFolder(let stack): RemoteBrowserView(stack: stack)
             case .p115Login: P115LoginView()
             case .p115Settings: P115SettingsView()
+            case .gdriveSettings: GDriveSettingsView()
             case .webdavServers: WebdavServersView()
             case .webdavServer(let id): WebdavServerEditView(serverId: id)
             case .playbackSettings: PlaybackSettingsView()

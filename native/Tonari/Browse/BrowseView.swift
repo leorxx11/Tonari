@@ -1,15 +1,17 @@
 import SwiftUI
 import TonariCore
 
-/// Places to browse, after the Files app's locations: 115 and each WebDAV
-/// server, where each was left, and a local folder picked through Files to
-/// import.
+/// Places to browse, after the Files app's locations: 115, Google Drive and
+/// each WebDAV server, where each was left, and a local folder picked
+/// through Files to import.
 struct BrowseView: View {
     @Environment(AppModel.self) private var model
     @Environment(EnrichmentQueue.self) private var enrichment
     @Environment(\.appDatabase) private var database
-    @State private var p115 = P115Client.LoginState.loggedOut
+    @State private var p115 = RemoteLoginState.loggedOut
     @State private var p115Location: [RemoteEntry] = []
+    @State private var gdrive = RemoteLoginState.loggedOut
+    @State private var gdriveLocation: [RemoteEntry] = []
     @State private var servers: [WebdavServer] = []
     @State private var serverStacks: [String: [RemoteEntry]] = [:]
     @State private var pickingFolder = false
@@ -20,7 +22,19 @@ struct BrowseView: View {
             List {
                 Section("位置") {
                     Button { model.openP115() } label: {
-                        FileRow(icon: "icloud.fill", tint: .blue, title: P115Client.sourceName, detail: p115Detail) {
+                        FileRow(
+                            icon: "icloud.fill", tint: .blue, title: P115Client.sourceName,
+                            detail: accountDetail(p115, at: p115Location, signIn: "点击扫码登录")
+                        ) {
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                    }
+                    .tint(.primary)
+                    Button { model.openGDrive() } label: {
+                        FileRow(
+                            icon: "cloud.fill", tint: .green, title: GDriveClient.sourceName,
+                            detail: accountDetail(gdrive, at: gdriveLocation, signIn: "点击登录")
+                        ) {
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                         }
                     }
@@ -56,6 +70,8 @@ struct BrowseView: View {
             .onAppear {
                 p115 = P115Client.shared.loginState
                 p115Location = BrowseLocation.load(P115Client.sourceId) ?? []
+                gdrive = GDriveClient.shared.loginState
+                gdriveLocation = BrowseLocation.load(GDriveClient.sourceId) ?? []
                 loadServerLocations()
             }
             .task {
@@ -76,16 +92,16 @@ struct BrowseView: View {
         return names.isEmpty ? server.address : "上次在 \(names.joined(separator: " / "))"
     }
 
-    private var p115Detail: String {
-        guard p115 == .loggedIn else { return "\(p115.label) · 点击扫码登录" }
-        let names = p115Location.dropFirst().map(\.name)
-        return names.isEmpty ? p115.label : "\(p115.label) · 上次在 \(names.joined(separator: " / "))"
+    private func accountDetail(_ state: RemoteLoginState, at location: [RemoteEntry], signIn: String) -> String {
+        guard state == .loggedIn else { return "\(state.label) · \(signIn)" }
+        let names = location.dropFirst().map(\.name)
+        return names.isEmpty ? state.label : "\(state.label) · 上次在 \(names.joined(separator: " / "))"
     }
 }
 
 /// Reached from settings, whose stack navigates by value like every other.
 struct P115SettingsView: View {
-    @State private var state = P115Client.LoginState.loggedOut
+    @State private var state = RemoteLoginState.loggedOut
     @State private var confirmingLogout = false
 
     var body: some View {
@@ -121,7 +137,7 @@ struct P115SettingsView: View {
     }
 }
 
-extension P115Client.LoginState {
+extension RemoteLoginState {
     var label: String {
         switch self {
         case .loggedIn: "已登录"

@@ -10,7 +10,7 @@ public struct ImportedFolder: DriftRecord, Identifiable, Hashable {
     public var displayName: String
     /// Empty for remote sources.
     public var bookmarkBase64: String
-    /// local / webdav / p115
+    /// local / webdav / p115 / gdrive
     public var type: String
     public var serverId: String?
     /// Remote directory, or the resolved path of a local folder (used to

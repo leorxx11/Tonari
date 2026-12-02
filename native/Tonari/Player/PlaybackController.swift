@@ -324,7 +324,7 @@ final class PlaybackController: SleepTarget {
                     return AVURLAsset(url: local)
                 }
                 return try await remoteAsset(RemoteEntry(file: track.filePath, name: track.fileName, of: queue.source!))
-            case "webdav":
+            case "webdav", "gdrive":
                 return try await remoteAsset(RemoteEntry(file: track.filePath, name: track.fileName, of: queue.source!))
             default:
                 expiresAt = nil
@@ -382,13 +382,13 @@ final class PlaybackController: SleepTarget {
             )
             return
         }
-        errorMessage = error is P115Error || error is WebdavError ? error.localizedDescription : "无法播放：\(error.localizedDescription)"
+        errorMessage = error is P115Error || error is WebdavError || error is GDriveError ? error.localizedDescription : "无法播放：\(error.localizedDescription)"
     }
 
     private var webdavServerId: String? {
         switch queue {
         case .work(let queue): queue.source?.type == "webdav" ? queue.source?.serverId : nil
-        case .files(let files, _): files[index].sourceId == P115Client.sourceId ? nil : files[index].sourceId
+        case .files(let files, _): files[index].remoteKind == .webdav ? files[index].sourceId : nil
         case nil: nil
         }
     }

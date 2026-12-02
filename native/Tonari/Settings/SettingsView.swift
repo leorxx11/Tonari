@@ -10,7 +10,8 @@ struct SettingsView: View {
     @Environment(PlaybackController.self) private var player
     @Environment(\.appDatabase) private var database
     @State private var confirmingStats = false
-    @State private var p115 = P115Client.LoginState.loggedOut
+    @State private var p115 = RemoteLoginState.loggedOut
+    @State private var gdrive = RemoteLoginState.loggedOut
     @State private var webdavCount = 0
     @State private var sourceCount = 0
     @State private var removedCount = 0
@@ -73,6 +74,7 @@ struct SettingsView: View {
                 }
                 Section("账户与服务") {
                     row(P115Client.sourceName, systemImage: "icloud", value: p115.label, route: .p115Settings)
+                    row(GDriveClient.sourceName, systemImage: "cloud", value: gdrive.label, route: .gdriveSettings)
                     row("WebDAV", systemImage: "externaldrive.connected.to.line.below", value: webdavCount > 0 ? "\(webdavCount) 台" : "未添加", route: .webdavServers)
                     row("DLsite", systemImage: "cart", value: model.wishlist.isSignedIn ? "已登录" : "未登录", route: .dlsiteAccount)
                     row("翻译", systemImage: "character.bubble", value: translator ?? "未设置", route: .translation)
@@ -120,6 +122,7 @@ struct SettingsView: View {
             }
             .onAppear {
                 p115 = P115Client.shared.loginState
+                gdrive = GDriveClient.shared.loginState
                 Task { clearable = await StorageView.clearableBytes() }
             }
             .task {

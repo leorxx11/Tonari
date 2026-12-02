@@ -243,7 +243,8 @@ final class VideoController: SleepTarget {
     }
 
     /// Imports play from Documents; 115 files from a signed link that
-    /// needs its cookies along and expires; WebDAV files with Basic auth.
+    /// needs its cookies along and expires; WebDAV files with Basic auth;
+    /// Google Drive files with an access token that expires.
     private static func source(of video: PlayableVideo, transcode: Bool, database: AppDatabase) async throws -> (url: String, headers: [(name: String, value: String)], expiresAt: Date?) {
         if video.isLocal {
             return (URL.documentsDirectory.appending(path: video.path).path, [], nil)
@@ -251,13 +252,14 @@ final class VideoController: SleepTarget {
         if video.isInFolder {
             return (video.path, [], nil)
         }
-        if video.isWebdav {
-            let media = try database.webdavClient(video.sourceId).media(video.path)
-            return (media.url.absoluteString, media.headers, nil)
+        let media = switch video.remoteKind! {
+        case .p115:
+            transcode
+                ? try await P115Client.shared.transcoded(pickcode: video.pickcode!)
+                : try await P115Client.shared.resolve(pickcode: video.pickcode!)
+        case .webdav: try database.webdavClient(video.sourceId).media(video.path)
+        case .gdrive: try await GDriveClient.shared.media(video.path)
         }
-        let media = transcode
-            ? try await P115Client.shared.transcoded(pickcode: video.pickcode!)
-            : try await P115Client.shared.resolve(pickcode: video.pickcode!)
         return (media.url.absoluteString, media.headers, media.expiresAt)
     }
 
@@ -328,7 +330,8 @@ final class VideoController: SleepTarget {
             return
         }
         offersTranscode = error is VideoError && video?.isP115 == true && !usesTranscode
-        errorMessage = error is P115Error || error is WebdavError || error is VideoError ? error.localizedDescription : "无法播放：\(error.localizedDescription)"
+        errorMessage = error is P115Error || error is WebdavError || error is GDriveError || error is VideoError
+            ? error.localizedDescription : "无法播放：\(error.localizedDescription)"
     }
 
     /// The engine gave up on the media itself, not on reaching it.

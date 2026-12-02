@@ -71,6 +71,7 @@ struct WorksView: View {
                     Button("从 115 导入", systemImage: "icloud.and.arrow.down") {
                         model.openP115()
                     }
+                    Button("从 Google 云端硬盘导入", systemImage: "cloud") { model.openGDrive() }
                     if pendingEnrichment > 0 && !enrichment.isActive {
                         Button("补全 \(pendingEnrichment) 个作品的资料", systemImage: "arrow.down.circle") {
                             Task { await enrichment.runPending(reset: true) }

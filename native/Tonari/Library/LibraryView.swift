@@ -56,6 +56,7 @@ struct LibraryView: View {
                         importing = true
                     }
                     Button("从 115 导入", systemImage: "icloud.and.arrow.down") { model.openP115() }
+                    Button("从 Google 云端硬盘导入", systemImage: "cloud") { model.openGDrive() }
                     Button("从「文件」导入视频", systemImage: "film") {
                         importingVideos = true
                         importing = true

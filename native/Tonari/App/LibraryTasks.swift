@@ -38,11 +38,16 @@ final class LibraryTasks {
             notices.show("\(title)失败：\(error.localizedDescription)", .failure)
             DiagnosticLog.shared.write("library_task", "failed", ["title": title, "error": "\(error)"])
             try! database.logEvent(
-                category: "task", title: "\(title)失败", detail: error.localizedDescription,
-                action: error as? P115Error == .authExpired ? .reauth : nil
+                category: "task", title: "\(title)失败", detail: error.localizedDescription, action: Self.reauth(after: error)
             )
         }
         running = nil
+    }
+
+    private static func reauth(after error: Error) -> AppEvents.Action? {
+        if error as? P115Error == .authExpired { return .reauth }
+        if error as? GDriveError == .authExpired { return .gdriveReauth }
+        return nil
     }
 }
 
@@ -59,16 +64,25 @@ extension AppModel {
         await enrichment.runPending()
     }
 
-    /// Imports RJ works found in a 115 or WebDAV folder, or the one work it
-    /// is, then downloads their subtitles as a task of its own while
-    /// metadata fills in.
+    /// Imports RJ works found in a remote folder, or the one work it is,
+    /// then downloads their subtitles as a task of its own while metadata
+    /// fills in.
     func importRemoteFolder(_ folder: RemoteEntry, database: AppDatabase, enrichment: EnrichmentQueue) async {
-        let p115 = folder.sourceId == P115Client.sourceId
+        let kind = folder.remoteKind
         let tasks = tasks
         var importer: RemoteImport?
         var imported: RemoteImport.Imported?
-        await tasks.run(p115 ? "导入 115 网盘" : "导入 WebDAV", detail: folder.name) {
-            let remote = p115 ? RemoteImport.p115(database) : RemoteImport.webdav(database, client: try database.webdavClient(folder.sourceId))
+        let title = switch kind {
+        case .p115: "导入 115 网盘"
+        case .webdav: "导入 WebDAV"
+        case .gdrive: "导入 Google 云端硬盘"
+        }
+        await tasks.run(title, detail: folder.name) {
+            let remote = switch kind {
+            case .p115: RemoteImport.p115(database)
+            case .webdav: RemoteImport.webdav(database, client: try database.webdavClient(folder.sourceId))
+            case .gdrive: RemoteImport.gdrive(database)
+            }
             importer = remote
             let result = try await remote.importFolder(folder) { found, current in
                 Task { @MainActor in tasks.report("扫描中 · 已找到 \(found) 个新作品 · \(current)") }
@@ -77,7 +91,7 @@ extension AppModel {
             if !incomplete.isEmpty {
                 try database.logEvent(
                     category: "import", severity: .warning, title: "\(incomplete.count) 个作品扫描失败",
-                    detail: "\(p115 ? "疑似 115 风控" : "列目录失败")，已跳过：\(incomplete.joined(separator: "、"))。可稍后重新导入整个文件夹。",
+                    detail: "\(kind == .p115 ? "疑似 115 风控" : "列目录失败")，已跳过：\(incomplete.joined(separator: "、"))。可稍后重新导入整个文件夹。",
                     sourceName: folder.name
                 )
             }
@@ -118,6 +132,7 @@ extension AppModel {
         switch folder.type {
         case "local": return try await LocalImport(database: database).reimportWork(work, from: folder)
         case "p115": return try await RemoteImport.p115(database).reimportWork(work)
+        case "gdrive": return try await RemoteImport.gdrive(database).reimportWork(work)
         default: return try await RemoteImport.webdav(database, client: try database.webdavClient(folder.serverId!)).reimportWork(work)
         }
     }
