@@ -91,7 +91,8 @@ public final class DLsiteWishlist: Sendable {
 
     /// Newest first, as DLsite lists them. The answer is JSON (served as
     /// text/html) with the ids under `favorites`; a logged-out session gets
-    /// the login page instead.
+    /// the login page instead, or an empty list while the `loginchecked`
+    /// cookie is still there, so an empty list is checked against the login.
     public func productIds() async throws -> [String] {
         struct Favorites: Decodable { let favorites: [String] }
         let url = URL(string: "https://www.dlsite.com/maniax/load/favorite/product?_=\(Int(Date.now.timeIntervalSince1970))")!
@@ -102,6 +103,7 @@ public final class DLsiteWishlist: Sendable {
             Self.log("favorites_unexpected", response, data)
             throw response.statusCode == 200 ? Failure.expired : Failure.failed("DLsite 返回 \(response.statusCode)")
         }
+        if ids.isEmpty { _ = try await loginId() }
         return ids
     }
 

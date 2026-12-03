@@ -43,6 +43,21 @@ struct DLsiteWishlistTests {
         }
     }
 
+    @Test func emptyListIsCheckedAgainstTheLogin() async throws {
+        let empty = #"{"favorites":[],"discounts":[],"sale_start":[],"discount_notices":[],"release_works":[]}"#
+        let signedIn = Server { request in
+            request.url!.path().hasSuffix("/member/status") ? #"{"data":{"loginStatus":1,"loginId":"user@example.com"}}"# : empty
+        }
+        #expect(try await DLsiteWishlist(cookie: "x=1", send: signedIn.send).productIds().isEmpty)
+
+        let lapsed = Server { request in
+            request.url!.path().hasSuffix("/member/status") ? #"{"data":{"loginStatus":1,"loginId":null}}"# : empty
+        }
+        await #expect(throws: DLsiteWishlist.Failure.expired) {
+            try await DLsiteWishlist(cookie: "loginchecked=1", send: lapsed.send).productIds()
+        }
+    }
+
     @Test func cartModesAddAndRemove() async throws {
         let server = Server { request in
             let body = String(decoding: request.httpBody!, as: UTF8.self)
