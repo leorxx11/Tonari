@@ -36,6 +36,9 @@
 | N12 隐私锁 | Face ID / 密码锁 | 不做（iOS 自带「需要面容 ID」） |
 | N13 快捷指令 | App Intents（Spotlight 不做） | ✅ 2026-10-12 |
 | N14 DLsite 增强 | 愿望单特价、已购未入库、特价通知 | 不做（评估后没必要） |
+| N15 FANZA 番号作品 | 导入选类型、番号识别与匹配、元数据补全、独立详情页、样片与评价 | 方案见 [FANZA.md](FANZA.md) |
+| N16 FANZA 发现 | 销量榜、新作、搜索、在线作品页、待入库 | 待 N15 |
+| N17 FANZA 账号 | DMM 网页登录、收藏夹 | 待 N16，先验证登录态 |
 
 ### 后续排期（2026-10-11）
 
@@ -67,7 +70,7 @@
 
 ## 5. 界面方案
 
-示意图在 `design/`，浏览器直接打开：[主页](design/home.html) · [发现](design/discover.html) · [媒体库](design/library-layouts.html) · [作品详情](design/work-detail.html) · [曲目翻页](design/track-pager.html) · [资源页](design/work-files.html) · [浏览](design/browse.html) · [收藏](design/favorites.html) · [设置](design/settings.html)（[整改](design/settings-cleanup.html)） · [迷你播放栏](design/mini-player.html) · [搜索](design/search.html) · [视频](design/video.html) · [离线下载进度](design/offline-progress.html)（采用全局 B、作品页 A）。
+示意图在 `design/`，浏览器直接打开：[主页](design/home.html) · [发现](design/discover.html) · [媒体库](design/library-layouts.html) · [作品详情](design/work-detail.html) · [曲目翻页](design/track-pager.html) · [资源页](design/work-files.html) · [浏览](design/browse.html) · [收藏](design/favorites.html) · [设置](design/settings.html)（[整改](design/settings-cleanup.html)） · [迷你播放栏](design/mini-player.html) · [搜索](design/search.html) · [视频](design/video.html) · [离线下载进度](design/offline-progress.html)（采用全局 B、作品页 A） · [FANZA 作品详情](design/fanza-detail.html)（待确认）。
 
 整体对标 Apple Music / iOS 26 原生组件：去卡片底色与阴影，封面直接放背景上（DLsite 原图 4:3），长按用系统 `contextMenu`。示意图之外的规则：
 

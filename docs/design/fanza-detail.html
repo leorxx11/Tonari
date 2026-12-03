@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FANZA 作品详情页</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+<style>
+:root{--surface-0:#f5f5f4;--surface-2:#fff;--border:rgba(0,0,0,.1);--text-primary:#1a1a19;--text-secondary:#5f5e5a;--text-muted:#888780;
+--phone:#fff;--cell:#f2f2f7;--phone-text:#111;--phone-sub:#8a8a8e;--sep:rgba(60,60,67,.18);--th:#f2f2f2;--seal:#e0493f;--fill:#1c1c1e;--on-fill:#fff;--glass:rgba(242,242,247,.86)}
+@media (prefers-color-scheme:dark){:root{--surface-0:#161615;--surface-2:#2c2c2a;--border:rgba(255,255,255,.1);--text-primary:#f1efe8;--text-secondary:#b4b2a9;--text-muted:#888780;
+--phone:#000;--cell:#1c1c1e;--phone-text:#f5f5f7;--phone-sub:#8e8e93;--sep:rgba(84,84,88,.6);--th:#1c1c1e;--seal:#ff5a4f;--fill:#f5f5f7;--on-fill:#000;--glass:rgba(44,44,46,.86)}}
+body{margin:0;padding:24px 16px;background:var(--surface-0);color:var(--text-primary);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans",sans-serif}
+main{max-width:1240px;margin:0 auto}
+h1{font-size:18px;font-weight:600;margin:0 0 4px}
+h2{font-size:15px;font-weight:600;margin:0 0 8px}
+.meta{font-size:13px;color:var(--text-secondary);margin:0 0 20px;line-height:1.65}
+.card{background:var(--surface-2);border:0.5px solid var(--border);border-radius:16px;padding:18px;margin-bottom:16px}
+.card p,.card li{font-size:13px;color:var(--text-secondary);line-height:1.7}
+.card ol,.card ul{margin:0;padding-left:20px}
+.card b{color:var(--text-primary);font-weight:600}
+table.map{width:100%;border-collapse:collapse;font-size:13px}
+table.map td,table.map th{padding:7px 6px;border-bottom:0.5px solid var(--border);vertical-align:top;text-align:left;color:var(--text-secondary)}
+table.map th{color:var(--text-primary);font-weight:600}
+table.map td:first-child{white-space:nowrap;color:var(--text-primary)}
+.phones{display:flex;gap:30px;flex-wrap:wrap;margin-top:8px}
+.shot{display:flex;flex-direction:column;align-items:center}
+.phone{position:relative;width:375px;height:812px;border-radius:44px;background:var(--phone);color:var(--phone-text);overflow:hidden;box-shadow:0 0 0 8px #1d1d1f,0 10px 30px rgba(0,0,0,.18);font-size:15px}
+.caption{font-size:12px;color:var(--text-muted);margin-top:14px;width:375px;line-height:1.6}
+.caption b{color:var(--text-secondary);font-weight:600}
+.status{height:50px;display:flex;justify-content:space-between;align-items:center;padding:0 30px;font-size:15px;font-weight:600}
+.nav{display:flex;align-items:center;justify-content:center;position:relative;height:44px;margin:0 16px 4px}
+.nav b{font-size:16px;font-weight:600;letter-spacing:.3px}
+.gb{width:40px;height:40px;border-radius:50%;background:var(--glass);display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 0 0 0.5px var(--sep)}
+.nav .l{position:absolute;left:0;top:2px}
+.nav .r{position:absolute;right:0;top:2px;display:flex;gap:0;border-radius:20px;background:var(--glass);box-shadow:0 0 0 0.5px var(--sep)}
+.nav .r .gb{background:none;box-shadow:none}
+.pin{position:absolute;left:3px;width:16px;height:16px;border-radius:50%;background:var(--seal);color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center;z-index:3}
+.sec{position:relative}
+/* jacket */
+.jacket{position:relative;height:223px;overflow:hidden;background:#333}
+.jacket .blur{position:absolute;inset:-30px;background:linear-gradient(90deg,#7d8499 0%,#5b6178 45%,#2b2b2b 50%,#d9b3aa 55%,#c99289 100%);filter:blur(22px);opacity:.85}
+.art{position:absolute;left:50%;top:0;height:223px;width:332px;transform:translateX(-50%);display:flex;box-shadow:0 0 18px rgba(0,0,0,.35)}
+.art div{display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;font-size:10px;color:rgba(255,255,255,.75)}
+.art .back{flex:0 0 47%;background:linear-gradient(165deg,#a3abbd,#68708a)}
+.art .spine{flex:0 0 6%;background:#262626}
+.art .front{flex:1;background:linear-gradient(165deg,#f3dad2,#c3928a)}
+.play{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(0,0,0,.5);color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 0 0 1.5px rgba(255,255,255,.7)}
+.jnote{position:absolute;left:10px;bottom:8px;font-size:10px;color:rgba(255,255,255,.8)}
+.body{padding:12px 16px 0}
+.tags{display:flex;gap:6px;margin-bottom:6px}
+.tag{font-size:11px;font-weight:600;height:18px;line-height:18px;padding:0 7px;border-radius:4px;background:var(--fill);color:var(--on-fill)}
+.tag.o{background:none;color:var(--phone-text);box-shadow:inset 0 0 0 1px var(--phone-text)}
+.title{font-size:17px;font-weight:600;line-height:1.42;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;position:relative;padding-right:0}
+.more-pill{position:absolute;right:0;bottom:2px;height:16px;padding:0 7px;border-radius:8px;background:var(--cell);font-size:12px;line-height:16px;color:var(--phone-sub);box-shadow:-14px 0 10px var(--phone)}
+.metarow{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:13px;color:var(--phone-sub);flex-wrap:wrap}
+.stars{color:var(--seal);letter-spacing:-1px;font-size:13px}
+.link{color:var(--phone-text);font-weight:500}
+.rank{display:inline-flex;align-items:center;gap:3px;height:22px;padding:0 8px;border-radius:11px;background:var(--cell);color:var(--phone-text);font-size:12px}
+.thumbs{display:flex;gap:4px;margin:14px -16px 0 0;overflow:hidden}
+.thumbs i{flex:none;width:96px;aspect-ratio:105/79;border-radius:6px;background:linear-gradient(135deg,#d8c3bd,#9c7f7a)}
+.thumbs i:nth-child(2n){background:linear-gradient(135deg,#b7bccb,#7d8499)}
+.thumbs i:nth-child(3n){background:linear-gradient(135deg,#e5d2c0,#b39270)}
+.cta{margin-top:16px;background:var(--fill);color:var(--on-fill);font-weight:600;font-size:16px;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;gap:6px}
+.cta small{font-weight:400;opacity:.7;font-size:13px}
+.sub-cta{text-align:center;font-size:14px;color:var(--phone-text);margin:10px 0 6px}
+.h{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 6px}
+.h b{font-size:19px;font-weight:700}
+.h span{font-size:13px;color:var(--phone-sub)}
+.file{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:0.5px solid var(--sep)}
+.vthumb{flex:none;width:72px;height:40px;border-radius:6px;background:linear-gradient(135deg,#55596a,#2a2c35);position:relative;overflow:hidden}
+.vthumb em{position:absolute;left:0;bottom:0;height:3px;background:var(--seal)}
+.file .t{flex:1;min-width:0}
+.file .t div{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file .t span{font-size:12px;color:var(--phone-sub)}
+.file .now{color:var(--seal)}
+.row-link{display:flex;justify-content:space-between;align-items:center;padding:11px 0;font-size:14px}
+.row-link span{color:var(--phone-sub)}
+.desc{font-size:14px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.desc-more{font-size:14px;font-weight:600;margin-top:2px}
+table.info{width:100%;border-collapse:collapse;font-size:13px;margin-top:2px}
+table.info th{width:78px;background:var(--th);font-weight:400;color:var(--phone-sub);text-align:left;padding:8px 8px;vertical-align:top;border-bottom:0.5px solid var(--sep);white-space:nowrap}
+table.info td{padding:7px 8px;border-bottom:0.5px solid var(--sep);vertical-align:top;line-height:1.45}
+table.info tr:first-child th,table.info tr:first-child td{border-top:0.5px solid var(--sep)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font-size:12px;height:22px;line-height:22px;padding:0 9px;border-radius:11px;box-shadow:inset 0 0 0 0.5px var(--sep);background:var(--cell)}
+.chip.ht{background:none}
+.dash{color:var(--phone-sub)}
+.actress{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:0.5px solid var(--sep)}
+.av{flex:none;width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#e6cfc8,#b38f88);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600}
+.actress .t{flex:1}
+.actress .t div{font-size:15px;font-weight:600}
+.actress .t span{font-size:12px;color:var(--phone-sub)}
+.later{margin:10px 0 2px;border:1px dashed var(--sep);border-radius:12px;padding:10px;font-size:12px;color:var(--phone-sub);display:flex;justify-content:space-between;align-items:center}
+.later i.blk{display:inline-block;width:44px;height:60px;border-radius:4px;background:var(--cell);margin-right:4px;vertical-align:middle}
+.score{display:flex;gap:16px;align-items:center;margin:4px 0 10px}
+.big{font-size:44px;font-weight:700;line-height:1}
+.score .s{font-size:12px;color:var(--phone-sub)}
+.dist{flex:1;display:flex;flex-direction:column;gap:3px}
+.dist div{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--phone-sub)}
+.dist .bar{flex:1;height:4px;border-radius:2px;background:var(--cell);overflow:hidden}
+.dist .bar i{display:block;height:100%;background:var(--phone-sub)}
+.seg{display:flex;background:var(--cell);border-radius:9px;padding:2px;margin:4px 0 8px}
+.seg span{flex:1;text-align:center;font-size:13px;padding:5px 0;border-radius:7px;color:var(--phone-text)}
+.seg span.on{background:var(--phone);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.rev{padding:10px 0;border-bottom:0.5px solid var(--sep)}
+.rev .top{display:flex;justify-content:space-between;align-items:center}
+.rev .rt{font-size:14px;font-weight:600;margin:3px 0}
+.rev .by{font-size:12px;color:var(--phone-sub)}
+.rev p{font-size:13px;line-height:1.55;margin:4px 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rev .help{font-size:12px;color:var(--phone-sub)}
+.spoiler{font-size:11px;padding:1px 6px;border-radius:4px;box-shadow:inset 0 0 0 1px var(--phone-sub);color:var(--phone-sub)}
+/* sheet */
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.35)}
+.sheet{position:absolute;left:8px;right:8px;bottom:8px;top:250px;border-radius:36px;background:var(--phone);padding:8px 16px 0;box-shadow:0 -4px 20px rgba(0,0,0,.2)}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--sep);margin:0 auto 10px}
+.sh{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.sh b{font-size:17px}
+.cand{display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:0.5px solid var(--sep)}
+.ps{flex:none;width:46px;height:65px;border-radius:5px;background:linear-gradient(165deg,#f3dad2,#c3928a)}
+.ps.b{background:linear-gradient(165deg,#c9d0dd,#7f879c)}
+.ps.c{background:linear-gradient(165deg,#ddd3c5,#a38d74)}
+.cand .t{flex:1;min-width:0}
+.cand .t div{font-size:14px;font-weight:500;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cand .t span{font-size:12px;color:var(--phone-sub)}
+.check{color:var(--seal);font-size:22px}
+.foot{font-size:12px;color:var(--phone-sub);line-height:1.5;margin-top:10px}
+/* options */
+.opts{display:flex;gap:20px;flex-wrap:wrap;margin-top:6px}
+.opt{width:340px}
+.opt .lab{font-size:13px;font-weight:600;margin-bottom:6px}
+.mini{background:var(--phone);color:var(--phone-text);border-radius:14px;padding:10px;box-shadow:0 0 0 0.5px var(--border)}
+.cardprev{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.lib{width:170px}
+.lib .cov{position:relative;aspect-ratio:4/3;border-radius:8px;overflow:hidden;background:#333}
+.lib .cov .art{height:100%;width:111.6%;top:0;left:50%;transform:translateX(-50%)}
+.lib .t{font-size:13px;font-weight:500;margin-top:6px;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lib .s{font-size:12px;color:var(--text-muted)}
+</style>
+</head>
+<body><main>
+<h1>FANZA 作品详情页</h1>
+<p class="meta">2026-12-03 待确认 · 方案见 <a href="../FANZA.md">FANZA.md</a>。区块与顺序照 FANZA 手机版作品页（从其前端代码确认），购买区换成本地播放区；配色、顶栏、按钮沿用 Tonari（单色 + 朱红、iOS 26 原生组件）。375pt 原尺寸；标题、女优、片商、评价都是示例数据，封面与样图用色块代替。</p>
+
+<div class="card">
+<h2>与 FANZA 手机版的对应</h2>
+<table class="map">
+<tr><th>#</th><th>FANZA 原版</th><th>Tonari</th></tr>
+<tr><td>1</td><td>封套定高 223，左右用同图模糊铺满；样片播放键</td><td>同。样片点开全屏播放（视频不做竖屏内嵌），每次现取签名链接</td></tr>
+<tr><td>2</td><td>独占 / 配信前标签；标题折叠两行，「…」展开</td><td>同</td></tr>
+<tr><td>3</td><td>★ 评分（条数）· 第一位女优 +「すべて見る」· ♡ N 人がお気に入り · 排名徽章（日 / 周 / 月中最好的，100 位以内）</td><td>同；女优名点开资料库按女优筛选，「全部」跳到第 8 区</td></tr>
+<tr><td>4</td><td>样图横滑，约 3.5 张一屏，105:79</td><td>同，点开全屏看图</td></tr>
+<tr><td>5</td><td>画质选择、价格、購入 / バスケット、お気に入りリスト</td><td><b>本地播放区</b>：继续播放 / 从头播放、视频文件（缩略图 + 进度）、全部文件</td></tr>
+<tr><td>—</td><td>通販で見る、視聴できるデバイス</td><td>不做</td></tr>
+<tr><td>6</td><td>商品コメント</td><td>作品介绍，折叠 3 行，原文 / 译文随整页开关</td></tr>
+<tr><td>7</td><td>商品情報表，缺失值显示「----」</td><td>作品信息表，行序照原版（见第 2 屏）</td></tr>
+<tr><td>8</td><td>出演者卡片 + 该女优作品横滑</td><td>女优卡片（头像、名字、读音）；作品横滑放 N16</td></tr>
+<tr><td>—</td><td>この商品を買った人は…、最近チェックした商品、ポストする、広告、パンくず</td><td>不做</td></tr>
+<tr><td>9</td><td>ユーザーレビュー：平均、星级分布、参考になった順 / 新着順 / 評価が高い順、列表</td><td>同，在线加载；剧透评价默认折叠</td></tr>
+</table>
+</div>
+
+<div class="phones">
+
+<!-- 1. first screen -->
+<div class="shot">
+<div class="phone">
+  <div class="status"><span>9:41</span><span><i class="ti ti-antenna-bars-5"></i> <i class="ti ti-wifi"></i> <i class="ti ti-battery-3"></i></span></div>
+  <div class="nav"><span class="gb l"><i class="ti ti-chevron-left"></i></span><b>ABCD-123</b><span class="r"><span class="gb"><i class="ti ti-heart"></i></span><span class="gb"><i class="ti ti-dots"></i></span></span></div>
+  <div class="sec"><span class="pin" style="top:6px">1</span>
+    <div class="jacket"><div class="blur"></div><div class="art"><div class="back">背封</div><div class="spine"></div><div class="front">正封</div></div><div class="play"><i class="ti ti-player-play-filled"></i></div><span class="jnote">样片</span></div>
+  </div>
+  <div class="body">
+    <div class="sec"><span class="pin" style="top:2px;left:-13px">2</span>
+      <div class="tags"><span class="tag">独占</span></div>
+      <div class="title">示例作品标题，FANZA 的标题经常很长、末尾带出演女优的名字，这里折叠成两行显示 女优 A 女优 B</div>
+      <span class="more-pill">…</span>
+    </div>
+    <div class="sec"><span class="pin" style="top:9px;left:-13px">3</span>
+      <div class="metarow"><span><span class="stars">★★★★☆</span> 4.22（23）</span><span><span class="link">女优 A</span>&nbsp; 全部 <i class="ti ti-chevron-right" style="font-size:11px"></i></span></div>
+      <div class="metarow" style="margin-top:6px"><span><i class="ti ti-heart"></i> 13,437 人收藏</span><span class="rank"><i class="ti ti-crown"></i> 周榜 12 位 <i class="ti ti-chevron-right" style="font-size:11px"></i></span></div>
+    </div>
+    <div class="sec"><span class="pin" style="top:14px;left:-13px">4</span>
+      <div class="thumbs"><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="sec"><span class="pin" style="top:16px;left:-13px">5</span>
+      <div class="cta"><i class="ti ti-player-play-filled"></i> 继续播放 <small>· 1:02:15</small></div>
+      <div class="sub-cta">从头播放</div>
+      <div class="file"><span class="vthumb"><em style="width:42%"></em></span><span class="t"><div class="now">ABCD-123.mp4</div><span>2:27:06 · 4.2 GB · 看到 1:02:15</span></span><i class="ti ti-dots" style="color:var(--phone-sub)"></i></div>
+      <div class="file"><span class="vthumb"></span><span class="t"><div>ABCD-123-trailer.mp4</div><span>1:58 · 32 MB</span></span><i class="ti ti-dots" style="color:var(--phone-sub)"></i></div>
+      <div class="row-link"><b style="font-weight:400"><i class="ti ti-folder"></i> 全部文件</b><span>4 项 <i class="ti ti-chevron-right"></i></span></div>
+    </div>
+  </div>
+</div>
+<div class="caption"><b>首屏</b>：1 封套 + 样片 · 2 标签与标题 · 3 评分、女优、收藏、排名 · 4 样图 · 5 本地播放区（占原版购买区的位置）。一部作品常见只有一个视频，播放按钮直接播；多个视频时列表按文件名自然顺序。</div>
+</div>
+
+<!-- 2. description + info -->
+<div class="shot">
+<div class="phone">
+  <div class="status"><span>9:41</span><span><i class="ti ti-antenna-bars-5"></i> <i class="ti ti-wifi"></i> <i class="ti ti-battery-3"></i></span></div>
+  <div class="nav"><span class="gb l"><i class="ti ti-chevron-left"></i></span><b>ABCD-123</b><span class="r"><span class="gb"><i class="ti ti-heart"></i></span><span class="gb"><i class="ti ti-dots"></i></span></span></div>
+  <div class="body" style="padding-top:0">
+    <div class="sec"><span class="pin" style="top:3px;left:-13px">6</span>
+      <div class="h" style="margin-top:6px"><b>作品介绍</b></div>
+      <div class="desc">示例简介。FANZA 的作品介绍通常是一到三段日文，这里默认显示 LLM 译文，⋯ 里可切回原文。折叠三行，点「更多」展开全文；作品介绍不带图片，只有文字。</div>
+      <div class="desc-more">更多</div>
+    </div>
+    <div class="sec"><span class="pin" style="top:3px;left:-13px">7</span>
+      <div class="h"><b>作品信息</b></div>
+      <table class="info">
+        <tr><th>类型</th><td><div class="chips"><span class="chip">ドラマ</span><span class="chip">美少女</span><span class="chip">3P・4P</span><span class="chip">単体作品</span><span class="chip ht">#示例标签</span></div></td></tr>
+        <tr><th>出演</th><td><div class="chips"><span class="chip">女优 A</span><span class="chip">女优 B</span></div></td></tr>
+        <tr><th>系列</th><td class="dash">----</td></tr>
+        <tr><th>片商</th><td>片商 A</td></tr>
+        <tr><th>厂牌</th><td>厂牌 A</td></tr>
+        <tr><th>导演</th><td>导演 A</td></tr>
+        <tr><th>配信开始</th><td>2021/02/18</td></tr>
+        <tr><th>发售日</th><td>2021/02/19</td></tr>
+        <tr><th>时长</th><td>147 分钟</td></tr>
+        <tr><th>内容类型</th><td>2D</td></tr>
+        <tr><th>FANZA 编号</th><td>abcd00123</td></tr>
+        <tr><th>品番</th><td>ABCD-123</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+<div class="caption"><b>往下滚</b>：6 作品介绍 · 7 作品信息。行序照原版商品情報（ジャンル、出演者、シリーズ、メーカー、レーベル、監督、配信開始日、商品発売日、収録時間、コンテンツタイプ、配信品番、メーカー品番），去掉对应设备。类型、标签、出演、系列、片商点开资料库按它筛选；缺失值同原版显示「----」。</div>
+</div>
+
+<!-- 3. actress + reviews -->
+<div class="shot">
+<div class="phone">
+  <div class="status"><span>9:41</span><span><i class="ti ti-antenna-bars-5"></i> <i class="ti ti-wifi"></i> <i class="ti ti-battery-3"></i></span></div>
+  <div class="nav"><span class="gb l"><i class="ti ti-chevron-left"></i></span><b>ABCD-123</b><span class="r"><span class="gb"><i class="ti ti-heart"></i></span><span class="gb"><i class="ti ti-dots"></i></span></span></div>
+  <div class="body" style="padding-top:0">
+    <div class="sec"><span class="pin" style="top:3px;left:-13px">8</span>
+      <div class="h" style="margin-top:6px"><b>出演</b><span>2 位</span></div>
+      <div class="actress"><span class="av">A</span><span class="t"><div>女优 A</div><span>じょゆう えー</span></span><i class="ti ti-chevron-right" style="color:var(--phone-sub)"></i></div>
+      <div class="actress"><span class="av" style="background:linear-gradient(135deg,#cfd4e0,#8b93a8)">B</span><span class="t"><div>女优 B</div><span>じょゆう びー</span></span><i class="ti ti-chevron-right" style="color:var(--phone-sub)"></i></div>
+      <div class="later"><span><i class="blk"></i><i class="blk"></i><i class="blk"></i></span><span>该女优的作品 · N16</span></div>
+    </div>
+    <div class="sec"><span class="pin" style="top:3px;left:-13px">9</span>
+      <div class="h"><b>用户评价</b><span>在线</span></div>
+      <div class="score">
+        <div><div class="big">4.22</div><div class="stars" style="font-size:15px">★★★★☆</div><div class="s">23 条评价</div></div>
+        <div class="dist">
+          <div>5 <span class="bar"><i style="width:56%"></i></span></div>
+          <div>4 <span class="bar"><i style="width:22%"></i></span></div>
+          <div>3 <span class="bar"><i style="width:13%"></i></span></div>
+          <div>2 <span class="bar"><i style="width:5%"></i></span></div>
+          <div>1 <span class="bar"><i style="width:0%"></i></span></div>
+        </div>
+      </div>
+      <div class="seg"><span class="on">最有帮助</span><span>最新</span><span>评分最高</span></div>
+      <div class="rev"><div class="top"><span class="stars">★★★★★</span><span class="by">2021/02/20</span></div><div class="rt">示例评价标题</div><div class="by">用户 A</div><p>示例评价正文，原文是日文，按原样显示。剧情铺垫完整，两位演员的对手戏自然，画质也很好，推荐给喜欢剧情向作品的人。</p><div class="help">12 人觉得有帮助</div></div>
+      <div class="rev"><div class="top"><span class="stars">★★★★☆</span><span class="spoiler">含剧透 · 点开</span></div><div class="rt">示例评价标题</div><div class="by">用户 B · 2021/03/02</div></div>
+      <div class="row-link"><b style="font-weight:400">全部 23 条评价</b><span><i class="ti ti-chevron-right"></i></span></div>
+    </div>
+  </div>
+</div>
+<div class="caption"><b>页底</b>：8 出演女优（头像在线加载，点开资料库按女优筛选；该女优的 FANZA 作品横滑在 N16 做）· 9 用户评价（平均分与分布随元数据存库，评价列表在线加载，排序对应原版三种）。</div>
+</div>
+
+<!-- 4. rematch sheet -->
+<div class="shot">
+<div class="phone">
+  <div class="status"><span>9:41</span><span><i class="ti ti-antenna-bars-5"></i> <i class="ti ti-wifi"></i> <i class="ti ti-battery-3"></i></span></div>
+  <div class="nav"><span class="gb l"><i class="ti ti-chevron-left"></i></span><b>MIDV-001</b><span class="r"><span class="gb"><i class="ti ti-heart"></i></span><span class="gb"><i class="ti ti-dots"></i></span></span></div>
+  <div class="jacket"><div class="blur"></div><div class="art"><div class="back"></div><div class="spine"></div><div class="front"></div></div></div>
+  <div class="dim"></div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div class="sh"><span class="gb" style="width:34px;height:34px;font-size:17px"><i class="ti ti-x"></i></span><b>重新匹配</b><span style="width:34px"></span></div>
+    <div style="font-size:13px;color:var(--phone-sub);text-align:center;margin-bottom:6px">FANZA 上有 2 部作品标着 MIDV-001</div>
+    <div class="cand"><span class="ps"></span><span class="t"><div>示例作品标题 2021 年版</div><span>midv00001 · 2021/11/12 · 女优 C</span></span><i class="ti ti-check check"></i></div>
+    <div class="cand"><span class="ps b"></span><span class="t"><div>示例作品标题 2009 年版</div><span>48midv00001 · 2009/10/06 · 女优 D 等</span></span></div>
+    <div class="foot">只列品番完全一致的作品，带后缀的（如 AI 重制版 MIDV-001ai）不算；默认选配信最新的。选中后重新抓取元数据与图片，以后刷新都用这一部。</div>
+  </div>
+</div>
+<div class="caption"><b>⋯ → 重新匹配</b>：同一番号对应多部作品时手动选。顶栏 ⋯ 其余项：加入分组 · 在 FANZA 中打开 · 刷新元数据 / 图片 / 统计 · 显示原文 / 译文 · 下载到本机 · 重新扫描 · 移除。</div>
+</div>
+
+</div>
+
+<div class="card" style="margin-top:28px">
+<h2>作品信息表的标签文字（2026-12-03 定 A）</h2>
+<div class="opts">
+  <div class="opt"><div class="lab">A 中文（采用，与 App 其余页面一致）</div>
+    <div class="mini"><table class="info">
+      <tr><th>类型</th><td><div class="chips"><span class="chip">ドラマ</span><span class="chip">美少女</span></div></td></tr>
+      <tr><th>片商</th><td>片商 A</td></tr><tr><th>厂牌</th><td>厂牌 A</td></tr>
+      <tr><th>配信开始</th><td>2021/02/18</td></tr><tr><th>品番</th><td>ABCD-123</td></tr>
+    </table></div></div>
+  <div class="opt"><div class="lab" style="color:var(--text-muted)">B 原文日文（不采用）</div>
+    <div class="mini"><table class="info">
+      <tr><th>ジャンル</th><td><div class="chips"><span class="chip">ドラマ</span><span class="chip">美少女</span></div></td></tr>
+      <tr><th>メーカー</th><td>片商 A</td></tr><tr><th>レーベル</th><td>厂牌 A</td></tr>
+      <tr><th>配信開始日</th><td>2021/02/18</td></tr><tr><th>メーカー品番</th><td>ABCD-123</td></tr>
+    </table></div></div>
+</div>
+<p style="margin-top:12px">类型名本身是 FANZA 给的日文（ドラマ、美少女…），两种方案下都原样显示，LLM 翻译不覆盖类型名。</p>
+</div>
+
+<div class="card">
+<h2>资料库卡片</h2>
+<div class="cardprev">
+  <div class="lib"><div class="cov"><div class="art"><div class="back"></div><div class="spine"></div><div class="front"></div></div></div><div class="t">示例作品标题示例作品标题</div><div class="s">女优 A、女优 B · 片商 A</div></div>
+  <p style="flex:1;min-width:240px;margin:0">卡片仍是 4:3，用横版封套 <b>pl</b> 填充裁切，两边各裁约 5%：背封和正封都露出来，书脊在正中。副标题沿用「人名 · 社团」的写法，FANZA 作品是女优与片商。</p>
+</div>
+</div>
+
+</main></body>
+</html>
