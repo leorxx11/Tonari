@@ -40,13 +40,7 @@ struct FileRow<Accessory: View>: View {
                     .frame(width: 34, height: 34)
                     .background(tint.opacity(0.12), in: .rect(cornerRadius: 8))
             case .logo(let name):
-                // The icons are white-backed, so a hairline keeps their shape
-                // on a white row.
-                Image(name)
-                    .resizable()
-                    .frame(width: 34, height: 34)
-                    .clipShape(.rect(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.separator, lineWidth: 0.5))
+                ServiceLogo(name: name, size: 34)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline).lineLimit(3)
@@ -55,6 +49,21 @@ struct FileRow<Accessory: View>: View {
             Spacer(minLength: 0)
             accessory
         }
+    }
+}
+
+/// A cloud service's own app icon from the asset catalog. The icons are
+/// white-backed, so a hairline keeps their shape on a white row.
+struct ServiceLogo: View {
+    let name: String
+    let size: CGFloat
+
+    var body: some View {
+        Image(name)
+            .resizable()
+            .frame(width: size, height: size)
+            .clipShape(.rect(cornerRadius: size * 0.235))
+            .overlay(RoundedRectangle(cornerRadius: size * 0.235).strokeBorder(.separator, lineWidth: 0.5))
     }
 }
 

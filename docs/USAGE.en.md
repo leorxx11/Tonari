@@ -36,11 +36,11 @@ ASMR/  ← pick this to import 3 works
 
 Folders on 115, Google Drive, Baidu Netdisk and WebDAV follow the same rules: open the folder in the 浏览 (Browse) tab and tap 导入此文件夹 (Import This Folder). Works already in the library are skipped, so after adding new works to a folder, just import it again.
 
-To sign out of 115, Google Drive or Baidu Netdisk, swipe left on it or long-press it in the 浏览 (Browse) tab and tap 退出登录 (Sign Out), or sign out from its page in Settings.
+To sign out of 115, Google Drive or Baidu Netdisk, swipe left on it or long-press it in the 浏览 (Browse) tab and tap 退出登录 (Sign Out), or sign out from its page under 设置 → 网盘 (Settings → Cloud Drives).
 
 ## Signing in to Google Drive
 
-Tap Google 云端硬盘 (Google Drive) in the 浏览 (Browse) tab, or 登录 Google (Sign In to Google) under 设置 → Google 云端硬盘 (Settings → Google Drive), then sign in and allow access on the Google page that opens. Tonari asks for read-only access and never changes or uploads anything.
+Tap Google 云端硬盘 (Google Drive) in the 浏览 (Browse) tab, or 登录 Google (Sign In to Google) under 设置 → 网盘 → Google 云端硬盘 (Settings → Cloud Drives → Google Drive), then sign in and allow access on the Google page that opens. Tonari asks for read-only access and never changes or uploads anything.
 
 - The sign-in page warns that Google hasn't verified this app: tap Advanced, then Go to Tonari (unsafe). Reading a whole Drive requires a paid security review by Google, which this personal project has not gone through.
 - From mainland China you need a proxy; otherwise the app reports that it cannot reach Google.
@@ -48,7 +48,7 @@ Tap Google 云端硬盘 (Google Drive) in the 浏览 (Browse) tab, or 登录 Goo
 
 ## Signing in to Baidu Netdisk
 
-Tap 百度网盘 (Baidu Netdisk) in the 浏览 (Browse) tab, or 登录百度网盘 (Sign In to Baidu Netdisk) under 设置 → 百度网盘 (Settings → Baidu Netdisk). The page shows an authorization code and a QR code:
+Tap 百度网盘 (Baidu Netdisk) in the 浏览 (Browse) tab, or 登录百度网盘 (Sign In to Baidu Netdisk) under 设置 → 网盘 → 百度网盘 (Settings → Cloud Drives → Baidu Netdisk). The page shows an authorization code and a QR code:
 
 - Tap 在本机授权 (Authorize on This Device), sign in on the Baidu page that opens and approve access;
 - or scan the QR code with another device and approve on the page it opens.

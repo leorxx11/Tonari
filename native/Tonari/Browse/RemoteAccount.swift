@@ -3,10 +3,36 @@ import SwiftUI
 import TonariCore
 
 /// The sources signed in to with an account, as opposed to WebDAV servers.
-enum RemoteAccount: Identifiable {
+enum RemoteAccount: Identifiable, CaseIterable {
     case p115, gdrive, baidu
 
     var id: Self { self }
+
+    var name: String {
+        switch self {
+        case .p115: P115Client.sourceName
+        case .gdrive: GDriveClient.sourceName
+        case .baidu: BaiduClient.sourceName
+        }
+    }
+
+    /// The service's app icon in the asset catalog.
+    var logo: String {
+        switch self {
+        case .p115: "P115Logo"
+        case .gdrive: "GDriveLogo"
+        case .baidu: "BaiduLogo"
+        }
+    }
+
+    /// Where it is signed in and out.
+    var settingsRoute: Route {
+        switch self {
+        case .p115: .p115Settings
+        case .gdrive: .gdriveSettings
+        case .baidu: .baiduSettings
+        }
+    }
 
     var sourceId: String {
         switch self {

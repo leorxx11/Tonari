@@ -9,6 +9,8 @@ enum AppTab: Hashable {
 enum Route: Hashable {
     /// From a source's root down to the folder shown.
     case remoteFolder([RemoteEntry])
+    /// The cloud drive accounts, from settings.
+    case cloudDrives
     case p115Login
     case p115Settings
     case gdriveSettings
@@ -24,14 +26,12 @@ enum Route: Hashable {
     case removedWorks
     case backup
     case messages
-    case privacy
     case translation
     /// Nil adds a new service.
     case llmProvider(String?)
     case diagnostics
     case storage
     case offlineDownloads
-    case appearance
     case about
     case work(String)
     case files(String, folder: [String] = [], highlight: String? = nil)
@@ -230,6 +230,7 @@ extension View {
         navigationDestination(for: Route.self) { route in
             switch route {
             case .remoteFolder(let stack): RemoteBrowserView(stack: stack)
+            case .cloudDrives: CloudDrivesView()
             case .p115Login: P115LoginView()
             case .p115Settings: P115SettingsView()
             case .gdriveSettings: GDriveSettingsView()
@@ -244,13 +245,11 @@ extension View {
             case .removedWorks: RemovedWorksView()
             case .backup: BackupView()
             case .messages: MessagesView()
-            case .privacy: PrivacySettingsView()
             case .translation: TranslationSettingsView()
             case .llmProvider(let id): LlmProviderEditView(providerId: id)
             case .diagnostics: DiagnosticLogView()
             case .storage: StorageView()
             case .offlineDownloads: OfflineDownloadsView()
-            case .appearance: AppearanceSettingsView()
             case .about: AboutView()
             case .work(let id): WorkDetailView(productId: id)
             case .files(let id, let folder, let highlight): WorkFilesView(productId: id, path: folder, highlight: highlight)

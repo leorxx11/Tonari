@@ -1,24 +1,17 @@
 import SwiftUI
 import TonariCore
 
-/// A seal header with the library at a glance, then plain gray symbols with
-/// the current value on the right. Opens as a sheet from the home tab's gear;
-/// 消息 sits under the header with the unread count the gear shows too.
+/// A seal header with the library at a glance, then plain gray symbols. A
+/// choice or switch with nothing more to it sits in its row; a value shows on
+/// the right only where it's worth a glance (when the last backup and stats
+/// refresh ran). Opens as a sheet from the home tab's gear; 消息 sits under
+/// the header with the unread count the gear shows too.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(EnrichmentQueue.self) private var enrichment
-    @Environment(PlaybackController.self) private var player
     @Environment(\.appDatabase) private var database
     @State private var confirmingStats = false
-    @State private var p115 = RemoteLoginState.loggedOut
-    @State private var gdrive = RemoteLoginState.loggedOut
-    @State private var baidu = RemoteLoginState.loggedOut
-    @State private var webdavCount = 0
-    @State private var sourceCount = 0
-    @State private var removedCount = 0
-    @State private var clearable: Int?
     @State private var unread = 0
-    @State private var translator: String?
     @State private var library = LibrarySummary(works: 0, durationMs: 0, monthListenedMs: 0)
     @AppStorage(Appearance.preferenceKey) private var appearance = Appearance.system
     @AppStorage(PrivacyShield.preferenceKey) private var blur = true
@@ -69,21 +62,28 @@ struct SettingsView: View {
                     }
                 }
                 Section("通用") {
-                    row("外观", systemImage: "circle.lefthalf.filled", value: appearance.label, route: .appearance)
-                    row("播放", systemImage: "play", value: "步长 \(player.prefs.seekStep) 秒", route: .playbackSettings)
-                    row("隐私", systemImage: "hand.raised", value: blur ? "后台模糊" : nil, route: .privacy)
+                    Picker(selection: $appearance) {
+                        ForEach(Appearance.allCases, id: \.self) { Label($0.label, systemImage: $0.systemImage) }
+                    } label: {
+                        Label { Text("外观") } icon: { SettingsIcon(systemImage: "circle.lefthalf.filled") }
+                    }
+                    .pickerStyle(.menu)
+                    .tint(.secondary)
+                    row("播放", systemImage: "play", value: nil, route: .playbackSettings)
+                    // Hides the app switcher snapshot behind a blur.
+                    Toggle(isOn: $blur) {
+                        Label { Text("后台模糊") } icon: { SettingsIcon(systemImage: "eye.slash") }
+                    }
                 }
                 Section("账户与服务") {
-                    row(P115Client.sourceName, systemImage: "icloud", value: p115.label, route: .p115Settings)
-                    row(GDriveClient.sourceName, systemImage: "cloud", value: gdrive.label, route: .gdriveSettings)
-                    row(BaiduClient.sourceName, systemImage: "externaldrive.badge.icloud", value: baidu.label, route: .baiduSettings)
-                    row("WebDAV", systemImage: "externaldrive.connected.to.line.below", value: webdavCount > 0 ? "\(webdavCount) 台" : "未添加", route: .webdavServers)
-                    row("DLsite", systemImage: "cart", value: model.wishlist.isSignedIn ? "已登录" : "未登录", route: .dlsiteAccount)
-                    row("翻译", systemImage: "character.bubble", value: translator ?? "未设置", route: .translation)
+                    row("网盘", systemImage: "cloud", value: nil, route: .cloudDrives)
+                    row("WebDAV", systemImage: "externaldrive.connected.to.line.below", value: nil, route: .webdavServers)
+                    row("DLsite", systemImage: "cart", value: nil, route: .dlsiteAccount)
+                    row("翻译", systemImage: "character.bubble", value: nil, route: .translation)
                 }
                 Section("媒体库") {
-                    row("媒体来源", systemImage: "folder", value: "\(sourceCount)", route: .mediaSources)
-                    row("已移除作品", systemImage: "trash", value: "\(removedCount)", route: .removedWorks)
+                    row("媒体来源", systemImage: "folder", value: nil, route: .mediaSources)
+                    row("已移除作品", systemImage: "trash", value: nil, route: .removedWorks)
                     Button { confirmingStats = true } label: {
                         LabeledContent {
                             Text(statsRefreshedAt > 0 ? Date(timeIntervalSince1970: statsRefreshedAt).formatted(.relative(presentation: .named)) : "从未")
@@ -100,7 +100,7 @@ struct SettingsView: View {
                         value: lastBackupAt > 0 ? Date(timeIntervalSince1970: lastBackupAt).formatted(.relative(presentation: .named)) : nil,
                         route: .backup
                     )
-                    row("存储空间", systemImage: "internaldrive", value: clearable.map(Formatting.bytes), route: .storage)
+                    row("存储空间", systemImage: "internaldrive", value: nil, route: .storage)
                 }
                 Section("支持") {
                     row("诊断日志", systemImage: "stethoscope", value: nil, route: .diagnostics)
@@ -122,26 +122,12 @@ struct SettingsView: View {
             } message: {
                 Text("将逐个向 DLsite 请求全部作品的售出、评分、价格和排名，作品多时需要一些时间。确定开始吗？")
             }
-            .onAppear {
-                p115 = P115Client.shared.loginState
-                gdrive = GDriveClient.shared.loginState
-                baidu = BaiduClient.shared.loginState
-                Task { clearable = await StorageView.clearableBytes() }
-            }
             .task {
                 await database.observe({ db in
-                    (
-                        try SourceQueries.all(db).count, try SourceQueries.removedWorks(db).count,
-                        try AppEvents.unreadCount(db), try LlmProviders.defaultProvider(db)?.name,
-                        try LibrarySummary.fetch(db), try WebdavServer.fetchCount(db)
-                    )
+                    (try AppEvents.unreadCount(db), try LibrarySummary.fetch(db))
                 }) {
-                    sourceCount = $0.0
-                    removedCount = $0.1
-                    unread = $0.2
-                    translator = $0.3
-                    library = $0.4
-                    webdavCount = $0.5
+                    unread = $0.0
+                    library = $0.1
                 }
             }
         }

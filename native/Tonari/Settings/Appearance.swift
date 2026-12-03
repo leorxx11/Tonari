@@ -30,21 +30,3 @@ enum Appearance: String, CaseIterable {
         }
     }
 }
-
-struct AppearanceSettingsView: View {
-    @AppStorage(Appearance.preferenceKey) private var appearance = Appearance.system
-
-    var body: some View {
-        List {
-            Section {
-                Picker("主题", selection: $appearance) {
-                    ForEach(Appearance.allCases, id: \.self) { Label($0.label, systemImage: $0.systemImage) }
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            }
-        }
-        .navigationTitle("外观")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}

@@ -27,7 +27,7 @@ struct BrowseView: View {
                 Section("位置") {
                     Button { model.openP115() } label: {
                         FileRow(
-                            logo: "P115Logo", title: P115Client.sourceName,
+                            logo: RemoteAccount.p115.logo, title: P115Client.sourceName,
                             detail: accountDetail(p115, at: p115Location, signIn: "点击扫码登录")
                         ) {
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -37,7 +37,7 @@ struct BrowseView: View {
                     .logoutActions(.p115, when: p115 == .loggedIn) { loggingOut = $0 }
                     Button { model.openGDrive() } label: {
                         FileRow(
-                            logo: "GDriveLogo", title: GDriveClient.sourceName,
+                            logo: RemoteAccount.gdrive.logo, title: GDriveClient.sourceName,
                             detail: accountDetail(gdrive, at: gdriveLocation, signIn: "点击登录")
                         ) {
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -47,7 +47,7 @@ struct BrowseView: View {
                     .logoutActions(.gdrive, when: gdrive == .loggedIn) { loggingOut = $0 }
                     Button { model.openBaidu() } label: {
                         FileRow(
-                            logo: "BaiduLogo", title: BaiduClient.sourceName,
+                            logo: RemoteAccount.baidu.logo, title: BaiduClient.sourceName,
                             detail: accountDetail(baidu, at: baiduLocation, signIn: "点击登录")
                         ) {
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
