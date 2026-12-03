@@ -105,6 +105,27 @@ public final class DLsiteWishlist: Sendable {
         return ids
     }
 
+    /// The login id, an email address: DLsite accounts have no display
+    /// name. A lapsed session still answers with `loginStatus` 1, which only
+    /// echoes the `loginchecked` cookie, but with no login id.
+    public func loginId() async throws -> String {
+        struct Status: Decodable {
+            struct Member: Decodable {
+                let loginId: String?
+            }
+            let data: Member
+        }
+        var request = request(URL(string: "https://www.dlsite.com/maniax/load/member/status?v=2")!)
+        request.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+        let (data, response) = try await exchange(request)
+        guard response.statusCode == 200, let status = try? JSONDecoder().decode(Status.self, from: data) else {
+            Self.log("member_unexpected", response, data)
+            throw Failure.failed("DLsite 返回 \(response.statusCode)")
+        }
+        guard let loginId = status.data.loginId else { throw Failure.expired }
+        return loginId
+    }
+
     public func add(_ productId: String) async throws {
         try await cart(mode: "wishlist", productId)
     }

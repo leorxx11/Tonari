@@ -94,6 +94,7 @@ iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单
 - **百度网盘**：开放平台应用（个人使用），设备码登录：显示授权码和二维码，「在本机授权」用 App 内浏览器打开带授权码的百度授权页，或另一台设备扫码，轮询到授权后把 access / refresh token 存 Keychain；access token 30 天，到期前一天用 refresh token 换新（会换发新 refresh token）。AppKey / SecretKey 不进仓库，放 gitignore 的 `Secrets.xcconfig`，经 Info.plist 读取，缺失时提示没有配置密钥。目录按路径列（`xpan/file?method=list`），文件按 fs_id 记录（改名移动不变）。播放先用 `filemetas` 取 dlink，带 access token 发 HEAD 不跟随跳转拿到 CDN 直链交给播放器；百度 CDN 签名绑定请求 dlink 时的 User-Agent，所以所有请求和播放器都用 `pan.baidu.com`。链接 8 小时有效，复用音频过期重取。速度受账号会员等级限速。退出登录时一并清掉 App 内浏览器的网站数据，否则下次授权页会以原账号自动通过，换不了账号。暂不支持离线下载。
 - **WebDAV**：标准 PROPFIND，只支持 Basic 认证，密码存 Keychain；文件 URL 加 `Authorization` 头直连播放，链接不过期。http 服务器依赖 ATS 例外（`NSAllowsArbitraryLoads`）。
 - **退出登录**：「浏览」里左滑或长按已登录的 115 / Google / 百度网盘，或在「设置 → 网盘」里对应页面退出（设置只留一个「网盘」入口，进去按官方图标列出三家，WebDAV 单独一行）；退出后忘掉上次浏览位置（下个账号未必有那个目录）。
+- **账号页**：115 / Google / 百度网盘 / DLsite 共用一个模板。已登录时居中显示头像（右下角挂服务图标）、账号名和一行副标题，网盘下面是存储空间（已用 / 总量，按 1 TB = 1024 GB 计，与各家一致），再一行说明 Tonari 怎么用这个账号，最后退出登录；账号信息每次启动后第一次打开时读取，之后用缓存，登录或退出时清掉，读取失败时原因写在副标题。未登录时显示服务图标、一句用途和登录按钮，注意事项放页脚。115 不读账号信息，只显示服务图标、「已登录」和退出登录，免得多发请求触发风控。数据来源：Google `drive/v3/about`（名字、邮箱、头像、配额，无上限时只显示已用）；百度 `xpan/nas?method=uinfo`（网盘昵称、头像、会员等级，无到期日）+ `api/quota`；DLsite 账号没有昵称，显示登录 ID（`/maniax/load/member/status`）和愿望单数量。
 - **播放失败时**对来源做一次探测，连不上或认证失败就点名该服务器，并记入消息。
 - **115 离线下载**：作品可「下载到本机」，下载当前曲目目录（音频 + 字幕），用后台 `URLSession`，App 被挂起或退出也能继续；播放与冷启动恢复优先用本地文件。文件存在 `Documents/offline/<RJ>/`，不进备份。
 

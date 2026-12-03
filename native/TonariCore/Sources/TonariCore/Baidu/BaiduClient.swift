@@ -33,6 +33,7 @@ public actor BaiduClient {
     /// request, the player's included, sends this one.
     static let userAgent = "pan.baidu.com"
     static let api = "https://pan.baidu.com/rest/2.0/xpan"
+    static let quota = "https://pan.baidu.com/api/quota"
     static let pageSize = 1000
     /// A download link and its CDN redirect carry `expires=8h`.
     static let linkLifetime: TimeInterval = 8 * 3600
@@ -61,7 +62,7 @@ public actor BaiduClient {
         var entries: [RemoteEntry] = []
         var start = 0
         while true {
-            let json = try await call("file", [
+            let json = try await call("\(Self.api)/file", [
                 ("method", "list"), ("dir", dir), ("order", "name"), ("start", "\(start)"), ("limit", "\(Self.pageSize)"),
             ])
             let page = json["list"] as! [[String: Any]]
@@ -75,7 +76,7 @@ public actor BaiduClient {
     /// The CDN link a file's download link redirects to, looked up here so
     /// the players get a direct link and only need to send the User-Agent.
     public func media(_ fsId: String) async throws -> ResolvedMedia {
-        let json = try await call("multimedia", [("method", "filemetas"), ("fsids", "[\(fsId)]"), ("dlink", "1")])
+        let json = try await call("\(Self.api)/multimedia", [("method", "filemetas"), ("fsids", "[\(fsId)]"), ("dlink", "1")])
         guard let dlink = (json["list"] as! [[String: Any]]).first?["dlink"] as? String else {
             throw BaiduError.failed("百度网盘里找不到这个文件")
         }
@@ -98,6 +99,24 @@ public actor BaiduClient {
         return data
     }
 
+    /// The netdisk nickname, membership and quota.
+    public func profile() async throws -> AccountProfile {
+        let user = try await call("\(Self.api)/nas", [("method", "uinfo")])
+        return Self.profile(user: user, quota: try await call(Self.quota, []))
+    }
+
+    static func profile(user: [String: Any], quota: [String: Any]) -> AccountProfile {
+        let membership = switch user["vip_type"] as! Int {
+        case 1: "普通会员"
+        case 2: "超级会员"
+        default: "普通用户"
+        }
+        return AccountProfile(
+            name: user["netdisk_name"] as! String, detail: membership, avatar: URL(string: user["avatar_url"] as! String),
+            storage: .init(used: quota["used"] as! Int, total: (quota["total"] as! Int))
+        )
+    }
+
     static func entries(_ list: [[String: Any]]) -> [RemoteEntry] {
         list.map { item in
             let name = item["server_filename"] as! String
@@ -117,7 +136,7 @@ public actor BaiduClient {
     // MARK: - Requests
 
     private func call(_ endpoint: String, _ query: [(String, String)]) async throws -> [String: Any] {
-        let url = URL(string: "\(Self.api)/\(endpoint)?\(Self.query(query + [("access_token", try await accessToken())]))")!
+        let url = URL(string: "\(endpoint)?\(Self.query(query + [("access_token", try await accessToken())]))")!
         let (data, response) = try await Self.send(URLRequest(url: url), session: session)
         return try Self.checked(data, status: response.statusCode)
     }

@@ -124,27 +124,20 @@ struct BrowseView: View {
 
 /// Reached from settings, whose stack navigates by value like every other.
 struct P115SettingsView: View {
+    @Environment(AppModel.self) private var model
     @State private var state = RemoteLoginState.loggedOut
     @State private var loggingOut: RemoteAccount?
 
     var body: some View {
-        List {
-            Section {
-                LabeledContent("状态", value: state.label)
-                if case .unreadable(let error) = state {
-                    Text(error).font(.caption).foregroundStyle(.red)
-                }
-            }
-            Section {
-                if state == .loggedIn {
-                    Button("退出 115 登录", role: .destructive) { loggingOut = .p115 }
-                } else {
-                    NavigationLink("登录 115", value: Route.p115Login)
-                }
-            }
+        AccountPage(
+            title: P115Client.sourceName, logo: RemoteAccount.p115.logo, signedIn: state == .loggedIn, hasStorage: false,
+            purpose: "登录后可以浏览、导入和播放 115 网盘里的作品。",
+            signedOutNote: state.failure,
+            profile: nil,
+            logout: { loggingOut = .p115 }
+        ) {
+            Button("扫码登录") { model.push(.p115Login) }
         }
-        .navigationTitle(P115Client.sourceName)
-        .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             state = P115Client.shared.loginState
         }
@@ -161,6 +154,12 @@ extension RemoteLoginState {
         case .loggedOut: "未登录"
         case .unreadable: "读取失败"
         }
+    }
+
+    /// Why the saved login couldn't be read, for the signed-out page.
+    var failure: String? {
+        guard case .unreadable(let error) = self else { return nil }
+        return "读取本机保存的登录信息失败：\(error)"
     }
 }
 

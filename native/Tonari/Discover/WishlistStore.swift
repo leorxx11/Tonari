@@ -27,6 +27,7 @@ final class WishlistStore {
 
     func signedIn() {
         isSignedIn = true
+        AccountCache.profiles[DLsiteAccountView.title] = nil
         ids = nil
         items = []
     }
@@ -34,6 +35,7 @@ final class WishlistStore {
     func signOut() {
         try! DLsiteAccount.signOut()
         isSignedIn = false
+        AccountCache.profiles[DLsiteAccountView.title] = nil
         ids = nil
         items = []
     }

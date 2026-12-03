@@ -133,24 +133,30 @@ struct WishlistView: View {
     }
 }
 
-/// Settings → DLsite: whether the account is signed in, and the way in or out.
+/// Settings → DLsite: the account page.
 struct DLsiteAccountView: View {
+    static let title = "DLsite"
+
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        List {
-            Section {
-                LabeledContent("状态", value: model.wishlist.isSignedIn ? "已登录" : "未登录")
-            }
-            Section {
-                if model.wishlist.isSignedIn {
-                    Button("退出登录", role: .destructive) { model.wishlist.signOut() }
-                } else {
-                    Button("登录 DLsite") { model.showingDLsiteLogin = true }
-                }
-            }
+        AccountPage(
+            title: Self.title, logo: nil, signedIn: model.wishlist.isSignedIn, hasStorage: false,
+            purpose: "登录后可以同步 DLsite 愿望单。",
+            signedInNote: "只保存 DLsite 的登录 Cookie 和登录页的 User-Agent，用来同步愿望单。",
+            signedOutNote: "账号密码只在 DLsite 的页面里输入，Tonari 不会看到密码。",
+            profile: Self.profile,
+            logout: { model.wishlist.signOut() }
+        ) {
+            Button("登录 DLsite") { model.showingDLsiteLogin = true }
         }
-        .navigationTitle("DLsite")
-        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// DLsite accounts have no display name, so the login id stands in.
+    private static func profile() async throws -> AccountProfile {
+        let wishlist = try DLsiteWishlist()!
+        let loginId = try await wishlist.loginId()
+        let count = try await wishlist.productIds().count
+        return AccountProfile(name: loginId, detail: "愿望单 \(count) 部", avatar: nil, storage: nil)
     }
 }

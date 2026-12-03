@@ -51,7 +51,7 @@ enum RemoteAccount: Identifiable, CaseIterable {
     }
 
     /// Signs out and forgets where the source was browsed, since the next
-    /// account may not have that folder.
+    /// account may not have that folder, and who was signed in.
     func logout() async {
         switch self {
         case .p115: try! P115Auth().logout()
@@ -63,6 +63,7 @@ enum RemoteAccount: Identifiable, CaseIterable {
             await SFSafariViewController.DataStore.default.clearWebsiteData()
         }
         BrowseLocation.forget(sourceId)
+        AccountCache.profiles[name] = nil
         DiagnosticLog.shared.write(sourceId, "logout")
     }
 }

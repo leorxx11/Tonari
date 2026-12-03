@@ -29,6 +29,7 @@ public actor GDriveClient {
     static let refreshTokenKey = "gdrive_refresh_token"
     static let folderType = "application/vnd.google-apps.folder"
     static let api = "https://www.googleapis.com/drive/v3/files"
+    static let about = "https://www.googleapis.com/drive/v3/about"
 
     private let keychain: KeychainStore
     private let session: URLSession
@@ -82,6 +83,25 @@ public actor GDriveClient {
 
     public func download(_ fileId: String) async throws -> Data {
         try await authorized(URLRequest(url: Self.mediaURL(fileId)))
+    }
+
+    /// The account's name, email address and storage quota.
+    public func profile() async throws -> AccountProfile {
+        var components = URLComponents(string: Self.about)!
+        components.queryItems = [URLQueryItem(name: "fields", value: "user(displayName,emailAddress,photoLink),storageQuota(limit,usage)")]
+        let data = try await authorized(URLRequest(url: components.url!))
+        return Self.profile(try JSONSerialization.jsonObject(with: data) as! [String: Any])
+    }
+
+    /// Byte counts come as strings; `limit` is left out for unlimited storage.
+    static func profile(_ json: [String: Any]) -> AccountProfile {
+        let user = json["user"] as! [String: Any]
+        let quota = json["storageQuota"] as! [String: Any]
+        return AccountProfile(
+            name: user["displayName"] as! String, detail: user["emailAddress"] as! String,
+            avatar: (user["photoLink"] as? String).map { URL(string: $0)! },
+            storage: .init(used: Int(quota["usage"] as! String)!, total: (quota["limit"] as? String).map { Int($0)! })
+        )
     }
 
     static func mediaURL(_ fileId: String) -> URL {

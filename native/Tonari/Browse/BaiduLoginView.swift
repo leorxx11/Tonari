@@ -98,27 +98,21 @@ struct BaiduLoginView: View {
 
 /// Reached from settings, whose stack navigates by value like every other.
 struct BaiduSettingsView: View {
+    @Environment(AppModel.self) private var model
     @State private var state = RemoteLoginState.loggedOut
     @State private var loggingOut: RemoteAccount?
 
     var body: some View {
-        List {
-            Section {
-                LabeledContent("状态", value: state.label)
-                if case .unreadable(let error) = state {
-                    Text(error).font(.caption).foregroundStyle(.red)
-                }
-            }
-            Section {
-                if state == .loggedIn {
-                    Button("退出百度网盘登录", role: .destructive) { loggingOut = .baidu }
-                } else {
-                    NavigationLink("登录百度网盘", value: Route.baiduLogin)
-                }
-            }
+        AccountPage(
+            title: BaiduClient.sourceName, logo: RemoteAccount.baidu.logo, signedIn: state == .loggedIn, hasStorage: true,
+            purpose: "登录后可以浏览、导入和播放百度网盘里的作品。",
+            signedInNote: "播放和下载的速度受百度网盘会员等级限制。",
+            signedOutNote: state.failure ?? "授权 Tonari 读取网盘文件，可以在本机授权，也可以用另一台设备扫码。",
+            profile: { try await BaiduClient.shared.profile() },
+            logout: { loggingOut = .baidu }
+        ) {
+            Button("登录百度网盘") { model.push(.baiduLogin) }
         }
-        .navigationTitle(BaiduClient.sourceName)
-        .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             state = BaiduClient.shared.loginState
         }

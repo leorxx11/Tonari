@@ -2,9 +2,8 @@ import AuthenticationServices
 import SwiftUI
 import TonariCore
 
-/// Google sign-in happens in the system web sheet; this page shows the state
-/// and signs in or out. Reached from settings, and from the browse tab when
-/// signed out.
+/// Google sign-in happens in the system web sheet, started from this page.
+/// Reached from settings, and from the browse tab when signed out.
 struct GDriveSettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
@@ -14,28 +13,17 @@ struct GDriveSettingsView: View {
     @State private var loggingOut: RemoteAccount?
 
     var body: some View {
-        List {
-            Section {
-                LabeledContent("状态", value: state.label)
-                if case .unreadable(let error) = state {
-                    Text(error).font(.caption).foregroundStyle(.red)
-                }
-            }
-            Section {
-                if state == .loggedIn {
-                    Button("退出 Google 登录", role: .destructive) { loggingOut = .gdrive }
-                } else {
-                    Button(signingIn ? "正在登录…" : "登录 Google") { Task { await signIn() } }
-                        .disabled(signingIn)
-                }
-            } footer: {
-                if state != .loggedIn {
-                    Text("只申请只读权限，用来浏览和播放云端硬盘里的文件。登录页提示「Google 尚未验证此应用」时，点「高级」→「转至 Tonari」继续。在中国大陆需要开启代理。")
-                }
-            }
+        AccountPage(
+            title: GDriveClient.sourceName, logo: RemoteAccount.gdrive.logo, signedIn: state == .loggedIn, hasStorage: true,
+            purpose: "登录后可以浏览、导入和播放云端硬盘里的作品。",
+            signedInNote: "Tonari 只申请只读权限，不会修改或上传文件。",
+            signedOutNote: state.failure ?? "只申请只读权限。登录页提示「Google 尚未验证此应用」时，点「高级」→「转至 Tonari」继续。在中国大陆需要开启代理。",
+            profile: { try await GDriveClient.shared.profile() },
+            logout: { loggingOut = .gdrive }
+        ) {
+            Button(signingIn ? "正在登录…" : "登录 Google") { Task { await signIn() } }
+                .disabled(signingIn)
         }
-        .navigationTitle(GDriveClient.sourceName)
-        .navigationBarTitleDisplayMode(.inline)
         .onAppear {
             state = GDriveClient.shared.loginState
         }
