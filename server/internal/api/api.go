@@ -16,16 +16,25 @@ import (
 )
 
 type server struct {
-	token string
-	fanza *fanza.Client
-	cache cache
+	tokens []string
+	fanza  *fanza.Client
+	cache  cache
+}
+
+func (s *server) authorized(header string) bool {
+	for _, token := range s.tokens {
+		if subtle.ConstantTimeCompare([]byte(header), []byte("Bearer "+token)) == 1 {
+			return true
+		}
+	}
+	return false
 }
 
 // handler returns a value to encode as JSON, or an error that writeError maps to a status.
 type handler func(r *http.Request) (any, error)
 
-func New(token string, fz *fanza.Client) http.Handler {
-	s := &server{token: token, fanza: fz, cache: cache{entries: map[string]cacheEntry{}}}
+func New(tokens []string, fz *fanza.Client) http.Handler {
+	s := &server{tokens: tokens, fanza: fz, cache: cache{entries: map[string]cacheEntry{}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -50,7 +59,7 @@ func New(token string, fz *fanza.Client) http.Handler {
 // disables caching, and `fresh=1` skips reading the cache while still refreshing it.
 func (s *server) serve(ttl time.Duration, h handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+s.token)) != 1 {
+		if !s.authorized(r.Header.Get("Authorization")) {
 			writeError(w, http.StatusUnauthorized, "unauthorized", "missing or wrong token")
 			return
 		}

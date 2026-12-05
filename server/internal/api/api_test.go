@@ -41,7 +41,7 @@ func TestMain(m *testing.M) {
 }
 
 func TestGolden(t *testing.T) {
-	h := New(testToken, &fanza.Client{HTTP: &http.Client{Transport: replay{}}, Endpoint: "https://api.video.dmm.co.jp/graphql"})
+	h := New([]string{testToken}, &fanza.Client{HTTP: &http.Client{Transport: replay{}}, Endpoint: "https://api.video.dmm.co.jp/graphql"})
 	cases := []struct {
 		golden string
 		method string
@@ -107,9 +107,22 @@ func TestGolden(t *testing.T) {
 
 func TestHealthNeedsNoToken(t *testing.T) {
 	rec := httptest.NewRecorder()
-	New(testToken, fanza.NewClient()).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/health", nil))
+	New([]string{testToken}, fanza.NewClient()).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/health", nil))
 	if rec.Code != 200 {
 		t.Fatalf("status %d", rec.Code)
+	}
+}
+
+func TestAnyConfiguredTokenAuthorizes(t *testing.T) {
+	h := New([]string{"old", "new"}, fanza.NewClient())
+	for token, want := range map[string]int{"old": http.StatusBadRequest, "new": http.StatusBadRequest, "other": http.StatusUnauthorized} {
+		req := httptest.NewRequest(http.MethodPost, "/v1/fanza/stats/batch", strings.NewReader("not-json"))
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Errorf("token %q: status %d, want %d", token, rec.Code, want)
+		}
 	}
 }
 
@@ -120,7 +133,7 @@ func TestFreshBypassesAndRefreshesCache(t *testing.T) {
 		body := fmt.Sprintf(`{"data":{"ppvContent":{"id":"ssis00001","makerContentId":"SSIS-001","title":"v%d","description":"","isExclusiveDelivery":false,"releaseStatus":"","contentType":"TWO_DIMENSION","deliveryStartDate":"2021-02-18T01:00:00Z","duration":1,"actresses":[],"directors":[],"genres":[],"relatedTags":[],"packageImage":{"largeUrl":"","mediumUrl":""},"sampleImages":[],"wishlistCount":%d},"reviewSummary":{"average":0,"total":0,"withCommentTotal":0,"distributions":[]}}}`, calls, calls*10)
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil
 	})
-	h := New(testToken, &fanza.Client{HTTP: &http.Client{Transport: transport}, Endpoint: "https://fanza.test/graphql"})
+	h := New([]string{testToken}, &fanza.Client{HTTP: &http.Client{Transport: transport}, Endpoint: "https://fanza.test/graphql"})
 	fetch := func(path string) fanza.Work {
 		t.Helper()
 		req := httptest.NewRequest(http.MethodGet, path, nil)
@@ -152,7 +165,7 @@ func TestFreshBypassesAndRefreshesCache(t *testing.T) {
 }
 
 func TestStatsBatchValidation(t *testing.T) {
-	h := New(testToken, fanza.NewClient())
+	h := New([]string{testToken}, fanza.NewClient())
 	tooMany := make([]string, fanza.StatsBatchLimit+1)
 	for i := range tooMany {
 		tooMany[i] = fmt.Sprintf("cid%d", i)

@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,9 +14,10 @@ import (
 )
 
 func main() {
-	token := os.Getenv("TONARI_TOKEN")
+	// Comma-separated, so a new token can be handed out while the old one keeps working.
+	tokens := strings.Split(os.Getenv("TONARI_TOKEN"), ",")
 	listen := os.Getenv("TONARI_LISTEN")
-	if token == "" || listen == "" {
+	if slices.Contains(tokens, "") || listen == "" {
 		log.Fatal("TONARI_TOKEN and TONARI_LISTEN are required")
 	}
 	ln, err := listener(listen)
@@ -23,7 +25,7 @@ func main() {
 		log.Fatal(err)
 	}
 	server := &http.Server{
-		Handler:           api.New(token, fanza.NewClient()),
+		Handler:           api.New(tokens, fanza.NewClient()),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	log.Printf("listening on %s", listen)

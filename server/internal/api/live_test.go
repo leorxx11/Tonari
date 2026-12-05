@@ -14,7 +14,7 @@ import (
 
 // TestLive runs against the real sites (go test -tags live ./...) to catch site changes; it needs a Japanese IP.
 func TestLive(t *testing.T) {
-	h := New(testToken, fanza.NewClient())
+	h := New([]string{testToken}, fanza.NewClient())
 	get := func(path string, out any) {
 		t.Helper()
 		req := httptest.NewRequest(http.MethodGet, path, nil)

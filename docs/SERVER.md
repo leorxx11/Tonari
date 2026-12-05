@@ -37,7 +37,7 @@ DLsite 迁移时加 `internal/dlsite/`，接入其他站点时加对应目录。
 ## 3. 接口
 
 - 前缀 `/v1`，JSON，字段 camelCase，时间用 ISO 8601（UTC）。字段只增不改；要改就在同一次提交里两边一起改。
-- 鉴权：`Authorization: Bearer <token>`，token 写在服务器的环境文件里。`/v1/health` 不鉴权，部署后探活用。
+- 鉴权：`Authorization: Bearer <token>`，token 写在服务器的环境文件里，可配多个（逗号分隔），任一个都能用，加新 token 不影响旧的。`/v1/health` 不鉴权，部署后探活用。
 - 错误：HTTP 状态码加 `{"error": {"code": "...", "message": "..."}}`。`code` 有 `unauthorized`（401）、`bad_request`（400，参数不对）、`not_found`（404）、`upstream`（502，站点请求或解析失败，`message` 写明站点与原因）。
 - 样例：`server/testdata/v1/` 下每个接口一份响应，加上三种错误。测试时用 `testdata/upstream/` 里录下的 FANZA 响应回放，输出必须与样例逐字节一致；Swift 测试解码同一批文件。录制时把标题、简介、女优与导演名、系列名、相关标签、评价正文都换成占位文字（仓库公开），结构不变。站点改版或改了查询后，用 `go test ./... -record -update` 重录（要走日本出口）。
 - 实时检查：`go test -tags live ./...` 请求真实站点：MIDV-001 匹配出两部且 2021 年的在前；SSIS-001 详情的关键字段都有值；评价有内容、能翻页；样片与封面能下载。`server.yml` 每天 09:00（日本时间）在服务器上跑一次，失败时 GitHub 发邮件，这就是站点改版的信号。
@@ -76,7 +76,7 @@ S2 DLsite 迁移的接口，到时再定。
 
 服务器 oracle_jp（大阪，ARM64，4 核 / 24 GB）。上面已有 Caddy（Docker），以及本仓库 `ci.yml` 生成测试报告用的 self-hosted runner（`[self-hosted, Linux, ARM64]`）。服务器上的配置变更照例记到 `~/ci-setup-notes.md`。
 
-- **运行**：systemd 服务 `tonari-server`（单元文件 `server/deploy/tonari-server.service`），以 runner 用户 `github-runner` 运行，二进制在 `/srv/tonari-server/tonari-server`。环境文件 `/etc/tonari-server.env`（root，600）有两项：`TONARI_TOKEN`，以及 `TONARI_LISTEN=/srv/tonari-server/run/tonari.sock`（以 `/` 开头即 unix socket，否则按 TCP 地址监听）。`/srv/tonari-server/run` 挂进 Caddy 容器，由 Caddy 反代 HTTPS，做法与服务器上的 nocode 站点相同。空载内存约 12 MB。域名、token 不进仓库。
+- **运行**：systemd 服务 `tonari-server`（单元文件 `server/deploy/tonari-server.service`），以 runner 用户 `github-runner` 运行，二进制在 `/srv/tonari-server/tonari-server`。环境文件 `/etc/tonari-server.env`（root，600）有两项：`TONARI_TOKEN`（多个用逗号分隔），以及 `TONARI_LISTEN=/srv/tonari-server/run/tonari.sock`（以 `/` 开头即 unix socket，否则按 TCP 地址监听）。`/srv/tonari-server/run` 挂进 Caddy 容器，由 Caddy 反代 HTTPS，做法与服务器上的 nocode 站点相同。空载内存约 12 MB。域名、token 不进仓库。
 - **CI**：`.github/workflows/server.yml`，跑在上述 runner 上，Go 由 `setup-go` 装进 runner 的工具缓存，不改系统。推到 main 且改了 `server/**` 时：`go vet` / `go test` → 编译 → 替换二进制 → `sudo systemctl restart tonari-server` → 经 socket 请求 `/v1/health`。每天定时只跑测试加实时检查；手动触发则测试、实时检查、部署都跑。`ci.yml`（App 测试）忽略 `server/**` 的改动。
 - **首次搭建**（一次性，需要 sudo；做完记进服务器的 `~/ci-setup-notes.md`）：
   1. DNS：给选定的域名加一条 A 记录，指向服务器。
