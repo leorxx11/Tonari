@@ -179,5 +179,20 @@ private struct WorkPrompts: ViewModifier {
             } message: {
                 Text("将清除该作品在 App 内的快照（音轨、文件、字幕），云盘/本地的原文件不受影响。重新导入可找回。")
             }
+            .alert(
+                "未找到作品文件",
+                isPresented: Binding(get: { isActive && model.missingRescanWork != nil }, set: { if !$0 { model.missingRescanWork = nil } })
+            ) {
+                Button("保留", role: .cancel) {}
+                Button("从媒体库移除", role: .destructive) {
+                    let work = model.missingRescanWork!
+                    try! database.removeWork(work.productId)
+                    model.notices.show("已从媒体库移除")
+                }
+            } message: {
+                if let work = model.missingRescanWork {
+                    Text("原始位置已找不到「\(work.displayTitle)」的文件夹或文件，是否从媒体库移除？")
+                }
+            }
     }
 }

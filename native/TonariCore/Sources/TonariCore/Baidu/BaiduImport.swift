@@ -21,6 +21,7 @@ extension RemoteImport.Source {
                 switch error as? BaiduError {
                 case .notConfigured, .notLoggedIn, .authExpired: .auth
                 case .unreachable: .unavailable
+                case .notFound: .notFound
                 default: nil
                 }
             },

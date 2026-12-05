@@ -107,7 +107,10 @@ final class AppModel {
     var collectionPicker: CollectionMember?
     /// Work awaiting confirmation to be removed from the library.
     var removingWork: Work?
+    /// Work whose single-work rescan found its folder missing or empty.
+    var missingRescanWork: Work?
     let tasks: LibraryTasks
+    let sourceSync: SourceSyncController
     let notices: Notices
     let discover = DiscoverStore()
     let fanzaDiscover = FanzaDiscoverStore()
@@ -142,6 +145,7 @@ final class AppModel {
         let notices = Notices()
         self.notices = notices
         tasks = LibraryTasks(database: database, notices: notices)
+        sourceSync = SourceSyncController(database: database, notices: notices)
         let defaults = UserDefaults.standard
         sort = WorkSort(preference: defaults.string(forKey: WorkSort.preferenceKey))
         fanzaSort = WorkSort(preference: defaults.string(forKey: Self.fanzaSortKey))

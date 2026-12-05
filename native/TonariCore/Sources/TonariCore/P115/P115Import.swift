@@ -21,6 +21,7 @@ extension RemoteImport.Source {
                 switch error as? P115Error {
                 case .authExpired: .auth
                 case .blocked: .unavailable
+                case .notFound: .notFound
                 default: nil
                 }
             },

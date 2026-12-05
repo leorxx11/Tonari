@@ -18,12 +18,19 @@ public struct RemoteImport: Sendable {
         public var subtitleCount: Int { subtitles.count }
     }
 
+    /// Result of an incremental source check: new works imported plus any
+    /// active works of this source absent from the listing.
+    public struct Synced: Sendable {
+        public let imported: Imported
+        public let missingWorks: [Work]
+    }
+
     /// A failure every later request would meet too. `auth` ends any scan;
     /// `unavailable` (115 blocking, a WebDAV server out of reach) ends it
     /// between works, while one met inside a work only marks that work
-    /// incomplete.
+    /// incomplete. `notFound` means the target folder itself no longer exists.
     enum Failure {
-        case auth, unavailable
+        case auth, unavailable, notFound
     }
 
     /// How one kind of remote source is listed, read and recorded.
@@ -55,7 +62,7 @@ public struct RemoteImport: Sendable {
     public func importFolder(_ folder: RemoteEntry, catalog: Catalog, progress: Progress? = nil) async throws -> Imported {
         let folderId = try await ensureSource(folder, catalog: catalog)
         let skip = try await database.reader.read { db in
-            try Set(String.fetchAll(db, sql: "SELECT product_id FROM works WHERE is_removed = 0"))
+            try Set(String.fetchAll(db, sql: "SELECT product_id FROM works"))
         }
         let scan = try await scan(folder, catalog: catalog, skip: skip, progress: progress)
         if scan.works.isEmpty, let error = scan.errors.first, scan.skippedExisting == 0 {
@@ -66,14 +73,81 @@ public struct RemoteImport: Sendable {
         return imported(scan, summary)
     }
 
-    /// Rescans one work's own folder, reviving it if removed.
+    /// Incremental check of an existing source: lists only top-level folders
+    /// and descends solely into new works, detects moved folders, and reports
+    /// active works that disappeared without deleting them.
+    public func syncSource(_ folder: ImportedFolder, progress: Progress? = nil) async throws -> Synced {
+        guard let remotePath = folder.remotePath else {
+            throw LocalImport.Failure("来源「\(folder.displayName)」缺少远程路径")
+        }
+        let root = RemoteEntry(id: remotePath, path: remotePath, name: rootName(for: folder), kind: .folder, sourceId: source.serverId)
+        let skip = try await database.reader.read { db in
+            try Set(String.fetchAll(db, sql: "SELECT product_id FROM works"))
+        }
+        let scan = try await scan(root, catalog: folder.catalog, skip: skip, progress: progress)
+        if scan.works.isEmpty && scan.seenWorkPaths.isEmpty, let error = scan.errors.first {
+            throw LocalImport.Failure("扫描失败：\(error)")
+        }
+        let summary = try database.applyScanResult(scan, sourceFolderId: folder.id, skipExisting: true, includesSubtitles: false)
+        let missing = try database.reconcileSource(folder.id, seenPaths: scan.seenWorkPaths, listingIncomplete: scan.listingIncomplete)
+        try database.markFolderScanned(folder.id)
+        return Synced(imported: imported(scan, summary), missingWorks: missing)
+    }
+
+    /// Rescans one work's own folder, reviving it if removed. Throws
+    /// `RescanError.workFolderMissing` if the folder is gone or empty.
     public func reimportWork(_ work: Work) async throws -> ImportSummary {
         let entry = RemoteEntry(id: work.localFolderPath, path: work.localFolderPath, name: work.productId, kind: .folder, sourceId: source.serverId)
-        let scan = try await scan(entry, catalog: Catalog.of(work.productId), skip: [], progress: nil)
+        var errors: [String] = []
+        let scanned = try await buildWork(entry, work.productId, &errors, treatRootMissingAsError: true)
+        if scanned.incomplete { throw LocalImport.Failure("扫描未完成：\(work.productId)") }
+        if scanned.files.isEmpty { throw RescanError.workFolderMissing(work.productId) }
+        let scan = ScanResult(rootPath: entry.path, works: [scanned], unrecognizedDirs: [], errors: errors)
         let summary = try database.applyScanResult(scan, sourceFolderId: work.importedFolderId, reviveTombstoned: true, includesSubtitles: false)
-        if summary.incompleteWorks.contains(work.productId) { throw LocalImport.Failure("扫描未完成：\(work.productId)") }
         try await importSubtitles(imported(scan, summary))
         return summary
+    }
+
+    /// Rescans `works` sequentially with cooperative cancellation so a user
+    /// pause or a cloud rate-limit block leaves the remaining works resumable.
+    public func rescanWorks(
+        _ works: [Work],
+        of folder: ImportedFolder,
+        onProgress: @Sendable (Int, Int, String) -> Void
+    ) async -> BatchRescanResult {
+        var result = BatchRescanResult()
+        for (index, work) in works.enumerated() {
+            if Task.isCancelled {
+                result.cancelled = true
+                return result
+            }
+            onProgress(index, works.count, work.productId)
+            do {
+                _ = try await reimportWork(work)
+                result.updated += 1
+                result.processed += 1
+            } catch RescanError.workFolderMissing {
+                result.missingWorks.append(work)
+                result.processed += 1
+            } catch is CancellationError {
+                result.cancelled = true
+                return result
+            } catch {
+                if Task.isCancelled {
+                    result.cancelled = true
+                    return result
+                }
+                if let failure = source.failure(error), failure == .auth || failure == .unavailable {
+                    result.interruptedError = error
+                    return result
+                }
+                result.failedIds.append(work.productId)
+                result.processed += 1
+                DiagnosticLog.shared.write(source.type, "batch_rescan_failed", ["productId": work.productId, "error": "\(error)"])
+            }
+        }
+        try? database.markFolderScanned(folder.id)
+        return result
     }
 
     // MARK: - Scanning
@@ -85,8 +159,11 @@ public struct RemoteImport: Sendable {
         var unrecognized: [String] = []
         var errors: [String] = []
         var skipped = 0
+        var seenWorkPaths: [String: String] = [:]
+        var listingIncomplete = false
 
         func add(_ dir: RemoteEntry, _ id: String) async throws {
+            seenWorkPaths[id] = dir.path
             if skip.contains(id) {
                 skipped += 1
                 return
@@ -101,10 +178,13 @@ public struct RemoteImport: Sendable {
             let top: [RemoteEntry]
             do {
                 top = try await source.list(root.path)
-            } catch where source.failure(error) != nil {
+            } catch where source.failure(error) == .auth || source.failure(error) == .unavailable {
                 throw error
             } catch {
-                return ScanResult(rootPath: root.path, works: [], unrecognizedDirs: [], errors: ["\(root.path): \(error.localizedDescription)"])
+                return ScanResult(
+                    rootPath: root.path, works: [], unrecognizedDirs: [],
+                    errors: ["\(root.path): \(error.localizedDescription)"], listingIncomplete: true
+                )
             }
             for child in top where child.isFolder {
                 if let id = catalog.extractId(child.name) {
@@ -119,20 +199,26 @@ public struct RemoteImport: Sendable {
                             try await add(grandchild, id)
                         }
                     }
-                } catch where source.failure(error) != nil {
+                } catch where source.failure(error) == .auth || source.failure(error) == .unavailable {
                     throw error
                 } catch {
+                    listingIncomplete = true
                     errors.append("\(child.path): \(error.localizedDescription)")
                 }
                 if !found { unrecognized.append(child.path) }
             }
         }
-        return ScanResult(rootPath: root.path, works: works, unrecognizedDirs: unrecognized, errors: errors, skippedExisting: skipped)
+        return ScanResult(
+            rootPath: root.path, works: works, unrecognizedDirs: unrecognized, errors: errors,
+            skippedExisting: skipped, seenWorkPaths: seenWorkPaths, listingIncomplete: listingIncomplete
+        )
     }
 
     /// A listing that fails midway (often 115 throttling a sub-folder) marks
     /// the work incomplete so its existing snapshot is left alone.
-    private func buildWork(_ dir: RemoteEntry, _ productId: String, _ errors: inout [String]) async throws -> ScannedWork {
+    private func buildWork(
+        _ dir: RemoteEntry, _ productId: String, _ errors: inout [String], treatRootMissingAsError: Bool = false
+    ) async throws -> ScannedWork {
         var files: [ScannedFile] = []
         var incomplete = false
         var pending: [(entry: RemoteEntry, prefix: String)] = [(dir, "")]
@@ -142,6 +228,10 @@ public struct RemoteImport: Sendable {
             do {
                 entries = try await source.list(folder.path)
             } catch where source.failure(error) == .auth {
+                throw error
+            } catch where treatRootMissingAsError && prefix.isEmpty && source.failure(error) == .notFound {
+                throw RescanError.workFolderMissing(productId)
+            } catch where treatRootMissingAsError && source.failure(error) == .unavailable {
                 throw error
             } catch {
                 errors.append("\(folder.path): \(error.localizedDescription)")
@@ -162,6 +252,11 @@ public struct RemoteImport: Sendable {
             }
         }
         return ScannedWork(productId: productId, rootPath: dir.path, files: files, incomplete: incomplete)
+    }
+
+    private func rootName(for folder: ImportedFolder) -> String {
+        let prefix = "\(source.name) / "
+        return folder.displayName.hasPrefix(prefix) ? String(folder.displayName.dropFirst(prefix.count)) : folder.displayName
     }
 
     // MARK: - Subtitles and source

@@ -6,6 +6,7 @@ public enum P115Error: LocalizedError, Equatable {
     /// 115 answered with an HTML page (verification, rate limit, WAF). The
     /// cookie is still good; the user should retry later.
     case blocked
+    case notFound
     case failed(String)
 
     public var errorDescription: String? {
@@ -13,6 +14,7 @@ public enum P115Error: LocalizedError, Equatable {
         case .notLoggedIn: "尚未登录 115"
         case .authExpired: "115 登录已失效，请重新扫码登录"
         case .blocked: "115 暂时限制了访问，可能是短时间请求过多或需在网页端验证，请稍后重试或切换网络。"
+        case .notFound: "115 里找不到这个文件夹"
         case .failed(let message): message
         }
     }
@@ -184,6 +186,7 @@ public actor P115Client {
         let json = try Self.parse(data)
         guard Self.truthy(json["state"]) else {
             if Self.isAuthError(json) { throw P115Error.authExpired }
+            if Self.isNotFoundError(json) { throw P115Error.notFound }
             throw P115Error.failed("\(json["error"] ?? json["message"] ?? "115 请求失败")")
         }
         return json
@@ -288,6 +291,13 @@ public actor P115Client {
 
     private static func isAuthError(_ json: [String: Any]) -> Bool {
         ["401", "403", "911"].contains("\(json["errno"] ?? json["errNo"] ?? json["code"] ?? "")")
+    }
+
+    private static func isNotFoundError(_ json: [String: Any]) -> Bool {
+        let code = "\(json["errno"] ?? json["errNo"] ?? json["code"] ?? "")"
+        if ["20018", "990001", "20130827"].contains(code) { return true }
+        let message = "\(json["error"] ?? json["message"] ?? "")"
+        return message.contains("不存在")
     }
 
     static func int(_ value: Any?) -> Int? {

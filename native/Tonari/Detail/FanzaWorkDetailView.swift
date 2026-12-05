@@ -319,12 +319,7 @@ struct FanzaWorkDetailView: View {
                             showsOriginal.toggle()
                         }
                         Button("重新扫描此作品", systemImage: "arrow.clockwise") {
-                            Task {
-                                await model.tasks.run("重新扫描作品", detail: work.productId) {
-                                    _ = try await model.reimport(work, database: database)
-                                    return "作品已重新扫描"
-                                }
-                            }
+                            model.rescanWork(work, database: database)
                         }
                         .disabled(model.tasks.isBusy)
                         Button("从媒体库移除", systemImage: "trash", role: .destructive) { model.removingWork = work }

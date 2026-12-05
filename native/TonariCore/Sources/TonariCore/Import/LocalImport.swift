@@ -41,6 +41,11 @@ public struct LocalImport: Sendable {
         }
     }
 
+    public struct Synced: Sendable {
+        public let summary: ImportSummary
+        public let missingWorks: [Work]
+    }
+
     /// Scans a whole source. New works only unless `skipExisting` is false.
     public func importFolder(_ folder: ImportedFolder, skipExisting: Bool = true) async throws -> ImportSummary {
         try await withAccess(folder) { root in
@@ -58,15 +63,81 @@ public struct LocalImport: Sendable {
         }
     }
 
-    /// Rescans one work in place, reviving it if it was removed.
+    /// Incremental check of a local source: skips files inside existing works,
+    /// imports new works, updates moved folder paths, and reports disappeared works.
+    public func syncSource(_ folder: ImportedFolder) async throws -> Synced {
+        try await withAccess(folder) { root in
+            let skip = try await database.reader.read { db in
+                try Set(String.fetchAll(db, sql: "SELECT product_id FROM works"))
+            }
+            let scan = FolderScanner.scan(root, catalog: folder.catalog, skip: skip)
+            if scan.works.isEmpty && scan.seenWorkPaths.isEmpty, let error = scan.errors.first {
+                throw Failure("「\(folder.displayName)」无法读取，请从媒体库重新导入这个文件夹以重新授权（\(error)）")
+            }
+            let summary = try database.applyScanResult(scan, sourceFolderId: folder.id, skipExisting: true)
+            let missing = try database.reconcileSource(folder.id, seenPaths: scan.seenWorkPaths, listingIncomplete: scan.listingIncomplete)
+            try database.markFolderScanned(folder.id)
+            await probeDurations(of: summary.workIds)
+            return Synced(summary: summary, missingWorks: missing)
+        }
+    }
+
+    /// Rescans one work in place, reviving it if it was removed. Throws
+    /// `RescanError.workFolderMissing` if the work folder is no longer present.
     public func reimportWork(_ work: Work, from folder: ImportedFolder) async throws -> ImportSummary {
         try await withAccess(folder) { root in
             let scan = FolderScanner.scan(root, catalog: folder.catalog, only: work.productId)
+            if scan.works.isEmpty && scan.seenWorkPaths.isEmpty, let error = scan.errors.first {
+                throw Failure("「\(folder.displayName)」无法读取，请从媒体库重新导入这个文件夹以重新授权（\(error)）")
+            }
+            guard let scanned = scan.works.first else { throw RescanError.workFolderMissing(work.productId) }
+            if scanned.incomplete { throw Failure("扫描未完成：\(work.productId)") }
+            if scanned.files.isEmpty { throw RescanError.workFolderMissing(work.productId) }
             let summary = try database.applyScanResult(scan, sourceFolderId: folder.id, reviveTombstoned: true)
-            if summary.incompleteWorks.contains(work.productId) { throw Failure("扫描未完成：\(work.productId)") }
-            guard summary.workIds.contains(work.productId) else { throw Failure("未在原始导入位置找到 \(work.productId)") }
             await probeDurations(of: summary.workIds)
             return summary
+        }
+    }
+
+    /// Rescans `works` sequentially while holding one security-scoped access
+    /// to `folder`, stopping cooperatively if cancelled.
+    public func rescanWorks(
+        _ works: [Work],
+        in folder: ImportedFolder,
+        onProgress: @Sendable (Int, Int, String) -> Void
+    ) async throws -> BatchRescanResult {
+        try await withAccess(folder) { root in
+            var result = BatchRescanResult()
+            for (index, work) in works.enumerated() {
+                if Task.isCancelled {
+                    result.cancelled = true
+                    return result
+                }
+                onProgress(index, works.count, work.productId)
+                let scan = FolderScanner.scan(root, catalog: folder.catalog, only: work.productId)
+                guard let scanned = scan.works.first, !scanned.files.isEmpty else {
+                    result.missingWorks.append(work)
+                    result.processed += 1
+                    continue
+                }
+                if scanned.incomplete {
+                    result.failedIds.append(work.productId)
+                    result.processed += 1
+                    continue
+                }
+                do {
+                    let summary = try database.applyScanResult(scan, sourceFolderId: folder.id, reviveTombstoned: true)
+                    await probeDurations(of: summary.workIds)
+                    result.updated += 1
+                    result.processed += 1
+                } catch {
+                    result.failedIds.append(work.productId)
+                    result.processed += 1
+                    DiagnosticLog.shared.write("import", "batch_rescan_failed", ["productId": work.productId, "error": "\(error)"])
+                }
+            }
+            try database.markFolderScanned(folder.id)
+            return result
         }
     }
 

@@ -106,6 +106,7 @@ extension RemoteImport.Source {
                 switch error as? WebdavError {
                 case .unauthorized: .auth
                 case .unreachable: .unavailable
+                case .notFound: .notFound
                 default: nil
                 }
             },

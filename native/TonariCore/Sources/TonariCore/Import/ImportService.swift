@@ -2,6 +2,29 @@ import CryptoKit
 import Foundation
 import GRDB
 
+public enum RescanError: LocalizedError, Equatable {
+    case workFolderMissing(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .workFolderMissing(let productId): "未在原始位置找到 \(productId) 的文件夹或文件"
+        }
+    }
+}
+
+/// Outcome of rescanning a source's works in order; `processed` lets the caller
+/// resume from the remaining slice after a pause or a cloud rate-limit block.
+public struct BatchRescanResult: Sendable {
+    public var processed = 0
+    public var updated = 0
+    public var missingWorks: [Work] = []
+    public var failedIds: [String] = []
+    public var cancelled = false
+    public var interruptedError: (any Error)?
+
+    public init() {}
+}
+
 public struct ImportSummary: Sendable {
     public var worksInserted = 0
     public var worksUpdated = 0
@@ -70,18 +93,41 @@ extension AppDatabase {
                     summary.worksUpdated += 1
                 }
 
+                let existingTracks = try Track.filter(Column("work_id") == id).fetchAll(db)
+                let existingById = Dictionary(uniqueKeysWithValues: existingTracks.map { ($0.id, $0) })
+                let existingByFilePath = Dictionary(existingTracks.map { ($0.filePath, $0) }, uniquingKeysWith: { first, _ in first })
+                let scannedAudios = scanned.files(.audio)
+                let incomingIds = Set(scannedAudios.map { Self.fileId(id, $0.relativePath) })
                 var trackIds: [String] = []
-                for audio in scanned.files(.audio) {
+                var renamedTrackIds: [String: String] = [:]
+
+                for audio in scannedAudios {
                     let trackId = Self.fileId(id, audio.relativePath)
                     trackIds.append(trackId)
                     let title = (audio.fileName as NSString).deletingPathExtension
                     let hint = audio.categoryHint
-                    if try Track.exists(db, key: trackId) {
+                    if existingById[trackId] != nil {
                         try db.execute(sql: """
                             UPDATE tracks SET file_path = ?, relative_path = ?, file_name = ?, file_format = ?,
                             file_size_bytes = ?, parent_dir_name = ?, title = ?, category_hint = ?, updated_at = ? WHERE id = ?
                             """, arguments: [audio.path, audio.relativePath, audio.fileName, FileKind.ext(audio.fileName),
                                              audio.sizeBytes, audio.parentDirName, title, hint, now.unixSeconds, trackId])
+                    } else if let prior = existingByFilePath[audio.path], !incomingIds.contains(prior.id) {
+                        // Remote sources key `file_path` by a stable handle (115 pickcode,
+                        // Drive file id, Baidu fs_id); renaming or moving the file keeps
+                        // playback progress and drops `titleZh` only when the title changed.
+                        renamedTrackIds[prior.id] = trackId
+                        try Track(
+                            id: trackId, workId: id, filePath: audio.path, relativePath: audio.relativePath,
+                            fileName: audio.fileName, fileFormat: FileKind.ext(audio.fileName), fileSizeBytes: audio.sizeBytes,
+                            durationMs: prior.durationMs, sampleRate: prior.sampleRate, bitRate: prior.bitRate,
+                            categoryHint: hint, userCategory: prior.userCategory, parentDirName: audio.parentDirName,
+                            trackNumber: prior.trackNumber, title: title,
+                            alternateQualityPathsJson: prior.alternateQualityPathsJson,
+                            lastPositionMs: prior.lastPositionMs, playCount: prior.playCount,
+                            createdAt: prior.createdAt, updatedAt: now,
+                            titleZh: prior.title == title ? prior.titleZh : nil
+                        ).insert(db)
                     } else {
                         try Track(
                             id: trackId, workId: id, filePath: audio.path, relativePath: audio.relativePath,
@@ -94,7 +140,25 @@ extension AppDatabase {
                     }
                     summary.tracksTotal += 1
                 }
-                try Track.filter(Column("work_id") == id && !trackIds.contains(Column("id"))).deleteAll(db)
+                if let lastTrackId = existing?.lastPlayedTrackId, let mapped = renamedTrackIds[lastTrackId] {
+                    try db.execute(
+                        sql: "UPDATE works SET last_played_track_id = ? WHERE product_id = ?",
+                        arguments: [mapped, id]
+                    )
+                }
+                for (oldId, newId) in renamedTrackIds {
+                    if var subtitle = try Subtitle.fetchOne(db, key: oldId) {
+                        try Subtitle.deleteOne(db, key: oldId)
+                        subtitle.id = newId
+                        subtitle.trackId = newId
+                        try subtitle.save(db)
+                    }
+                }
+                let removedTrackIds = existingTracks.map(\.id).filter { !incomingIds.contains($0) }
+                if !removedTrackIds.isEmpty {
+                    try Subtitle.filter(removedTrackIds.contains(Column("track_id"))).deleteAll(db)
+                    try Track.filter(keys: removedTrackIds).deleteAll(db)
+                }
 
                 if includesSubtitles {
                     try Self.writeSubtitles(db, subtitles.filter { $0.workId == id }, workId: id, trackIds: trackIds, at: now)
@@ -171,6 +235,34 @@ extension AppDatabase {
         try reader.read { db in
             try Set(String.fetchAll(db, Work.filter(keys: ids).filter(Column("is_removed") == false).select(Column("product_id"))))
         }
+    }
+
+    /// Updates `local_folder_path` for active works of `sourceFolderId` whose
+    /// folder moved or was renamed within the source, and returns works that
+    /// disappeared from `seenPaths` (empty when `listingIncomplete` is true).
+    func reconcileSource(_ sourceFolderId: String, seenPaths: [String: String], listingIncomplete: Bool) throws -> [Work] {
+        let active = try reader.read { db in
+            try Work.filter(Column("imported_folder_id") == sourceFolderId && Column("is_removed") == false)
+                .order(Column("product_id"))
+                .fetchAll(db)
+        }
+        let moved = active.compactMap { work -> (String, String)? in
+            guard let path = seenPaths[work.productId], path != work.localFolderPath else { return nil }
+            return (work.productId, path)
+        }
+        if !moved.isEmpty {
+            let now = Date.now.unixSeconds
+            try writer.write { db in
+                for (id, path) in moved {
+                    try db.execute(
+                        sql: "UPDATE works SET local_folder_path = ?, updated_at = ? WHERE product_id = ?",
+                        arguments: [path, now, id]
+                    )
+                }
+            }
+        }
+        guard !listingIncomplete else { return [] }
+        return active.filter { seenPaths[$0.productId] == nil }
     }
 
     /// Stable across rescans for the same logical file.

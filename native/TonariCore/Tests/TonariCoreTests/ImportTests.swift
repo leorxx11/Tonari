@@ -183,4 +183,29 @@ struct ScannerAndImportTests {
         let revived = try await flow.reimportWork(work, from: folder)
         #expect(revived.workIds == ["RJ1000002"])
     }
+
+    @Test func localSyncDetectsNewAndMissingAndRescanReportsDeletedWork() async throws {
+        try buildLibrary()
+        let db = try AppDatabase.inMemory()
+        let flow = LocalImport(database: db)
+        let folder = try flow.addFolder(root, catalog: .dlsite)
+        _ = try await flow.importFolder(folder)
+
+        try FileManager.default.removeItem(at: root.appending(path: "合集/rj1000002_b"))
+        try write("RJ01000009/01.mp3")
+
+        let synced = try await flow.syncSource(folder)
+        #expect(synced.summary.worksInserted == 1)
+        #expect(synced.missingWorks.map(\.productId) == ["RJ1000002"])
+
+        let vanished = try await db.reader.read { try Work.fetchOne($0, key: "RJ1000002")! }
+        await #expect(throws: RescanError.workFolderMissing("RJ1000002")) {
+            try await flow.reimportWork(vanished, from: folder)
+        }
+
+        let works = try await db.reader.read { try Work.order(Column("product_id")).fetchAll($0) }
+        let batch = try await flow.rescanWorks(works, in: folder) { _, _, _ in }
+        #expect(batch.processed == 3 && batch.updated == 2)
+        #expect(batch.missingWorks.map(\.productId) == ["RJ1000002"])
+    }
 }

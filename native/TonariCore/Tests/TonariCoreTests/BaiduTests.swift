@@ -48,7 +48,7 @@ struct BaiduClientTests {
     @Test func errnoMapsToErrors() throws {
         #expect(try BaiduClient.checked(Data(#"{"errno": 0, "list": []}"#.utf8), status: 200)["list"] != nil)
         #expect(throws: BaiduError.authExpired) { try BaiduClient.checked(Data(#"{"errno": -6}"#.utf8), status: 200) }
-        #expect(throws: BaiduError.failed("百度网盘里找不到这个文件或文件夹")) { try BaiduClient.checked(Data(#"{"errno": -9}"#.utf8), status: 200) }
+        #expect(throws: BaiduError.notFound) { try BaiduClient.checked(Data(#"{"errno": -9}"#.utf8), status: 200) }
         #expect(throws: BaiduError.failed("百度网盘返回错误 31034")) { try BaiduClient.checked(Data(#"{"errno": 31034}"#.utf8), status: 200) }
         #expect(throws: BaiduError.failed("百度网盘返回 502")) { try BaiduClient.checked(Data("<html>".utf8), status: 502) }
     }

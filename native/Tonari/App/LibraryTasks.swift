@@ -28,11 +28,13 @@ final class LibraryTasks {
         running?.detail = detail
     }
 
-    func run(_ title: String, detail: String, _ operation: () async throws -> String) async {
+    func run(_ title: String, detail: String, _ operation: () async throws -> String?) async {
         running = Running(title: title, detail: detail)
         DiagnosticLog.shared.write("library_task", "start", ["title": title, "detail": detail])
         do {
-            notices.show(try await operation())
+            if let message = try await operation() {
+                notices.show(message)
+            }
             DiagnosticLog.shared.write("library_task", "done", ["title": title])
         } catch {
             notices.show("\(title)失败：\(error.localizedDescription)", .failure)
@@ -134,6 +136,23 @@ extension AppModel {
         }
     }
 
+    /// Rescans one work and prompts for removal if its source folder vanished.
+    func rescanWork(_ work: Work, database: AppDatabase) {
+        Task {
+            await tasks.run("重新扫描作品", detail: work.productId) {
+                do {
+                    let summary = try await reimport(work, database: database)
+                    return Catalog.of(work.productId) == .dlsite
+                        ? "作品已重新扫描：\(summary.tracksTotal) 个音轨"
+                        : "作品已重新扫描"
+                } catch RescanError.workFolderMissing {
+                    missingRescanWork = work
+                    return nil
+                }
+            }
+        }
+    }
+
     /// Rescans one work from its source, reviving it if removed.
     func reimport(_ work: Work, database: AppDatabase) async throws -> ImportSummary {
         let folder = try await database.reader.read { db in
@@ -158,6 +177,11 @@ struct TaskBanner: View {
     var body: some View {
         if let running = model.tasks.running {
             banner(running.title, running.detail)
+        } else if let rescan = model.sourceSync.rescan, rescan.isRunning {
+            banner(
+                rescan.isPausing ? "正在暂停重扫…" : "重扫文件 \(rescan.done + 1)/\(rescan.total)",
+                rescan.current ?? rescan.folder.displayName
+            )
         } else if let current = enrichment.upgradeCurrent {
             banner(
                 enrichment.upgradePausing ? "正在暂停更新…" : "更新资料 \(enrichment.upgradeDone + 1)/\(enrichment.upgradeTotal)",

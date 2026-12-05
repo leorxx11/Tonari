@@ -122,6 +122,130 @@ struct P115ImportTests {
     @Test func cookieMergeKeepsSessionAndAddsRedirectCookies() {
         #expect(P115Client.mergeCookies("UID=u; CID=c", ["acw_tc=x; Path=/", "CID=c2"]) == "UID=u; CID=c2; acw_tc=x")
     }
+
+    @Test func renameByPickcodeKeepsProgressDurationSubtitleOffsetAndLastPlayed() async throws {
+        let db = try AppDatabase.inMemory()
+        try await importer(db).importSubtitles(try await importer(db).importFolder(root, catalog: .dlsite))
+        try await db.writer.write { db in
+            try db.execute(sql: """
+                UPDATE tracks SET last_position_ms = 42000, play_count = 3, duration_ms = 300000,
+                user_category = 'main', title_zh = '第一轨' WHERE id = 'RJ01000001|01.mp3'
+                """)
+            try db.execute(sql: """
+                UPDATE tracks SET last_position_ms = 12000, title_zh = '特典轨' WHERE id = 'RJ01000001|特典/おまけ.wav'
+                """)
+            try db.execute(sql: "UPDATE works SET last_played_track_id = 'RJ01000001|01.mp3' WHERE product_id = 'RJ01000001'")
+            try db.execute(sql: "UPDATE subtitles SET time_offset_ms = 750 WHERE id = 'RJ01000001|01.mp3'")
+        }
+
+        // Rename 01.mp3 -> track_one.mp3 (same pickcode pc1) and move おまけ.wav into root (same title, pc3).
+        let renamedTree: [String: [RemoteEntry]] = [
+            "c1": [
+                RemoteEntry(id: "f1", path: "f1", name: "track_one.mp3", kind: .audio, size: 100, pickcode: "pc1", sourceId: "p115"),
+                RemoteEntry(id: "f2", path: "f2", name: "track_one.mp3.vtt", kind: .subtitle, size: 10, pickcode: "pc2", sourceId: "p115"),
+                RemoteEntry(id: "f3", path: "f3", name: "おまけ.wav", kind: .audio, size: 50, pickcode: "pc3", sourceId: "p115"),
+            ],
+        ]
+        let renamedImporter = RemoteImport(database: db, source: .p115(
+            list: { renamedTree[$0]! },
+            download: { _ in Data("WEBVTT\n\n00:00.000 --> 00:01.000\nはい\n".utf8) }
+        ))
+        let work = try await db.reader.read { try Work.fetchOne($0, key: "RJ01000001")! }
+        _ = try await renamedImporter.reimportWork(work)
+
+        let (refreshedWork, renamed, moved, subtitle, trackCount) = try await db.reader.read { db in
+            (
+                try Work.fetchOne(db, key: "RJ01000001")!,
+                try Track.fetchOne(db, key: "RJ01000001|track_one.mp3")!,
+                try Track.fetchOne(db, key: "RJ01000001|おまけ.wav")!,
+                try Subtitle.fetchOne(db, key: "RJ01000001|track_one.mp3")!,
+                try Track.filter(Column("work_id") == "RJ01000001").fetchCount(db)
+            )
+        }
+        #expect(trackCount == 2)
+        #expect(renamed.lastPositionMs == 42000 && renamed.playCount == 3 && renamed.durationMs == 300000)
+        #expect(renamed.userCategory == "main" && renamed.titleZh == nil)
+        #expect(moved.lastPositionMs == 12000 && moved.titleZh == "特典轨")
+        #expect(refreshedWork.lastPlayedTrackId == "RJ01000001|track_one.mp3")
+        #expect(subtitle.timeOffsetMs == 750)
+    }
+
+    @Test func syncSourceAddsNewDetectsMissingAndAvoidsScanningExisting() async throws {
+        let db = try AppDatabase.inMemory()
+        _ = try await importer(db).importFolder(root, catalog: .dlsite)
+        let source = try await db.reader.read { try ImportedFolder.fetchOne($0)! }
+
+        // RJ01000002 removed from cloud; RJ01000003 added; RJ01000001 untouched.
+        let updatedTree: [String: [RemoteEntry]] = [
+            "root": [
+                RemoteEntry(id: "c1", path: "c1", name: "[社团] RJ01000001", kind: .folder, sourceId: "p115"),
+                RemoteEntry(id: "c3", path: "c3", name: "RJ01000003", kind: .folder, sourceId: "p115"),
+            ],
+            "c3": [
+                RemoteEntry(id: "f5", path: "f5", name: "new.mp3", kind: .audio, size: 20, pickcode: "pc5", sourceId: "p115"),
+            ],
+        ]
+        final class Visited: @unchecked Sendable {
+            private let lock = NSLock()
+            private var cids: [String] = []
+            func record(_ cid: String) { lock.withLock { cids.append(cid) } }
+            var all: [String] { lock.withLock { cids } }
+        }
+        let visited = Visited()
+        let syncer = RemoteImport(database: db, source: .p115(
+            list: { cid in
+                visited.record(cid)
+                return updatedTree[cid]!
+            },
+            download: { _ in Data() }
+        ))
+
+        let synced = try await syncer.syncSource(source)
+        #expect(synced.imported.summary.worksInserted == 1)
+        #expect(synced.imported.summary.worksSkipped == 1)
+        #expect(synced.missingWorks.map(\.productId) == ["RJ01000002"])
+        // Existing work folder c1 was never descended into.
+        #expect(visited.all == ["root", "c3"])
+        // Missing work is reported, never auto-deleted.
+        #expect(try await db.reader.read { try Work.fetchOne($0, key: "RJ01000002")?.isRemoved } == false)
+        #expect(try await db.reader.read { try ImportedFolder.fetchOne($0, key: source.id)?.lastScannedAt } != nil)
+    }
+
+    @Test func syncSourceSuppressesMissingWhenSubfolderListingFails() async throws {
+        let db = try AppDatabase.inMemory()
+        _ = try await importer(db).importFolder(root, catalog: .dlsite)
+        let source = try await db.reader.read { try ImportedFolder.fetchOne($0)! }
+        let synced = try await importer(db, failing: ["c2"]).syncSource(source)
+        #expect(synced.missingWorks.isEmpty)
+    }
+
+    @Test func reimportWorkReportsMissingFolderAndBatchRescanPausesOnBlock() async throws {
+        let db = try AppDatabase.inMemory()
+        _ = try await importer(db).importFolder(root, catalog: .dlsite)
+        let source = try await db.reader.read { try ImportedFolder.fetchOne($0)! }
+        let works = try await db.reader.read { try Work.order(Column("product_id")).fetchAll($0) }
+
+        let missingImporter = RemoteImport(database: db, source: .p115(
+            list: { _ in throw P115Error.notFound },
+            download: { _ in Data() }
+        ))
+        await #expect(throws: RescanError.workFolderMissing("RJ01000001")) {
+            try await missingImporter.reimportWork(works[0])
+        }
+
+        // First work missing, second hits 115 block -> processed == 1, interruptedError == .blocked.
+        let mixedImporter = RemoteImport(database: db, source: .p115(
+            list: { cid in
+                if cid == "c1" { throw P115Error.notFound }
+                throw P115Error.blocked
+            },
+            download: { _ in Data() }
+        ))
+        let result = await mixedImporter.rescanWorks(works, of: source) { _, _, _ in }
+        #expect(result.processed == 1)
+        #expect(result.missingWorks.map(\.productId) == ["RJ01000001"])
+        #expect(result.interruptedError as? P115Error == .blocked)
+    }
 }
 
 struct RemoteSortTests {

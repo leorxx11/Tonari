@@ -78,13 +78,24 @@ public struct ScanResult: Sendable {
     public let errors: [String]
     /// Works skipped during the scan because they were already imported.
     public var skippedExisting = 0
+    /// Every work folder recognized during the scan (productId → folder path),
+    /// including skipped works, used to detect moved folders and vanished works.
+    public var seenWorkPaths: [String: String] = [:]
+    /// True when listing the root or an intermediate folder failed, so absence
+    /// from `seenWorkPaths` cannot be treated as deletion.
+    public var listingIncomplete = false
 
-    public init(rootPath: String, works: [ScannedWork], unrecognizedDirs: [String], errors: [String], skippedExisting: Int = 0) {
+    public init(
+        rootPath: String, works: [ScannedWork], unrecognizedDirs: [String], errors: [String],
+        skippedExisting: Int = 0, seenWorkPaths: [String: String] = [:], listingIncomplete: Bool = false
+    ) {
         self.rootPath = rootPath
         self.works = works
         self.unrecognizedDirs = unrecognizedDirs
         self.errors = errors
         self.skippedExisting = skippedExisting
+        self.seenWorkPaths = seenWorkPaths
+        self.listingIncomplete = listingIncomplete
     }
 }
 
@@ -92,14 +103,23 @@ public struct ScanResult: Sendable {
 /// itself, its children, or its grandchildren (e.g. 合集 → 系列 → RJxxx),
 /// each scanned recursively.
 public enum FolderScanner {
-    /// `only` limits building to one work, for single-work rescans.
-    public static func scan(_ root: URL, catalog: Catalog, only productId: String? = nil) -> ScanResult {
+    /// `only` limits building to one work, for single-work rescans; `skip`
+    /// records already-imported work folders without enumerating their files.
+    public static func scan(_ root: URL, catalog: Catalog, only productId: String? = nil, skip: Set<String> = []) -> ScanResult {
         let fm = FileManager.default
         var works: [ScannedWork] = []
         var unrecognized: [String] = []
         var errors: [String] = []
+        var skipped = 0
+        var seenWorkPaths: [String: String] = [:]
+        var listingIncomplete = false
 
         func add(_ dir: URL, _ id: String) {
+            seenWorkPaths[id] = dir.resolvingSymlinksInPath().path
+            if skip.contains(id) {
+                skipped += 1
+                return
+            }
             if productId == nil || productId == id { works.append(buildWork(dir, id, &errors)) }
         }
         func subdirectories(_ dir: URL) throws -> [URL] {
@@ -126,15 +146,20 @@ public enum FolderScanner {
                             }
                         }
                     } catch {
+                        listingIncomplete = true
                         errors.append("\(child.path): \(error.localizedDescription)")
                     }
                     if !found { unrecognized.append(child.path) }
                 }
             } catch {
+                listingIncomplete = true
                 errors.append("\(root.path): \(error.localizedDescription)")
             }
         }
-        return ScanResult(rootPath: root.path, works: works, unrecognizedDirs: unrecognized, errors: errors)
+        return ScanResult(
+            rootPath: root.path, works: works, unrecognizedDirs: unrecognized, errors: errors,
+            skippedExisting: skipped, seenWorkPaths: seenWorkPaths, listingIncomplete: listingIncomplete
+        )
     }
 
     private static func buildWork(_ dir: URL, _ productId: String, _ errors: inout [String]) -> ScannedWork {

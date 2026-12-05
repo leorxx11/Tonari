@@ -6,6 +6,7 @@ public enum BaiduError: LocalizedError, Equatable {
     case notLoggedIn
     case authExpired
     case unreachable
+    case notFound
     case failed(String)
 
     public var errorDescription: String? {
@@ -14,6 +15,7 @@ public enum BaiduError: LocalizedError, Equatable {
         case .notLoggedIn: "尚未登录百度网盘"
         case .authExpired: "百度网盘登录已失效，请重新登录"
         case .unreachable: "连不上百度网盘，请检查网络"
+        case .notFound: "百度网盘里找不到这个文件或文件夹"
         case .failed(let message): message
         }
     }
@@ -168,7 +170,7 @@ public actor BaiduClient {
         switch errno {
         case 0: return json
         case -6: throw BaiduError.authExpired
-        case -7, -9: throw BaiduError.failed("百度网盘里找不到这个文件或文件夹")
+        case -7, -9: throw BaiduError.notFound
         default: throw BaiduError.failed("百度网盘返回错误 \(errno)")
         }
     }
