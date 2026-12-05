@@ -16,9 +16,16 @@ final class FanzaDiscoverStore {
     }
 
     private(set) var lists: [FanzaList: List] = [:]
+    /// FANZA works opened live this session, by how they were opened, so
+    /// opening one again shows it at once; pulling down fetches it afresh.
+    private(set) var works: [FanzaWorkRef: Work] = [:]
 
     func list(_ list: FanzaList) -> List {
         lists[list] ?? List()
+    }
+
+    func remember(_ work: Work, for ref: FanzaWorkRef) {
+        works[ref] = work
     }
 
     /// The first page, unless this list was read already.
@@ -351,7 +358,7 @@ struct FanzaRow: View {
                     .foregroundStyle(rank <= 3 ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                     .frame(width: 28)
             }
-            FanzaPoster(url: URL(string: item.frontCoverUrl)).frame(width: 64)
+            FanzaPoster(url: URL(string: item.frontCoverUrl)!).frame(width: 64)
             // Every row the same height: two title lines reserved, the last
             // line always there.
             VStack(alignment: .leading, spacing: 3) {
@@ -387,7 +394,7 @@ struct FanzaTile: View {
     var body: some View {
         NavigationLink(value: item.route(in: owned)) {
             VStack(alignment: .leading, spacing: 2) {
-                FanzaPoster(url: URL(string: item.frontCoverUrl))
+                FanzaPoster(url: URL(string: item.frontCoverUrl)!)
                     .overlay(alignment: .topLeading) {
                         if item.isOwned(in: owned) {
                             Label("已有", systemImage: "checkmark")
@@ -440,18 +447,26 @@ struct FanzaPriceLine: View {
 /// A FANZA front cover loaded over the network, upright as FANZA's own
 /// lists show it.
 struct FanzaPoster: View {
-    let url: URL?
+    let url: URL
     var cornerRadius: CGFloat = 6
 
     var body: some View {
-        Color(.secondarySystemBackground)
-            .aspectRatio(CoverShape.poster.aspectRatio, contentMode: .fit)
+        FanzaPosterBlank(cornerRadius: cornerRadius)
             .overlay {
-                if let url {
-                    RemoteImage(url: url) { $0.resizable().scaledToFill() } placeholder: { EmptyView() }
-                }
+                RemoteImage(url: url) { $0.resizable().scaledToFill() } placeholder: { EmptyView() }
             }
             .clipShape(.rect(cornerRadius: cornerRadius))
+    }
+}
+
+/// Where a poster goes before there's a work to show.
+struct FanzaPosterBlank: View {
+    var cornerRadius: CGFloat = 6
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius)
+            .fill(Color(.secondarySystemBackground))
+            .aspectRatio(CoverShape.poster.aspectRatio, contentMode: .fit)
     }
 }
 
@@ -464,7 +479,7 @@ struct FanzaRowPlaceholder: View {
             if let rank {
                 Text("\(rank)").font(.headline.monospacedDigit()).foregroundStyle(.tertiary).frame(width: 28)
             }
-            FanzaPoster(url: nil).frame(width: 64)
+            FanzaPosterBlank().frame(width: 64)
             VStack(alignment: .leading, spacing: 3) {
                 Text("作品标题作品标题作品标题作品标题作品标题作品标题").font(.subheadline.weight(.medium)).lineLimit(2, reservesSpace: true)
                 Text("ABCD-123 · 女优").font(.caption)
@@ -481,7 +496,7 @@ struct FanzaRowPlaceholder: View {
 struct FanzaTilePlaceholder: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            FanzaPoster(url: nil).padding(.bottom, 4)
+            FanzaPosterBlank().padding(.bottom, 4)
             Group {
                 Text("作品标题作品").font(.subheadline)
                 Text("ABCD-123 · 女优").font(.caption)

@@ -25,6 +25,7 @@ struct FanzaOnlineWorkView: View {
     @Namespace private var galleryZoom
 
     var body: some View {
+        let work = work ?? model.fanzaDiscover.works[ref]
         Group {
             if let work {
                 page(work)
@@ -55,7 +56,9 @@ struct FanzaOnlineWorkView: View {
                 }
             }
         }
-        .task { await load() }
+        .task {
+            if model.fanzaDiscover.works[ref] == nil { await load() }
+        }
         .task(id: work?.productId) {
             guard let productId = work?.productId else { return }
             await database.observe({ db in
@@ -84,7 +87,9 @@ struct FanzaOnlineWorkView: View {
                 }
                 cid = first.cid
             }
-            work = Work.fanzaOnline(try await server.work(cid))
+            let fetched = Work.fanzaOnline(try await server.work(cid))
+            model.fanzaDiscover.remember(fetched, for: ref)
+            work = fetched
         } catch {
             self.error = error.localizedDescription
         }

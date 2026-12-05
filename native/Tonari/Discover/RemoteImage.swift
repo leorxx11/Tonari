@@ -41,8 +41,13 @@ struct RemoteImage<Content: View, Placeholder: View>: View {
     @concurrent
     private static func load(_ url: URL) async -> UIImage? {
         do {
-            let (data, _) = try await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad))
-            return await UIImage(data: data)?.byPreparingForDisplay()
+            let (data, response) = try await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad))
+            guard let image = UIImage(data: data) else {
+                let status = (response as! HTTPURLResponse).statusCode
+                DiagnosticLog.shared.write("discover", "image_unreadable", ["url": url.absoluteString, "status": status, "bytes": data.count])
+                return nil
+            }
+            return await image.byPreparingForDisplay()
         } catch {
             DiagnosticLog.shared.write("discover", "image_failed", ["url": url.absoluteString, "error": "\(error)"])
             return nil
