@@ -41,7 +41,7 @@ final class TonariUITests: XCTestCase {
         let settings = app.navigationBars["设置"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         // Lists only load rows on screen, so stick to the first section.
-        for row in ["外观", "播放", "隐私"] {
+        for row in ["外观", "播放", "后台模糊"] {
             XCTAssertTrue(app.staticTexts[row].exists, "missing settings row \(row)")
         }
 
@@ -49,16 +49,18 @@ final class TonariUITests: XCTestCase {
         XCTAssertTrue(settings.waitForNonExistence(timeout: 5))
     }
 
+    /// 外观 is a menu in its row; the row then shows the choice.
     func testAppearanceChoiceShowsInSettings() {
         app.navigationBars["Tonari"].buttons["设置"].tap()
-        app.staticTexts["外观"].tap()
-        XCTAssertTrue(app.navigationBars["外观"].waitForExistence(timeout: 5))
+        let appearance = app.buttons["外观"]
+        XCTAssertTrue(appearance.waitForExistence(timeout: 5))
+        appearance.tap()
 
-        app.buttons["深色"].tap()
-        app.navigationBars["外观"].buttons.firstMatch.tap()
+        let dark = app.buttons["深色"]
+        XCTAssertTrue(dark.waitForExistence(timeout: 5))
+        dark.tap()
 
-        XCTAssertTrue(app.navigationBars["设置"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["深色"].exists)
+        XCTAssertTrue(appearance.staticTexts["深色"].waitForExistence(timeout: 5))
     }
 
     func testSearchWithoutMatchesShowsEmptyResult() {
