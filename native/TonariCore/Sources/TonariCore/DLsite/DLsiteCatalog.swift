@@ -156,18 +156,6 @@ public struct DLsiteCatalog: Sendable {
         return CatalogPage(items: try Self.merge(entries, info: info), total: total)
     }
 
-    /// Works by product id (e.g. a wishlist), in that order; the info
-    /// endpoint knows no circles, so those stay empty.
-    public func items(_ ids: [String], floor: DLsiteFloor) async throws -> [CatalogItem] {
-        var items: [CatalogItem] = []
-        for start in stride(from: 0, to: ids.count, by: Self.pageSize) {
-            let chunk = Array(ids[start..<min(start + Self.pageSize, ids.count)])
-            let info = try await transport.get(Self.infoURL(chunk, floor: floor))
-            items += try Self.merge(chunk.map { Entry(productId: $0, circle: nil, voiceActors: []) }, info: info)
-        }
-        return items
-    }
-
     // MARK: - Parsing
 
     struct Entry: Equatable {

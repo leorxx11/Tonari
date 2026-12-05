@@ -51,9 +51,8 @@ enum Route: Hashable {
     case catalog(CatalogQuery)
     /// A work read live from DLsite, in the library or not.
     case onlineWork(String)
-    /// The DLsite wishlist and the local 待入库 list.
+    /// The local 心愿单 list (DLsite and FANZA works to add later).
     case wishlist
-    case dlsiteAccount
     case catalogSearch
     case serverSettings
     /// A FANZA work's reviews, page after page.
@@ -102,7 +101,6 @@ final class AppModel {
     var searchPresented = false
     var showingPlayer = false
     var showingSettings = false
-    var showingDLsiteLogin = false
     var showingVideo = false
     /// The work or video whose group membership sheet is showing.
     var collectionPicker: CollectionMember?
@@ -112,7 +110,6 @@ final class AppModel {
     let notices: Notices
     let discover = DiscoverStore()
     let fanzaDiscover = FanzaDiscoverStore()
-    let wishlist: WishlistStore
     var homePath = NavigationPath()
     var discoverPath = NavigationPath()
     var libraryPath = NavigationPath()
@@ -144,7 +141,6 @@ final class AppModel {
         let notices = Notices()
         self.notices = notices
         tasks = LibraryTasks(database: database, notices: notices)
-        wishlist = WishlistStore(database: database, notices: notices)
         let defaults = UserDefaults.standard
         sort = WorkSort(preference: defaults.string(forKey: WorkSort.preferenceKey))
         fanzaSort = WorkSort(preference: defaults.string(forKey: Self.fanzaSortKey))
@@ -292,7 +288,6 @@ extension View {
             case .catalog(let query): CatalogListView(query: query)
             case .onlineWork(let id): OnlineWorkView(productId: id)
             case .wishlist: WishlistView()
-            case .dlsiteAccount: DLsiteAccountView()
             case .catalogSearch: CatalogSearchView()
             case .serverSettings: ServerSettingsView()
             case .fanzaReviews(let productId, let cid): FanzaReviewsView(productId: productId, cid: cid)

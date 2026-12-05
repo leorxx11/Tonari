@@ -49,7 +49,7 @@ struct DiscoverView: View {
                 switch site {
                 case .dlsite:
                     NavigationLink(value: Route.catalogSearch) { Label("搜索 DLsite", systemImage: "magnifyingglass") }
-                    NavigationLink(value: Route.wishlist) { Label("愿望单", systemImage: "heart") }
+                    NavigationLink(value: Route.wishlist) { Label("心愿单", systemImage: "heart") }
                     Menu("筛选", systemImage: "line.3.horizontal.decrease") {
                         Picker("分区", selection: $floor) {
                             ForEach(DLsiteFloor.allCases, id: \.self) { Text($0.label) }
@@ -57,7 +57,7 @@ struct DiscoverView: View {
                     }
                 case .fanza:
                     NavigationLink(value: Route.fanzaSearch) { Label("搜索 FANZA", systemImage: "magnifyingglass") }
-                    NavigationLink(value: Route.wishlist) { Label("待入库", systemImage: "tray") }
+                    NavigationLink(value: Route.wishlist) { Label("心愿单", systemImage: "heart") }
                 }
             }
             .appDestinations()

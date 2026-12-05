@@ -238,27 +238,18 @@ struct OwnedLabel: View {
     }
 }
 
-/// A cover loaded over the network (not kept on disk), in the 4:3 frame
-/// covers use; a FANZA poster sits whole in the middle, its sides a blur
-/// of itself.
+/// A DLsite cover loaded over the network (not kept on disk), in the 4:3
+/// frame covers use.
 struct RemoteCover: View {
     let url: URL
     var cornerRadius: CGFloat = 8
-    var poster = false
 
     var body: some View {
         Color(.secondarySystemBackground)
             .aspectRatio(4 / 3, contentMode: .fit)
             .overlay {
                 RemoteImage(url: url) { image in
-                    if poster {
-                        ZStack {
-                            image.resizable().scaledToFill().blur(radius: 12, opaque: true)
-                            image.resizable().scaledToFit()
-                        }
-                    } else {
-                        image.resizable().scaledToFill()
-                    }
+                    image.resizable().scaledToFill()
                 } placeholder: {
                     EmptyView()
                 }

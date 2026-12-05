@@ -147,13 +147,8 @@ struct RootView: View {
         .modifier(WorkPrompts(isActive: !model.showingSettings))
         .sheet(isPresented: $model.showingSettings) {
             SettingsView()
-                .sheet(isPresented: $model.showingDLsiteLogin) { DLsiteLoginSheet() }
                 .modifier(WorkPrompts(isActive: true))
         }
-        .sheet(isPresented: Binding(
-            get: { model.showingDLsiteLogin && !model.showingSettings },
-            set: { model.showingDLsiteLogin = $0 }
-        )) { DLsiteLoginSheet() }
     }
 }
 

@@ -21,8 +21,6 @@ public enum AppEvents {
         case gdriveReauth
         /// Sign in to Baidu Netdisk again.
         case baiduReauth
-        /// Sign in to DLsite again.
-        case dlsiteLogin
         /// Open the backup page.
         case backup
         /// Open the diagnostics page with its crash reports.

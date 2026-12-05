@@ -81,10 +81,6 @@ struct MessagesView: View {
             Button("重新登录") { model.push(.baiduLogin) }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-        case .dlsiteLogin:
-            Button("登录 DLsite") { model.showingDLsiteLogin = true }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
         case .backup:
             Button("去备份") { model.push(.backup) }
                 .buttonStyle(.bordered)

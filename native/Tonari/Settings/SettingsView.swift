@@ -78,7 +78,6 @@ struct SettingsView: View {
                 Section("账户与服务") {
                     row("网盘", systemImage: "cloud", value: nil, route: .cloudDrives)
                     row("WebDAV", systemImage: "externaldrive.connected.to.line.below", value: nil, route: .webdavServers)
-                    row("DLsite", systemImage: "cart", value: nil, route: .dlsiteAccount)
                     row("服务器", systemImage: "server.rack", value: nil, route: .serverSettings)
                     row("翻译", systemImage: "character.bubble", value: nil, route: .translation)
                 }

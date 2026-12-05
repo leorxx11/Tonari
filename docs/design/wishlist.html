@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>心愿单：统一入口与树形双列设计稿</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+<style>
+:root{
+  --surface-0:#f5f5f4;--surface-2:#fff;--border:rgba(0,0,0,.1);
+  --text-primary:#1a1a19;--text-secondary:#5f5e5a;--text-muted:#888780;
+  --phone:#fff;--cell:#f2f2f7;--phone-text:#111;--phone-sub:#8a8a8e;
+  --sep:rgba(60,60,67,.18);--trunk:rgba(60,60,67,.22);--branch:rgba(60,60,67,.24);
+  --seal:#e0493f;--pink:#ff2d55;--green:#248a3d;--green-bg:rgba(52,199,89,.14);
+  --fill:#1c1c1e;--on-fill:#fff;--glass:rgba(242,242,247,.88);--tint:#0a84ff;
+  --card-bg:#f7f7f9;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --surface-0:#161615;--surface-2:#2c2c2a;--border:rgba(255,255,255,.1);
+    --text-primary:#f1efe8;--text-secondary:#b4b2a9;--text-muted:#888780;
+    --phone:#000;--cell:#1c1c1e;--phone-text:#f5f5f7;--phone-sub:#8e8e93;
+    --sep:rgba(84,84,88,.55);--trunk:rgba(255,255,255,.18);--branch:rgba(255,255,255,.2);
+    --seal:#ff5a4f;--pink:#ff375f;--green:#30d158;--green-bg:rgba(48,209,88,.16);
+    --fill:#f5f5f7;--on-fill:#000;--glass:rgba(44,44,46,.88);--tint:#0a84ff;
+    --card-bg:#161618;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 16px 48px;background:var(--surface-0);color:var(--text-primary);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans",sans-serif}
+main{max-width:1260px;margin:0 auto}
+h1{font-size:18px;font-weight:600;margin:0 0 4px}
+h2{font-size:15px;font-weight:600;margin:30px 0 8px}
+.meta{font-size:13px;color:var(--text-secondary);margin:0 0 16px;line-height:1.65}
+.card{background:var(--surface-2);border:0.5px solid var(--border);border-radius:16px;padding:16px 18px;margin-bottom:10px}
+.card p,.card li{font-size:13px;color:var(--text-secondary);line-height:1.7;margin:0}
+.card ul{margin:0;padding-left:20px}
+.card b{color:var(--text-primary);font-weight:600}
+.phones{display:flex;gap:28px;flex-wrap:wrap;margin-top:14px;align-items:flex-start}
+.shot{display:flex;flex-direction:column;align-items:center}
+.phone{position:relative;width:375px;border-radius:44px;background:var(--phone);color:var(--phone-text);overflow:hidden;box-shadow:0 0 0 8px #1d1d1f,0 10px 30px rgba(0,0,0,.18);font-size:15px}
+.phone.crop{border-radius:44px 44px 18px 18px}
+.label{font-size:13px;font-weight:600;margin-bottom:12px;align-self:flex-start;display:flex;align-items:center;gap:6px}
+.label .rec{color:var(--seal);font-weight:600}
+.label .sub{color:var(--text-muted);font-weight:500}
+.caption{font-size:12px;color:var(--text-muted);margin-top:14px;width:375px;line-height:1.65}
+.caption b{color:var(--text-secondary);font-weight:600}
+
+/* iOS chrome */
+.status{height:48px;display:flex;justify-content:space-between;align-items:center;padding:0 28px;font-size:14px;font-weight:600}
+.nav{display:flex;align-items:center;justify-content:center;position:relative;height:44px;margin:0 14px 4px}
+.nav b{font-size:16px;font-weight:600}
+.gb{width:38px;height:38px;border-radius:50%;background:var(--glass);display:flex;align-items:center;justify-content:center;font-size:19px;box-shadow:0 0 0 0.5px var(--sep);color:var(--phone-text)}
+.nav .l{position:absolute;left:0;top:3px}
+.nav .r{position:absolute;right:0;top:3px;display:flex;align-items:center;border-radius:19px;background:var(--glass);box-shadow:0 0 0 0.5px var(--sep);padding:0 2px}
+.nav .r.txt{padding:0 12px;height:36px;top:4px;font-size:13px;font-weight:500;color:var(--tint)}
+.nav .r .gb{background:none;box-shadow:none;width:36px;height:36px}
+.nav .r .gb.heart{color:var(--pink)}
+.large-nav{display:flex;align-items:center;justify-content:space-between;padding:2px 16px 8px}
+.large-nav b{font-size:28px;font-weight:700;letter-spacing:-.3px}
+.large-nav .r{display:flex;border-radius:19px;background:var(--glass);box-shadow:0 0 0 0.5px var(--sep);padding:0 2px}
+.large-nav .r .gb{background:none;box-shadow:none;width:36px;height:36px;font-size:18px}
+.seg{display:flex;background:var(--cell);border-radius:9px;padding:2px;margin:0 16px 12px;font-size:13px;font-weight:600}
+.seg span{flex:1;text-align:center;padding:6px 0;border-radius:7px;color:var(--phone-sub)}
+.seg span.on{background:var(--phone);color:var(--phone-text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+
+/* sticky header of tree */
+.tree-head{display:grid;grid-template-columns:1fr 28px 1fr;align-items:center;padding:6px 14px 10px;border-bottom:0.5px solid var(--sep);font-size:12px;font-weight:600;color:var(--phone-sub)}
+.tree-head .col-l{display:flex;align-items:center;justify-content:flex-end;gap:5px;padding-right:6px}
+.tree-head .col-r{display:flex;align-items:center;justify-content:flex-start;gap:5px;padding-left:6px}
+.tree-head .mid{display:flex;justify-content:center;color:var(--pink);font-size:14px}
+.cnt{font-variant-numeric:tabular-nums;font-weight:500;color:var(--phone-sub);opacity:.85}
+
+/* covers */
+.cov{width:100%;border-radius:8px;overflow:hidden;position:relative;display:flex;flex-direction:column;justify-content:flex-end;padding:7px;color:rgba(255,255,255,.92);font-size:10px;font-weight:600;letter-spacing:.3px}
+.cov.dl{aspect-ratio:4/3}
+.cov.fz{aspect-ratio:1032/1468}
+.cov.fz-sm{width:108px;aspect-ratio:1032/1468}
+.c1{background:linear-gradient(145deg,#e39b9e,#8a4e68)}
+.c2{background:linear-gradient(145deg,#99b8d8,#4d668f)}
+.c3{background:linear-gradient(145deg,#dfc096,#966541)}
+.c4{background:linear-gradient(145deg,#a9c9ad,#4e7a62)}
+.c5{background:linear-gradient(145deg,#c2a9d8,#675185)}
+.c6{background:linear-gradient(145deg,#d8a596,#8b4a44)}
+.c7{background:linear-gradient(145deg,#8ebac5,#3d6878)}
+.cov .id-tag{position:absolute;left:6px;bottom:6px;font-size:10px;font-weight:600;padding:1.5px 5px;border-radius:4px;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);color:#fff;font-variant-numeric:tabular-nums}
+.cov .owned-pill{position:absolute;right:6px;top:6px;font-size:10px;font-weight:600;padding:2px 6px;border-radius:99px;background:rgba(36,138,61,.9);color:#fff;display:flex;align-items:center;gap:2px}
+
+/* item text */
+.w-title{font-size:12.5px;font-weight:600;line-height:1.35;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--phone-text)}
+.w-sub{font-size:11px;color:var(--phone-sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.w-meta{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:10.5px;color:var(--phone-sub)}
+.w-meta.right{justify-content:flex-end}
+.badge-in{font-size:10px;font-weight:600;color:var(--green);background:var(--green-bg);padding:1.5px 5px;border-radius:4px}
+
+/* ===== Scheme A: True interleaved timeline tree ===== */
+.tree-a{position:relative;padding:14px 12px 26px}
+.tree-a .trunk{position:absolute;left:50%;top:0;bottom:14px;width:1.5px;transform:translateX(-50%);background:linear-gradient(to bottom,var(--trunk) 0%,var(--trunk) 92%,transparent 100%)}
+.tree-a .date-chip{position:relative;z-index:2;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--phone-sub);background:var(--cell);padding:3px 10px;border-radius:99px;left:50%;transform:translateX(-50%);margin:4px 0 12px;border:2px solid var(--phone)}
+.tree-a .canvas{position:relative;height:690px}
+.node{position:absolute;width:calc(50% - 16px)}
+.node.left{left:0;text-align:right}
+.node.right{right:0;text-align:left}
+.node .w-title{margin-top:6px}
+/* branch arm + dot on trunk */
+.node::before{content:"";position:absolute;top:18px;width:16px;height:1.5px;background:var(--branch)}
+.node.left::before{right:-16px}
+.node.right::before{left:-16px}
+.node::after{content:"";position:absolute;top:14px;width:9px;height:9px;border-radius:50%;background:var(--phone);border:2px solid var(--pink);z-index:2}
+.node.left::after{right:-20.5px}
+.node.right::after{left:-20.5px}
+.node.owned::after{background:var(--green);border-color:var(--green)}
+.node.left .w-title,.node.left .w-sub{text-align:right}
+.node.right .w-title,.node.right .w-sub{text-align:left}
+
+/* ===== Scheme B: Compact two-column tree ===== */
+.tree-b{position:relative;padding:12px 12px 26px;display:grid;grid-template-columns:1fr 28px 1fr;align-items:start}
+.tree-b .trunk-col{position:relative;align-self:stretch}
+.tree-b .trunk-line{position:absolute;left:50%;top:-12px;bottom:0;width:1.5px;transform:translateX(-50%);background:linear-gradient(to bottom,var(--trunk) 0%,var(--trunk) 92%,transparent 100%)}
+.tree-b .col{display:flex;flex-direction:column;gap:18px}
+.b-item{position:relative}
+.b-item.left{text-align:right}
+.b-item.right{text-align:left}
+.b-item::before{content:"";position:absolute;top:18px;width:14px;height:1.5px;background:var(--branch)}
+.b-item.left::before{right:-14px}
+.b-item.right::before{left:-14px}
+.b-item::after{content:"";position:absolute;top:14px;width:8px;height:8px;border-radius:50%;background:var(--phone);border:2px solid var(--pink);z-index:2}
+.b-item.left::after{right:-18px}
+.b-item.right::after{left:-18px}
+.b-item.owned::after{background:var(--green);border-color:var(--green)}
+
+/* ===== Scheme C: Time-bucketed tree ===== */
+.tree-c{position:relative;padding:10px 12px 26px}
+.tree-c .trunk{position:absolute;left:50%;top:0;bottom:14px;width:1.5px;transform:translateX(-50%);background:linear-gradient(to bottom,var(--trunk) 0%,var(--trunk) 92%,transparent 100%)}
+.c-group{position:relative;margin-bottom:16px}
+.c-chip-wrap{display:flex;justify-content:center;margin-bottom:10px;position:relative;z-index:2}
+.c-chip{font-size:11px;font-weight:600;color:var(--phone-sub);background:var(--cell);padding:3px 10px;border-radius:99px;border:2px solid var(--phone)}
+.c-grid{display:grid;grid-template-columns:1fr 28px 1fr;align-items:start}
+.c-col{display:flex;flex-direction:column;gap:14px}
+.c-empty{height:38px;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--phone-sub);opacity:.45;font-style:italic}
+
+/* ===== Section 2: Unified entry & online detail actions ===== */
+.mini-list{padding:0 16px 14px}
+.mini-row{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:0.5px solid var(--sep)}
+.mini-row:last-child{border-bottom:none}
+.mini-thumb{flex:none;border-radius:5px}
+.mini-thumb.dl{width:64px;height:48px}
+.mini-thumb.fz{width:44px;height:62px}
+.mini-t{flex:1;min-width:0}
+.mini-t .n{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-t .d{font-size:11px;color:var(--phone-sub);margin-top:2px}
+.playrow{display:flex;gap:12px;margin:14px 16px 18px;align-items:center}
+.cta{flex:1;background:var(--fill);color:var(--on-fill);font-weight:600;font-size:15px;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.cta.pink-icon i{color:var(--pink)}
+.circ{flex:none;width:48px;height:48px;border-radius:50%;background:var(--cell);display:flex;align-items:center;justify-content:center;font-size:21px;color:var(--phone-text)}
+.circ.liked{color:var(--pink)}
+.mark{outline:2px dashed var(--seal);outline-offset:3px;border-radius:14px}
+.note-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+.note-box{background:var(--surface-2);border:0.5px solid var(--border);border-radius:14px;padding:14px 16px}
+.note-box h3{font-size:13.5px;margin:0 0 6px;font-weight:600}
+.note-box p{font-size:12.5px;color:var(--text-secondary);line-height:1.65;margin:0}
+.cmp{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+.cmp th,.cmp td{padding:8px 10px;text-align:left;border-bottom:0.5px solid var(--border);vertical-align:top}
+.cmp th{color:var(--text-primary);font-weight:600;background:rgba(128,128,128,.06)}
+.cmp td{color:var(--text-secondary)}
+</style>
+</head>
+<body>
+<main>
+<h1>心愿单：统一入口与树形双列设计稿</h1>
+<p class="meta">2026-12-05 定为方案 A · 去掉 DLsite 登录与账号愿望单后，DLsite 与 FANZA 统一共用本地「心愿单」（爱心图标）。375pt 原尺寸；作品编号、标题、社团与封面均为虚构示例。</p>
+
+<div class="card">
+  <ul>
+    <li><b>为什么做成一棵「左 DLsite · 右 FANZA」的树</b>：DLsite 是 4:3 横图、FANZA 是竖版正封（1032×1468）。以前混在单列里时，FANZA 只能缩进 4:3 框加模糊边；分挂在中轴树干两侧后，<b>两边各自保留完整原版比例</b>，同时仍共处同一页、共享时间脉络，不用来回切 Tab。</li>
+    <li><b>节点与状态</b>：树干上的圆点代表一条心愿——空心红环是「待入库」，实心绿点 + 封面角标是「已入库」（点击直接进资料库作品页，未入库点开进在线作品页）。长按卡片用系统 <code>contextMenu</code> 移出心愿单，右上角有「清除已入库」。</li>
+  </ul>
+</div>
+
+<h2>一、心愿单页面：三种树形方案对比</h2>
+<div class="phones">
+
+  <!-- 方案 A -->
+  <div class="shot">
+    <div class="label">方案 A · 交错时间树<span class="rec">最像树</span></div>
+    <div class="phone crop">
+      <div class="status"><span>17:30</span><span>5G 100%</span></div>
+      <div class="nav">
+        <div class="gb l"><i class="ti ti-chevron-left"></i></div>
+        <b>心愿单</b>
+        <div class="r txt">清除已入库</div>
+      </div>
+      <div class="tree-head">
+        <div class="col-l"><i class="ti ti-headphones"></i><span>DLsite</span><span class="cnt">4</span></div>
+        <div class="mid"><i class="ti ti-heart-filled"></i></div>
+        <div class="col-r"><i class="ti ti-movie"></i><span>FANZA</span><span class="cnt">3</span></div>
+      </div>
+      <div class="tree-a">
+        <div class="trunk"></div>
+        <div class="canvas">
+          <!-- 1: 今天 FANZA (right, top 0) -->
+          <div class="node right" style="top:0">
+            <div class="cov fz c6"><span class="id-tag">ABCD-101</span></div>
+            <div class="w-title">示例 FANZA 竖版正封保留完整原比例展示</div>
+            <div class="w-sub">S1 · 2 小时前</div>
+          </div>
+
+          <!-- 2: 今天 DLsite (left, top 42, staggered cleanly) -->
+          <div class="node left" style="top:42px">
+            <div class="cov dl c1"><span class="id-tag">RJ01560714</span></div>
+            <div class="w-title">雨夜耳语与近距离掏耳音声</div>
+            <div class="w-sub">微风社 · 5 小时前</div>
+          </div>
+
+          <!-- 3: 昨天 DLsite (left, top 244, consecutive on left) -->
+          <div class="node left owned" style="top:244px">
+            <div class="cov dl c2">
+              <span class="owned-pill"><i class="ti ti-check"></i>已入库</span>
+              <span class="id-tag">RJ01548820</span>
+            </div>
+            <div class="w-title">温泉旅馆的安静夜晚双耳录音</div>
+            <div class="w-sub">白露堂 · 昨天</div>
+          </div>
+
+          <!-- 4: 昨天 FANZA (right, top 298) -->
+          <div class="node right owned" style="top:298px">
+            <div class="cov fz c5">
+              <span class="owned-pill"><i class="ti ti-check"></i>已入库</span>
+              <span class="id-tag">EFGH-209</span>
+            </div>
+            <div class="w-title">另一部竖版海报示例，已入库点开进资料库</div>
+            <div class="w-sub">MOODYZ · 2 天前</div>
+          </div>
+
+          <!-- 5: 上周 DLsite (left, top 446) -->
+          <div class="node left" style="top:446px">
+            <div class="cov dl c3"><span class="id-tag">RJ01512004</span></div>
+            <div class="w-title">午后咖啡馆的环境音与低语</div>
+            <div class="w-sub">木棉音社 · 5 天前</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="caption">
+      <b>严格按加入时间从上往下生长</b>：每一条按时间顺序决定先后，DLsite 挂左、FANZA 挂右；相邻异侧节点紧挨着错位排布（而不是等对面整张卡片结束），树干上的圆点从上到下严格对应时间倒序。<br>
+      <b>特点</b>：树形与时间感最强；如果连续加入 4–5 个同侧作品，另一侧会有对应高度的留白。
+    </div>
+  </div>
+
+  <!-- 方案 B -->
+  <div class="shot">
+    <div class="label">方案 B · 紧凑双柱树<span class="sub">密度最高</span></div>
+    <div class="phone crop">
+      <div class="status"><span>17:30</span><span>5G 100%</span></div>
+      <div class="nav">
+        <div class="gb l"><i class="ti ti-chevron-left"></i></div>
+        <b>心愿单</b>
+        <div class="r txt">清除已入库</div>
+      </div>
+      <div class="tree-head">
+        <div class="col-l"><i class="ti ti-headphones"></i><span>DLsite</span><span class="cnt">4</span></div>
+        <div class="mid"><i class="ti ti-heart-filled"></i></div>
+        <div class="col-r"><i class="ti ti-movie"></i><span>FANZA</span><span class="cnt">3</span></div>
+      </div>
+      <div class="tree-b">
+        <div class="col">
+          <div class="b-item left">
+            <div class="cov dl c1"><span class="id-tag">RJ01560714</span></div>
+            <div class="w-title">雨夜耳语与近距离掏耳音声</div>
+            <div class="w-sub">微风社 · 5 小时前</div>
+          </div>
+          <div class="b-item left owned">
+            <div class="cov dl c2">
+              <span class="owned-pill"><i class="ti ti-check"></i>已入库</span>
+              <span class="id-tag">RJ01548820</span>
+            </div>
+            <div class="w-title">温泉旅馆的安静夜晚双耳录音</div>
+            <div class="w-sub">白露堂 · 昨天</div>
+          </div>
+          <div class="b-item left">
+            <div class="cov dl c3"><span class="id-tag">RJ01512004</span></div>
+            <div class="w-title">午后咖啡馆的环境音与低语</div>
+            <div class="w-sub">木棉音社 · 5 天前</div>
+          </div>
+          <div class="b-item left">
+            <div class="cov dl c4"><span class="id-tag">RJ01490311</span></div>
+            <div class="w-title">林间小屋的篝火与翻书声</div>
+            <div class="w-sub">青苔工坊 · 2 周前</div>
+          </div>
+        </div>
+        <div class="trunk-col"><div class="trunk-line"></div></div>
+        <div class="col">
+          <div class="b-item right">
+            <div class="cov fz c6"><span class="id-tag">ABCD-101</span></div>
+            <div class="w-title">示例 FANZA 竖版正封保留完整原比例展示</div>
+            <div class="w-sub">S1 · 2 小时前</div>
+          </div>
+          <div class="b-item right owned">
+            <div class="cov fz c5">
+              <span class="owned-pill"><i class="ti ti-check"></i>已入库</span>
+              <span class="id-tag">EFGH-209</span>
+            </div>
+            <div class="w-title">另一部竖版海报示例，已入库点开进资料库</div>
+            <div class="w-sub">MOODYZ · 2 天前</div>
+          </div>
+          <div class="b-item right">
+            <div class="cov fz c7"><span class="id-tag">IJKL-088</span></div>
+            <div class="w-title">第三部竖版正封，紧密向上贴合不留白</div>
+            <div class="w-sub">IdeaPocket · 1 周前</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="caption">
+      <b>左右两列各自紧凑排布，中轴树干居中分界</b>：左边 DLsite、右边 FANZA 各自按加入时间倒序紧密排列，每条伸出短枝连在树干上。<br>
+      <b>特点</b>：永远没有大块空白，屏效最高、实现最稳；左右两列各自有序，不强制把跨列的精确时间对齐在同一高度。
+    </div>
+  </div>
+
+  <!-- 方案 C -->
+  <div class="shot">
+    <div class="label">方案 C · 时间分段树<span class="rec">折中推荐</span></div>
+    <div class="phone crop">
+      <div class="status"><span>17:30</span><span>5G 100%</span></div>
+      <div class="nav">
+        <div class="gb l"><i class="ti ti-chevron-left"></i></div>
+        <b>心愿单</b>
+        <div class="r txt">清除已入库</div>
+      </div>
+      <div class="tree-head">
+        <div class="col-l"><i class="ti ti-headphones"></i><span>DLsite</span><span class="cnt">4</span></div>
+        <div class="mid"><i class="ti ti-heart-filled"></i></div>
+        <div class="col-r"><i class="ti ti-movie"></i><span>FANZA</span><span class="cnt">3</span></div>
+      </div>
+      <div class="tree-c">
+        <div class="trunk"></div>
+
+        <!-- 本周 -->
+        <div class="c-group">
+          <div class="c-chip-wrap"><span class="c-chip">本周</span></div>
+          <div class="c-grid">
+            <div class="c-col">
+              <div class="b-item left">
+                <div class="cov dl c1"><span class="id-tag">RJ01560714</span></div>
+                <div class="w-title">雨夜耳语与近距离掏耳音声</div>
+                <div class="w-sub">微风社 · 5 小时前</div>
+              </div>
+              <div class="b-item left owned">
+                <div class="cov dl c2">
+                  <span class="owned-pill"><i class="ti ti-check"></i>已入库</span>
+                  <span class="id-tag">RJ01548820</span>
+                </div>
+                <div class="w-title">温泉旅馆的安静夜晚双耳录音</div>
+                <div class="w-sub">白露堂 · 昨天</div>
+              </div>
+            </div>
+            <div></div>
+            <div class="c-col">
+              <div class="b-item right">
+                <div class="cov fz c6"><span class="id-tag">ABCD-101</span></div>
+                <div class="w-title">示例 FANZA 竖版正封保留完整原比例展示</div>
+                <div class="w-sub">S1 · 2 小时前</div>
+              </div>
+              <div class="b-item right owned">
+                <div class="cov fz c5">
+                  <span class="owned-pill"><i class="ti ti-check"></i>已入库</span>
+                  <span class="id-tag">EFGH-209</span>
+                </div>
+                <div class="w-title">另一部竖版海报示例，已入库点开进资料库</div>
+                <div class="w-sub">MOODYZ · 2 天前</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 更早 -->
+        <div class="c-group">
+          <div class="c-chip-wrap"><span class="c-chip">11 月</span></div>
+          <div class="c-grid">
+            <div class="c-col">
+              <div class="b-item left">
+                <div class="cov dl c3"><span class="id-tag">RJ01512004</span></div>
+                <div class="w-title">午后咖啡馆的环境音与低语</div>
+                <div class="w-sub">木棉音社 · 11/24</div>
+              </div>
+            </div>
+            <div></div>
+            <div class="c-col">
+              <div class="b-item right">
+                <div class="cov fz c7"><span class="id-tag">IJKL-088</span></div>
+                <div class="w-title">第三部竖版正封，归入同月份枝节</div>
+                <div class="w-sub">IdeaPocket · 11/19</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+    <div class="caption">
+      <b>按时间节点（今天 / 本周 / 按月）在树干上分节，每一节内左右各自紧凑排布</b>：同期的 DLsite 与 FANZA 并挂在同一段树干两侧。<br>
+      <b>特点</b>：既保留混排的时间主干（一眼看出「这周」「上个月」各自加了什么），段内又紧凑不会拉出超长空白，两边封面都完整保留原比例。
+    </div>
+  </div>
+
+</div>
+
+<div class="card" style="margin-top:20px">
+  <table class="cmp">
+    <thead>
+      <tr><th style="width:130px">方案</th><th>时间顺序</th><th>连续加同一侧时的留白</th><th>视觉特点</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><b>A · 交错时间树</b></td><td>严格按每一条的加入时间从上到下排列</td><td>连续同侧多条时，对侧会有留白</td><td>最像自然生长的时间树，节点沿树干逐个交替</td></tr>
+      <tr><td><b>B · 紧凑双柱树</b></td><td>左右两列各自按时间倒序，跨列不对齐时间</td><td>完全没有留白</td><td>屏效最高、最工整，像一棵对称饱满的树</td></tr>
+      <tr><td><b>C · 时间分段树</b></td><td>按今天 / 本周 / 月份分段，段内各自倒序</td><td>只在单段内有轻微高度差，跨段重新对齐</td><td>时间脉络和紧凑度兼得，每段都有明确的树节</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2>二、同步统一的入口与在线作品页</h2>
+<div class="phones">
+
+  <!-- 发现页顶栏对照 -->
+  <div class="shot">
+    <div class="label">发现页右上角<span class="sub">DLsite / FANZA 统一爱心</span></div>
+    <div class="phone crop">
+      <div class="status"><span>17:30</span><span>5G 100%</span></div>
+      <div class="large-nav">
+        <b>发现</b>
+        <div class="r mark">
+          <div class="gb"><i class="ti ti-search"></i></div>
+          <div class="gb heart"><i class="ti ti-heart"></i></div>
+          <div class="gb"><i class="ti ti-adjustments-horizontal"></i></div>
+        </div>
+      </div>
+      <div class="seg"><span class="on">DLsite</span><span>FANZA</span></div>
+      <div class="mini-list">
+        <div class="mini-row">
+          <div class="mini-thumb dl c1"></div>
+          <div class="mini-t"><div class="n">DLsite 发现页右上角：搜索 · 心愿单(爱心) · 分区</div><div class="d">不再有 DLsite 登录与账号愿望单</div></div>
+        </div>
+      </div>
+
+      <div style="height:10px;background:var(--cell);border-top:0.5px solid var(--sep);border-bottom:0.5px solid var(--sep)"></div>
+
+      <div class="large-nav" style="padding-top:10px">
+        <b>发现</b>
+        <div class="r mark">
+          <div class="gb"><i class="ti ti-search"></i></div>
+          <div class="gb heart"><i class="ti ti-heart"></i></div>
+        </div>
+      </div>
+      <div class="seg"><span>DLsite</span><span class="on">FANZA</span></div>
+      <div class="mini-list">
+        <div class="mini-row">
+          <div class="mini-thumb fz c6"></div>
+          <div class="mini-t"><div class="n">FANZA 发现页右上角：搜索 · 心愿单(爱心)</div><div class="d">由原来的收件箱图标统一改为爱心，进入同一个心愿单</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="caption">发现页切 DLsite 或 FANZA 时，右上角都是同一个爱心图标，打开同一个「心愿单」页面。</div>
+  </div>
+
+  <!-- 在线作品页操作栏对照 -->
+  <div class="shot">
+    <div class="label">在线作品页操作栏<span class="sub">统一爱心 + 心愿单</span></div>
+    <div class="phone crop">
+      <div class="status"><span>17:30</span><span>5G 100%</span></div>
+      <div style="padding:8px 16px 0;font-size:12px;font-weight:600;color:var(--phone-sub)">DLsite 在线作品页</div>
+      <div class="playrow mark">
+        <div class="cta pink-icon"><i class="ti ti-heart-filled"></i> 已在心愿单</div>
+        <div class="circ"><i class="ti ti-compass"></i></div>
+      </div>
+      <div style="padding:0 16px 14px;font-size:12px;color:var(--phone-sub);line-height:1.5">
+        去掉原来的「加入愿望单（DLsite 账号）」后，主按钮直接是「加入心愿单 / 已在心愿单」（爱心图标），右边是在 DLsite 中打开；下面接着 chobit 试听区。
+      </div>
+
+      <div style="height:10px;background:var(--cell);border-top:0.5px solid var(--sep);border-bottom:0.5px solid var(--sep)"></div>
+
+      <div style="padding:14px 16px 0;font-size:12px;font-weight:600;color:var(--phone-sub)">FANZA 在线作品页</div>
+      <div class="playrow mark">
+        <div class="circ liked"><i class="ti ti-heart-filled"></i></div>
+        <div class="cta"><i class="ti ti-movie"></i> 预览</div>
+        <div class="circ"><i class="ti ti-compass"></i></div>
+      </div>
+      <div style="padding:0 16px 18px;font-size:12px;color:var(--phone-sub);line-height:1.5">
+        左边按钮从收件箱图标统一改成爱心（点按加入 / 移出心愿单），中间保留「预览」，右边是在 FANZA 中打开。没有番号的作品（合集）爱心置灰不可点。
+      </div>
+    </div>
+    <div class="caption">两边在线作品页与发现页全部统一为「心愿单」与爱心图标；设置页里的「DLsite」账号入口同步移除。</div>
+  </div>
+
+</div>
+
+<div class="note-grid">
+  <div class="note-box">
+    <h3>左对齐 vs 靠中轴对齐（细节点）</h3>
+    <p>上面三张稿里，左边 DLsite 的标题和副标题做了<b>右对齐（靠向中轴树干）</b>，右边 FANZA 左对齐，视线沿树干往下扫时最连贯。如果更喜欢常规阅读习惯，也可以左边文字统一保持左对齐，仅保留短枝指向树干。</p>
+  </div>
+  <div class="note-box">
+    <h3>空状态与交互</h3>
+    <p>完全为空时居中显示「心愿单是空的」（爱心图标）；只有一侧有作品时，树干仍在中间，空的那一侧轻提示「还没有 DLsite / FANZA 作品」。点击卡片：已入库进资料库详情页，未入库进在线作品页；长按卡片可「移出心愿单」。</p>
+  </div>
+</div>
+
+</main>
+</body>
+</html>

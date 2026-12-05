@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// 待入库: works noted from DLsite to add to the library later. An entry
+/// 心愿单: works noted from DLsite or FANZA to add to the library later. An entry
 /// shows as imported once the library holds its RJ number.
 public struct WantedWork: DriftRecord, Identifiable, Hashable {
     public static let databaseTableName = "wanted_works"

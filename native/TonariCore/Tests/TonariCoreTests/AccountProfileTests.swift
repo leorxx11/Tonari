@@ -36,18 +36,4 @@ struct AccountProfileTests {
         """#))
         #expect(unlimited.avatar == nil && unlimited.storage == .init(used: 10, total: nil))
     }
-
-    @Test func dlsiteKnowsTheAccountByItsLoginId() async throws {
-        let signedIn = DLsiteWishlist(cookie: "x=1") { request in
-            #expect(request.url?.path() == "/maniax/load/member/status")
-            let body = #"{"data":{"loginStatus":1,"loginId":"user@example.com","customerId":"SFT1","point":0,"cart":[]}}"#
-            return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
-        }
-        #expect(try await signedIn.loginId() == "user@example.com")
-
-        let lapsed = DLsiteWishlist(cookie: "x=1") { request in
-            (Data(#"{"data":{"loginStatus":1,"loginId":null,"customerId":null}}"#.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
-        }
-        await #expect(throws: DLsiteWishlist.Failure.expired) { try await lapsed.loginId() }
-    }
 }

@@ -80,7 +80,7 @@ struct BackupView: View {
                 picking = true
             }
         } message: {
-            Text("备份包含 115、DLsite 登录和翻译 API Key 等账号凭据，请妥善保管。导出在后台进行，完成后会在消息里通知。")
+            Text("备份包含网盘登录、服务器 token 和翻译 API Key 等账号凭据，请妥善保管。导出在后台进行，完成后会在消息里通知。")
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
             guard case .success(let url) = result else { return }

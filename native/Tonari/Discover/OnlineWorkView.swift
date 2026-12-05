@@ -60,9 +60,6 @@ struct OnlineWorkView: View {
         .onChange(of: player.isPlaying) { _, playing in if playing { samples.stop() } }
         .onChange(of: video.isPlaying) { _, playing in if playing { samples.stop() } }
         .task {
-            if model.wishlist.isSignedIn, model.wishlist.ids == nil { await model.wishlist.load(details: false) }
-        }
-        .task {
             await database.observe({ [productId] db in
                 (
                     try Work.filter(key: productId).filter(Column("is_removed") == false).fetchCount(db) > 0,
@@ -180,34 +177,31 @@ struct OnlineWorkView: View {
         .refreshable { await reload() }
     }
 
-    /// 待入库 · the DLsite wishlist · DLsite, where the library page has
-    /// shuffle · play · favorite.
+    /// 心愿单 · DLsite, where the library page has shuffle · play · favorite.
     private func actions(_ work: Work) -> some View {
-        let wished = model.wishlist.contains(productId)
-        return HStack(spacing: 14) {
-            circleButton(wanted ? "移出待入库" : "加入待入库", systemImage: wanted ? "tray.full.fill" : "tray", tint: wanted ? .pink : .primary) {
+        HStack(spacing: 14) {
+            Button {
                 if wanted {
                     try! database.removeWanted(productId)
+                    model.notices.show("已移出心愿单")
                 } else {
                     try! database.addWanted(WantedWork(
                         productId: productId, title: work.title, circle: work.circleName, coverUrl: work.mainImageUrl!, addedAt: .now
                     ))
-                    model.notices.show("已加入待入库")
-                }
-            }
-            Button {
-                if model.wishlist.isSignedIn {
-                    Task { await model.wishlist.toggle(productId) }
-                } else {
-                    model.showingDLsiteLogin = true
+                    model.notices.show("已加入心愿单")
                 }
             } label: {
-                Label(wished ? "已在愿望单" : "加入愿望单", systemImage: wished ? "heart.fill" : "heart")
-                    .font(.headline)
-                    .foregroundStyle(Color(.systemBackground))
-                    .frame(maxWidth: .infinity, minHeight: 50)
-                    .background(Color.primary, in: .capsule)
-                    .contentTransition(.symbolEffect(.replace))
+                Label {
+                    Text(wanted ? "已在心愿单" : "加入心愿单")
+                } icon: {
+                    Image(systemName: wanted ? "heart.fill" : "heart")
+                        .foregroundStyle(wanted ? AnyShapeStyle(.pink) : AnyShapeStyle(Color(.systemBackground)))
+                }
+                .font(.headline)
+                .foregroundStyle(Color(.systemBackground))
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(Color.primary, in: .capsule)
+                .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.plain)
             Link(destination: DLsite.workURL(productId)) {
@@ -307,18 +301,6 @@ struct OnlineWorkView: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-    }
-
-    private func circleButton(_ title: String, systemImage: String, tint: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(tint)
-                .frame(width: 50, height: 50)
-                .background(Color(.tertiarySystemFill), in: .circle)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
     }
 
     private func gallery(_ work: Work) -> some View {

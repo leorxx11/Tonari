@@ -1,7 +1,7 @@
 import SwiftUI
 import TonariCore
 
-/// A FANZA work as a list or 待入库 names it: by FANZA's own id, or by
+/// A FANZA work as a list or 心愿单 names it: by FANZA's own id, or by
 /// 番号, which picks the latest delivered of the works carrying it.
 enum FanzaWorkRef: Hashable {
     case cid(String)
@@ -151,21 +151,22 @@ struct FanzaOnlineWorkView: View {
         .clipShape(.rect(cornerRadius: 10))
     }
 
-    /// 待入库 · the preview · FANZA, where the library page has its videos.
+    /// 心愿单 · the preview · FANZA, where the library page has its videos.
     /// A work with no 番号 never matches a library folder, so it can't wait
     /// for one.
     private func actions(_ work: Work) -> some View {
         let wantable = FanzaNumber.extract(work.productId) == work.productId
         let hasPreview = work.fanzaDetail?.hasSampleMovie == true
         return HStack(spacing: 14) {
-            circleButton(wanted ? "移出待入库" : "加入待入库", systemImage: wanted ? "tray.full.fill" : "tray", tint: wanted ? .pink : .primary) {
+            circleButton(wanted ? "移出心愿单" : "加入心愿单", systemImage: wanted ? "heart.fill" : "heart", tint: wanted ? .pink : .primary) {
                 if wanted {
                     try! database.removeWanted(work.productId)
+                    model.notices.show("已移出心愿单")
                 } else {
                     try! database.addWanted(WantedWork(
                         productId: work.productId, title: work.title, circle: work.circleName, coverUrl: work.mainImageUrl!, addedAt: .now
                     ))
-                    model.notices.show("已加入待入库")
+                    model.notices.show("已加入心愿单")
                 }
             }
             .disabled(!wantable)

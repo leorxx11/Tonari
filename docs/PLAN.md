@@ -29,7 +29,7 @@
 | N5 视频 | 视频播放页、视频库 | ✅ 2026-09-25 |
 | N6 其余功能 | 设置、LLM 翻译、备份导出、消息盒子、后台模糊 | ✅ 2026-09-25 |
 | N8 主页改版 | Tonari 主页、资料库合并媒体库与收藏、设置移入主页齿轮 | ✅ 2026-09-25 |
-| N9 发现与愿望单 | DLsite 发现 / 搜索、在线详情与 chobit 试听、网页登录、愿望单、待入库 | ✅ 2026-09-25 |
+| N9 发现与心愿单 | DLsite 发现 / 搜索、在线详情与 chobit 试听、本地心愿单（原网页登录与账号愿望单已于 2026-12-05 移除） | ✅ 2026-09-25 |
 | N7 切换 | Flutter 正式版导出备份 → 原生正式版恢复，日常使用 | ✅ |
 | N4b WebDAV | WebDAV 服务器管理、浏览导入；播放失败时点名不可达来源 | ✅ 2026-11-24 |
 | N10 数据安全与稳定性 | 备份提醒、MetricKit 崩溃报告 | ✅ 2026-10-11 |
@@ -39,9 +39,9 @@
 | N14 DLsite 增强 | 愿望单特价、已购未入库、特价通知 | 不做（评估后没必要） |
 | S1 服务端 | Go 服务骨架、鉴权、CI 部署；FANZA 接口：番号匹配、详情、评价、样片链接 | ✅ 2026-12-05，方案见 [SERVER.md](SERVER.md) |
 | N15 FANZA 番号作品 | 导入选类型、番号识别、经服务端匹配与补全、独立详情页、样片与评价；资料库分 DLsite / FANZA 两面墙、加女优 | 已实现，待验收（2026-12-05），方案见 [FANZA.md](FANZA.md) |
-| N16 FANZA 发现 | 排行（日 / 周 / 月）、新作、特价、搜索、在线作品页、女优页、待入库；服务端加列表接口 | 已实现，待验收（2026-12-05） |
+| N16 FANZA 发现 | 排行（日 / 周 / 月）、新作、特价、搜索、在线作品页、女优页、树形双列心愿单；服务端加列表接口 | 已实现，待验收（2026-12-05） |
 | N17 FANZA 账号 | DMM 网页登录、收藏夹 | 待 N16，先验证登录态 |
-| S2 DLsite 迁到服务端 | 补全、发现、搜索、chobit 解析改走服务端；登录与愿望单留在 App | 待排期 |
+| S2 DLsite 迁到服务端 | 补全、发现、搜索、chobit 解析改走服务端 | 待排期 |
 
 ### 后续排期（2026-10-11）
 
@@ -64,7 +64,6 @@
 - **SwiftSoup**：要自己做 HTML5 换行规范化；只改文本节点时仍输出原文，翻译简介要替换节点。
 - **SwiftUI**：同一视图只认一个 `fileImporter`，统一导入入口按类型切换一个选择器。
 - **DLsite 发现**：排行榜读 `/{floor}/ranking/{term}?category=voice` 的 HTML（全年龄区没有日榜）；其余列表读 `fsr/ajax`，统一带账号默认条件（男性向、同人、音声、语言 JPN/CHI/CHI_HANS/CHI_HANT/NM）；标题 / 主图 / 价格统一由 `product/info/ajax` 批量补全（列表缩略图是方形裁切、标题可能打码）。
-- **DLsite 登录**：非持久 `WKWebView` 打开 `maniax/login/=/skip_register/1`，见到 `loginchecked` 即存 www.dlsite.com 的 Cookie 与登录页 UA；每次请求把续发的 Cookie 写回。愿望单读 `maniax/load/favorite/product`，写 `maniax/cart/ajax`（`mode=wishlist` / `wishlist_remove`，`result_code` -1 为失败）。
 - **崩溃报告**：Ad Hoc 重签包能收到 MetricKit 诊断，前提是手机开着「分析与改进 → 与 App 开发者共享」，开关打开前的崩溃不会补发；下次启动时投递。报告里只有地址，用同一次构建的 `Tonari.app.dSYM`（`dwarfdump --uuid` 对上报告的 `binaryUUID`）执行 `atos -l 0x100000000`，地址取 `0x100000000 + offsetIntoBinaryTextSegment`。dSYM 每次构建都会被覆盖，要查旧报告得留着当时的 dSYM。
 - **离线下载**：`offline_works` 只记「哪部作品、哪个目录要离线」，文件在 `Documents/offline/<RJ>/<相对路径>`，下完才移入，存在即完整，不进备份。后台 `URLSession`（`httpMaximumConnectionsPerHost = 1`，115 全走同一 CDN 域名，等于串行），队列按作品加入先后、作品内按曲目列表的自然顺序（115 的 `file_path` 是 pickcode，不能用来排序）。实测三条系统行为：**App 在后台时新建的任务被限速**（1.8 MB/s，前台建的 11.7 MB/s，锁屏后仍保持）；**后台只在 session 里任务全部结束时唤醒 App 一次**，不是每首一次；115 直链有效期 32 分钟到 7 小时不等（`resolved` 日志的 `expiresIn`）。所以用滑动窗口：前台把已提交未完成的补到 15 首且不超过 10 GB（满速约 15 分钟内），每下完一首就补，App 中途离开就停；窗口在后台跑空后，每次唤醒只交 1 首慢速的，下完再唤醒交下一首；回到前台不动这首慢速的，把窗口其余位置补满快速的。实测同一域名的任务并非严格串行（常有两首同时下完），所以慢速那首不挡快速的。不用 resume data：CDN 虽有 `Accept-Ranges: bytes` 与 ETag，但用后台 session 的 resume data 重建的任务轮到时报「无此文件」失败（2026-10-12 实测）。解析中的曲目单独记一份，补窗口和过期重试不会重复提交同一首。排队中过期（非 200）换新链接重试一次，再失败或解析失败就整体暂停并写消息；暂停状态跨启动保留。系统唤醒时等所有解析中的链接交给 session 后才调 completion。作品下完前台弹横幅、后台发本地通知（点开进作品页，失败暂停进消息页），通知权限在第一次下载时申请；后台的完成通知要等那一批结束被唤醒时才发。删作品 / 来源会连带删表行，`OfflineDownloads` 观察表变化清掉多余文件。入口：详情页 ⋯ / 作品长按菜单下载，详情页播放按钮下进度条，主页 / 资料库工具栏总进度环（半屏「下载」），资料库「已下载」与存储空间「离线下载」同一列表。长按预览卡片不继承环境，用到 `@Environment` 对象的视图要显式 `.environment(...)` 注入。
 - **快捷指令**：App Intents 写在 App target 里（`Tonari/Intents/`），不需要 entitlement，重签后快捷指令照常可见（`Metadata.appintents` 里不含 Bundle ID）。继续收听 / 播放作品 / 随机播放是 `AudioPlaybackIntent`，不拉起前台；依赖经 `AppDependencyManager` 注入（播放器、`AppModel`、数据库）。`WorkEntity` 的封面压成小 JPEG 放进实体，快捷指令 / Siri 在别的进程读不到 App 沙盒文件。
@@ -75,7 +74,7 @@
 
 ## 5. 界面方案
 
-示意图在 `design/`，浏览器直接打开：[主页](design/home.html) · [发现](design/discover.html) · [媒体库](design/library-layouts.html) · [作品详情](design/work-detail.html) · [曲目翻页](design/track-pager.html) · [资源页](design/work-files.html) · [浏览](design/browse.html) · [收藏](design/favorites.html) · [设置](design/settings.html)（[整改](design/settings-cleanup.html)） · [迷你播放栏](design/mini-player.html) · [搜索](design/search.html) · [视频](design/video.html) · [离线下载进度](design/offline-progress.html)（采用全局 B、作品页 A） · [FANZA 作品详情](design/fanza-detail.html)（N15 已实现，评价无剧透折叠；播放区与出演按 [调整稿](design/fanza-detail-restyle.html) A + D）。
+示意图在 `design/`，浏览器直接打开：[主页](design/home.html) · [发现](design/discover.html) · [心愿单](design/wishlist.html)（采用方案 A） · [媒体库](design/library-layouts.html) · [作品详情](design/work-detail.html) · [曲目翻页](design/track-pager.html) · [资源页](design/work-files.html) · [浏览](design/browse.html) · [收藏](design/favorites.html) · [设置](design/settings.html)（[整改](design/settings-cleanup.html)） · [迷你播放栏](design/mini-player.html) · [搜索](design/search.html) · [视频](design/video.html) · [离线下载进度](design/offline-progress.html)（采用全局 B、作品页 A） · [FANZA 作品详情](design/fanza-detail.html)（N15 已实现，评价无剧透折叠；播放区与出演按 [调整稿](design/fanza-detail-restyle.html) A + D）。
 
 整体对标 Apple Music / iOS 26 原生组件：去卡片底色与阴影，封面直接放背景上（DLsite 原图 4:3），长按用系统 `contextMenu`。示意图之外的规则：
 

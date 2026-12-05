@@ -14,7 +14,7 @@ Your library, play history, favorites, settings and cover images are stored only
 
 Only when you use the related feature, and directly from your device:
 
-- **DLsite / chobit**: work information, covers and audio previews; your wishlist after you sign in.
+- **DLsite / chobit**: work information, covers and audio previews.
 - **The Tonari server you enter**: when you import or view FANZA works, their product codes (found in work folder names, which may be on a cloud drive) and FANZA content IDs are sent to fetch work information, reviews and sample links; browsing FANZA's rankings, new releases, sales and an actress's works, or searching FANZA, sends the actress IDs and the words you search for. Requests carry the token you entered. The Tonari server only caches lookups in memory and logs the ID involved when a site request fails; whoever runs the server holds its logs and access records.
 - **FANZA (DMM) image and sample servers**: covers, sample images and actress photos of FANZA works are downloaded, and samples played, from them.
 - **115, WebDAV servers, Google Drive, Baidu Netdisk**: browsing, playing and downloading the files you keep there.
