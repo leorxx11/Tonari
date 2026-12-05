@@ -1,0 +1,105 @@
+# Tonari 服务端方案
+
+2026-12-05 定，待实现。站点的检索、抓取与解析放到自己维护的服务器上，App 只请求我们的接口：站点改版时只改服务端、重新部署，不用发 App；服务器在日本，FANZA、MGS 这类只认日本 IP 的站点，手机不用走日本出口（FANZA 样片除外，见第 6 节）。
+
+## 1. 选型
+
+| 项 | 决策 | 理由 |
+|---|---|---|
+| 语言 | Go | 编出单个静态二进制，ARM 服务器直接跑，内存占用小；MetaTube 也是 Go |
+| 站点库 | [metatube-sdk-go](https://github.com/metatube-community/metatube-sdk-go)（Apache-2.0），作为库引用、锁定版本 | 已维护 MGS、FC2、一本道、加勒比、HEYZO、javbus 等几十个站点和番号识别，以后加站点基本现成 |
+| 仓库 | 同仓库 `server/`，独立 Go module | App 与接口同一次提交里一起改；接口样例 JSON 两边共用 |
+| 不用 Swift | — | TonariCore 依赖 AVFoundation，编不过 Linux，能共享的只有数据模型，用样例 JSON 代替 |
+
+FANZA 与 DLsite 自己写，不用 MetaTube：
+
+- MetaTube 没有 DLsite。
+- MetaTube 的 FANZA 搜索解析网页搜索结果，混有 DVD 通贩，按编号相似度排序，不核对品番；我们用 GraphQL 搜索后逐个核对 `makerContentId`（见 [FANZA.md](FANZA.md) 第 5 节）。它的作品模型也没有评分分布、评价列表、收藏数、排名、相关标签、女优头像，GraphQL 客户端在 `internal/` 里，外部引用不到。
+- 它只能按关键词 / 番号搜，没有排行、新作、特价这类列表。
+
+所以 FANZA、DLsite 阶段用不到 MetaTube，做第一个其他站点时再引入依赖。不跑它自带的服务，不 fork；要改它内部代码时再 fork。引入时保留 Apache-2.0 的 NOTICE。
+
+## 2. 目录
+
+```
+server/
+  go.mod
+  cmd/tonari-server/   入口：读配置、注册路由、监听
+  internal/api/        路由、鉴权、错误格式、缓存
+  internal/fanza/      GraphQL 查询与解析、番号匹配
+  testdata/v1/         接口样例 JSON，Go 与 Swift 测试共用
+```
+
+DLsite 迁移时加 `internal/dlsite/`，接入其他站点时加对应目录。
+
+## 3. 接口
+
+- 前缀 `/v1`，JSON，字段 camelCase，时间用 ISO 8601（UTC）。字段只增不改；要改就在同一次提交里两边一起改。
+- 鉴权：`Authorization: Bearer <token>`，token 写在服务器的环境文件里。`/v1/health` 不鉴权，部署后探活用。
+- 错误：HTTP 状态码加 `{"error": {"code": "...", "message": "..."}}`。`code` 有 `unauthorized`、`not_found`、`upstream`（站点请求或解析失败，`message` 写明站点与原因）。
+- 样例：每个接口在 `server/testdata/v1/` 放一份真实响应。Go 测试校验输出与样例结构一致，Swift 测试解码同一份文件。
+- 实时检查：`go test -tags live` 用固定样本（如 SSIS-001）请求真实站点，检查关键字段都解析得到；服务器上每天跑一次，失败时 GitHub 发邮件，这就是站点改版的信号。
+
+S1 的 FANZA 接口：
+
+| 接口 | 说明 |
+|---|---|
+| `GET /v1/fanza/match?number=SSIS-001` | 番号匹配，返回全部命中的候选（cid、品番、标题、正封、配信开始日、女优名），配信开始日新的在前；空数组表示没有数字版 |
+| `GET /v1/fanza/works/{cid}` | 作品详情，字段见 FANZA.md 第 4 节，含评分分布 |
+| `GET /v1/fanza/works/{cid}/reviews?sort=&page=` | 评价列表，`sort` 取 `helpful` / `newest` / `rating` |
+| `GET /v1/fanza/works/{cid}/sample` | 样片 mp4 链接，带签名，每次现取 |
+
+N16 发现与 S2 DLsite 迁移的接口，到时再定。
+
+## 4. 缓存
+
+内存缓存，按接口设有效期：详情 1 天；列表 1 小时；匹配、搜索、评价 10 分钟；样片链接不缓存。重启即清空，不落盘。元数据由 App 入库保存，服务端缓存只为减少对站点的重复请求。
+
+## 5. 部署
+
+服务器 oracle_jp（大阪，ARM64，4 核 / 24 GB）。上面已有 Caddy（Docker），以及本仓库 `ci.yml` 生成测试报告用的 self-hosted runner（`[self-hosted, Linux, ARM64]`）。服务器上的配置变更照例记到 `~/ci-setup-notes.md`。
+
+- **运行**：systemd 服务 `tonari-server`，二进制和环境文件放 `/srv/tonari-server/`（runner 用户可写）；监听 unix socket，挂进 Caddy 容器反代 HTTPS，做法与服务器上已有的站点相同。域名、token 不进仓库。
+- **CI**：`.github/workflows/server.yml`。`server/**` 有变动并推到 main 时，在上述 runner 上依次执行：`go test ./...` → `go build` → 替换二进制 → `sudo systemctl restart tonari-server` → 请求 `/v1/health`。Go 用 `setup-go` 装进 runner 的工具缓存，不改系统。另有每天一次的定时任务，跑 `go test -tags live ./...`。
+- **首次搭建**（手动，需要 sudo）：建 `/srv/tonari-server/` 和 systemd 单元；sudoers 里只允许 runner 用户执行 `systemctl restart tonari-server`；Caddy 加站点；写环境文件（token）。
+- **其他用户自己部署**：同一个二进制加一份环境文件，部署说明写进使用说明。
+
+## 6. App 侧
+
+- 设置里加「服务器」：填地址与 token，token 存 Keychain，随备份导出。没配置时，FANZA 相关入口提示先配置服务器。
+- FANZA 的匹配、详情、评价和样片链接都请求服务器；封面、样图、女优头像由手机直接从 DMM 图片 CDN 下载（实测不限 IP）。
+- **样片**：链接由服务器取，手机直接播放。样片 CDN 只认日本 IP（2026-12-05 实测：美国、香港、台湾都返回 403，换另一个日本 IP 能播，说明链接不绑定请求方 IP），所以手机要走日本出口。由服务器中转样片流，还是只提示需要日本网络，待定。
+- **DLsite**：现在 App 直连；S2 把补全、发现、搜索、chobit 解析迁到服务端。登录和愿望单要带用户的账号 Cookie，留在 App。
+
+## 7. 访问实测（2026-12-05，oracle_jp）
+
+| 站点 | 服务器请求 | 手机用非日本 IP 直连 |
+|---|---|---|
+| FANZA GraphQL | 正常，约 0.1 秒 | 不涉及（只由服务器请求） |
+| FANZA 图片 `pics.dmm.co.jp` / `awsimgsrc.dmm.co.jp` | 正常 | 正常 / 没有 403（探测工具拿不到状态码） |
+| FANZA 样片 `tencc3001.dmm.co.jp` | 正常 | 403 |
+| DLsite 作品页、`product/info/ajax`、排行、`fsr/ajax`、chobit 接口 | 正常，内容与本机一致 | 商品接口正常 |
+| DLsite 图片、chobit 封面与试听 | — | 正常 |
+| MGS | 正常 | 拿不到内容（只认日本 IP） |
+| FC2、javbus（带 Cookie）、jav321、一本道、10musume、加勒比、Tokyo-Hot、Getchu、DUGA、AVE | 正常 | 未测 |
+| fc2ppvdb、avbase | Cloudflare 返回 403，与 IP 无关 | 同左 |
+| HEYZO、SOD | 没测出结论（试的编号 404；`ec.sod.co.jp` 解析不到） | — |
+
+并发 10、各 60 次请求：FANZA 0.7 秒、DLsite 1.1 秒，都没有被限流。
+
+## 8. S1 验收
+
+- 推送 `server/` 的改动后自动部署，`/v1/health` 正常；不带 token 或 token 错误返回 401。
+- `match`：SSIS-001 → `ssis00001`；START-190 → `1start00190`；MIDV-001 返回两部，2021 年的 `midv00001` 在前；ABP-001 返回空数组。
+- `works`：SSIS-001 的字段齐全，与 `testdata/v1/` 的样例一致；`reviews` 能翻页、切换排序；`sample` 返回的链接从日本 IP 能播放。
+- 定时的实时检查能跑；故意改坏一个查询字段时检查失败并发出邮件。
+
+## 9. 待定
+
+- 其他站点（MGS、FC2、无码等，MetaTube 已支持）：做不做、何时做。
+- FANZA 样片对非日本网络的处理（第 6 节）。
+- N17 FANZA 账号：收藏夹要带用户的 DMM Cookie，由 App 直接请求 GraphQL（手机要走日本出口）还是经服务器转发，N16 后验证再定。
+
+## 10. 实现时同步更新
+
+README 功能列表（中英）；使用说明加服务器配置与自己部署的说明（中英）；REQUIREMENTS 的技术栈与 3.2 / 3.3；隐私政策（中英）。隐私政策现在写的是「没有服务器」「不经过开发者的任何服务器」，要改成：App 会把番号、作品编号发给用户在设置里填的服务器；网盘与 Google 数据仍只在设备和各服务之间传输。

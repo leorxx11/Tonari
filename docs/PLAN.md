@@ -11,6 +11,7 @@
 | 数据库 | GRDB，沿用 Drift schema | 能直接打开 Flutter 版的库；Flutter 备份恢复即数据迁移 |
 | 工程 | Xcode 工程（同步文件夹）+ SPM 包 `TonariCore` | 纯逻辑放 SPM 包，`swift test` 快 |
 | 依赖 | GRDB、SwiftSoup、mdk-sdk | 网络用 URLSession，Keychain 直接用 Security，WebDAV 自写 PROPFIND |
+| 服务端（2026-12-05） | Go，同仓库 `server/`，部署在自己的日本服务器 | 站点改版只改服务端；FANZA、MGS 只认日本 IP；其他站点以后借 MetaTube 接入。方案见 [SERVER.md](SERVER.md) |
 
 ## 2. Bundle ID 与签名
 
@@ -36,9 +37,11 @@
 | N12 隐私锁 | Face ID / 密码锁 | 不做（iOS 自带「需要面容 ID」） |
 | N13 快捷指令 | App Intents（Spotlight 不做） | ✅ 2026-10-12 |
 | N14 DLsite 增强 | 愿望单特价、已购未入库、特价通知 | 不做（评估后没必要） |
-| N15 FANZA 番号作品 | 导入选类型、番号识别与匹配、元数据补全、独立详情页、样片与评价 | 方案见 [FANZA.md](FANZA.md) |
+| S1 服务端 | Go 服务骨架、鉴权、CI 部署；FANZA 接口：番号匹配、详情、评价、样片链接 | 方案见 [SERVER.md](SERVER.md) |
+| N15 FANZA 番号作品 | 导入选类型、番号识别、经服务端匹配与补全、独立详情页、样片与评价 | 待 S1，方案见 [FANZA.md](FANZA.md) |
 | N16 FANZA 发现 | 销量榜、新作、搜索、在线作品页、待入库 | 待 N15 |
 | N17 FANZA 账号 | DMM 网页登录、收藏夹 | 待 N16，先验证登录态 |
+| S2 DLsite 迁到服务端 | 补全、发现、搜索、chobit 解析改走服务端；登录与愿望单留在 App | 待排期 |
 
 ### 后续排期（2026-10-11）
 

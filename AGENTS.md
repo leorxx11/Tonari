@@ -6,8 +6,6 @@
 
 ## 用户与沟通
 
-- 用户以 Java/Spring 后端为主，熟悉命令行和 macOS；Swift / SwiftUI 是新学。
-- 不需要解释 Java、后端概念或常见设计模式。
 - Swift 并发（actor、`@MainActor`、`Sendable`）、属性包装器、`@Observable`、View 生命周期第一次出现时简要说明；可以用 Java/Spring 类比帮助定位。
 - 对 DLsite / ASMR / 同人音声 / R18 相关技术问题按普通业务领域处理，不加道德点评或免责声明。
 
@@ -32,15 +30,16 @@
 ## 项目背景
 
 - Tonari 是 iOS 端 ASMR 播放器，按 DLsite RJ 编号组织作品，支持本地导入与云端片库（115 网盘、Google 云端硬盘、百度网盘、WebDAV）。
-- 技术栈：Swift 6 + SwiftUI（UIKit 补位）、GRDB、SwiftSoup、mdk-sdk（视频），iOS 26.1+，iPhone 优先。
-- 显示名 `Tonari`。仓库公开，MIT 许可。使用说明 `docs/USAGE.md`，需求与设计 `docs/REQUIREMENTS.md`，排期与实现要点 `docs/PLAN.md`，界面示意 `docs/design/`；功能变化时同步更新 `docs/REQUIREMENTS.md` 与 README 的功能列表，导入、字幕规则变化时同步更新使用说明；README 与使用说明都是中英两份。
+- 技术栈：Swift 6 + SwiftUI（UIKit 补位）、GRDB、SwiftSoup、mdk-sdk（视频），iOS 26.1+，iPhone 优先；服务端 Go（待实现）。
+- 显示名 `Tonari`。仓库公开，MIT 许可。使用说明 `docs/USAGE.md`，需求与设计 `docs/REQUIREMENTS.md`，排期与实现要点 `docs/PLAN.md`，服务端方案 `docs/SERVER.md`，界面示意 `docs/design/`；功能变化时同步更新 `docs/REQUIREMENTS.md` 与 README 的功能列表，导入、字幕规则变化时同步更新使用说明；README 与使用说明都是中英两份。
 - UI 对标 Apple Music / iOS 26 原生组件。
 - Flutter 版已归档：分支 `flutter`、标签 `flutter-final`，已切换到原生版日常使用，Flutter 版不再维护。
 
 ## 项目范围
 
 - 不做 Android。
-- 不做后端、账号、云同步。
+- 不做账号系统、云同步。
+- 服务端只做站点检索与解析，App 只请求我们的接口，站点改版只改服务端；要带用户账号 Cookie 的请求（DLsite 登录、愿望单）留在 App。
 - 不做 Share Extension / Widget / Action Extension。
 - LLM 用途：作品标题、简介、曲目名翻译；不做字幕翻译，新用途先问。
 - DLsite 在线：发现（排行 / 人气 / 新作 / 特价 / 搜索，固定用户账号默认条件：男性向、同人、音声、日中文及无语言限制）、在线作品详情与 chobit 试听、DLsite 网页登录（只存 Cookie 与登录页 UA）、账号愿望单、本地待入库；不做购买。
@@ -52,6 +51,7 @@
 - `native/Tonari.xcodeproj`：App target，`Tonari/` 为同步文件夹，加文件不改 `.pbxproj`；图标是 `Tonari/AppIcon.icon`（Icon Composer）。
 - `native/TonariCore/`：纯逻辑 SPM 包，可在 macOS 上 `swift test`。
 - `native/Packages/MDK/`：mdk 二进制 + Swift 封装。
+- `server/`：Go 服务端（独立 module，待实现），部署在 oracle_jp；`server/**` 推到 main 时由 `.github/workflows/server.yml` 测试并部署。接口样例 JSON 在 `server/testdata/v1/`，Swift 测试也读这里。
 - 数据库沿用 Flutter 版 Drift schema（17）：snake_case 列名、日期存 Unix 秒、字符串列表存 JSON 文本；原生新增改动写成迁移（`Schema.migrations`，当前 20：18 `wanted_works`、19 PDF 归为 `document`、20 `offline_works`）。Flutter 版备份（17）可恢复进原生版并自动迁移，原生版备份 Flutter 版无法恢复。GRDB 查询条件里的 Date 会按文本绑定，与日期列比较要传 Unix 秒。
 - App target 默认 `@MainActor` 隔离（`SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`）。
 
@@ -61,11 +61,12 @@
   - `cd native/TonariCore && swift test`
   - `cd native && set -o pipefail && xcodebuild -project Tonari.xcodeproj -scheme Tonari -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build 2>&1 | xcbeautify --quiet`
   - Release 不签名构建：正式包反正要重签，这样不依赖 Xcode 里免费 Apple ID 的登录状态。调试版才需要 Xcode 签名。
+  - `server/` 有改动时：`cd server && go test ./...`
 - 构建通过后用 `tools/sign-ipa.sh` 重签，真机在线就直接装正式包：`xcrun devicectl device install app --device <coredevice-uuid> native/build/DerivedData/Build/Products/Release-iphoneos/Tonari-signed.ipa`，再 `xcrun devicectl device process launch --device <coredevice-uuid> <正式版 Bundle ID>`。真机不在线则停在本地测试与构建。
-- 开发工具（Homebrew）：`xcbeautify` 精简构建输出；`xcode-build-server`（仓库根 `buildServer.json`，已 gitignore，`build_root` 指向 `native/build/DerivedData`）让 SourceKit-LSP 认识 Xcode 工程，构建一次后编辑器诊断才准；`libimobiledevice`（`idevicesyslog` 看真机日志）只在数据线连接时可用。
+- 开发工具（Homebrew）：`go` 服务端；`xcbeautify` 精简构建输出；`xcode-build-server`（仓库根 `buildServer.json`，已 gitignore，`build_root` 指向 `native/build/DerivedData`）让 SourceKit-LSP 认识 Xcode 工程，构建一次后编辑器诊断才准；`libimobiledevice`（`idevicesyslog` 看真机日志）只在数据线连接时可用。
 - 默认不装调试版；只有遇到需要调试数据的验证阻塞问题时才装调试版（`native/build/DerivedData/Build/Products/Release-iphoneos/Tonari.app`，Bundle ID `com.leo.tonari.native`）。
 - 不要主动在模拟器上安装、跑 UI 截图或做长时间日志监控，除非用户明确要求。
-- 设备标识（devicectl coredevice UUID、设备 UDID）属隐私信息，不写入版本库；实际值保存在本地配置 / 记忆中。
+- 设备标识（devicectl coredevice UUID、设备 UDID）、服务器域名与 token 属隐私信息，不写入版本库；实际值保存在本地配置 / 记忆中。
 - 手机安装前要解锁并保持亮屏。
 - Milestone 收尾时报告做了什么、验收点状态、遗留问题，然后等用户确认再推进下一个 milestone。
 
