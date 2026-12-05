@@ -79,6 +79,7 @@ struct SettingsView: View {
                     row("网盘", systemImage: "cloud", value: nil, route: .cloudDrives)
                     row("WebDAV", systemImage: "externaldrive.connected.to.line.below", value: nil, route: .webdavServers)
                     row("DLsite", systemImage: "cart", value: nil, route: .dlsiteAccount)
+                    row("服务器", systemImage: "server.rack", value: nil, route: .serverSettings)
                     row("翻译", systemImage: "character.bubble", value: nil, route: .translation)
                 }
                 Section("媒体库") {
@@ -88,7 +89,7 @@ struct SettingsView: View {
                         LabeledContent {
                             Text(statsRefreshedAt > 0 ? Date(timeIntervalSince1970: statsRefreshedAt).formatted(.relative(presentation: .named)) : "从未")
                         } label: {
-                            Label { Text("更新 DLsite 统计数据") } icon: { SettingsIcon(systemImage: "chart.bar") }
+                            Label { Text("更新统计数据") } icon: { SettingsIcon(systemImage: "chart.bar") }
                         }
                     }
                     .tint(.primary)
@@ -120,7 +121,7 @@ struct SettingsView: View {
                 Button("取消", role: .cancel) {}
                 Button("开始更新", action: refreshAllStats)
             } message: {
-                Text("将逐个向 DLsite 请求全部作品的售出、评分、价格和排名，作品多时需要一些时间。确定开始吗？")
+                Text("将逐个请求全部作品的售出、评分、收藏、价格和排名（DLsite 作品直连 DLsite，FANZA 作品经服务器），作品多时需要一些时间。确定开始吗？")
             }
             .task {
                 await database.observe({ db in

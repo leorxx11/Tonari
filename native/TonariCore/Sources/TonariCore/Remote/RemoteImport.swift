@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// Imports RJ works from a remote folder. Tracks store the file's handle as
+/// Imports works from a remote folder. Tracks store the file's handle as
 /// their path (115: the pickcode, WebDAV: the server path, Google Drive: the
 /// file id, Baidu: the fs_id) and works the path of their folder, which is all playback and
 /// rescans need.
@@ -52,12 +52,12 @@ public struct RemoteImport: Sendable {
     /// reported, without waiting a request per subtitle. Works already in
     /// the library are skipped while scanning, so re-importing a big folder
     /// only lists the new ones and doesn't trip 115's rate limit.
-    public func importFolder(_ folder: RemoteEntry, progress: Progress? = nil) async throws -> Imported {
-        let folderId = try await ensureSource(folder)
+    public func importFolder(_ folder: RemoteEntry, catalog: Catalog, progress: Progress? = nil) async throws -> Imported {
+        let folderId = try await ensureSource(folder, catalog: catalog)
         let skip = try await database.reader.read { db in
             try Set(String.fetchAll(db, sql: "SELECT product_id FROM works WHERE is_removed = 0"))
         }
-        let scan = try await scan(folder, skip: skip, progress: progress)
+        let scan = try await scan(folder, catalog: catalog, skip: skip, progress: progress)
         if scan.works.isEmpty, let error = scan.errors.first, scan.skippedExisting == 0 {
             throw LocalImport.Failure("扫描失败：\(error)")
         }
@@ -67,7 +67,7 @@ public struct RemoteImport: Sendable {
     /// Rescans one work's own folder, reviving it if removed.
     public func reimportWork(_ work: Work) async throws -> ImportSummary {
         let entry = RemoteEntry(id: work.localFolderPath, path: work.localFolderPath, name: work.productId, kind: .folder, sourceId: source.serverId)
-        let scan = try await scan(entry, skip: [], progress: nil)
+        let scan = try await scan(entry, catalog: Catalog.of(work.productId), skip: [], progress: nil)
         let summary = try database.applyScanResult(scan, sourceFolderId: work.importedFolderId, reviveTombstoned: true, includesSubtitles: false)
         if summary.incompleteWorks.contains(work.productId) { throw LocalImport.Failure("扫描未完成：\(work.productId)") }
         try await importSubtitles(imported(scan, summary))
@@ -77,8 +77,8 @@ public struct RemoteImport: Sendable {
     // MARK: - Scanning
 
     /// Same layout rules as a local folder: the folder itself, its children or
-    /// grandchildren carry the RJ id.
-    func scan(_ root: RemoteEntry, skip: Set<String>, progress: Progress?) async throws -> ScanResult {
+    /// grandchildren carry the work id.
+    func scan(_ root: RemoteEntry, catalog: Catalog, skip: Set<String>, progress: Progress?) async throws -> ScanResult {
         var works: [ScannedWork] = []
         var unrecognized: [String] = []
         var errors: [String] = []
@@ -93,7 +93,7 @@ public struct RemoteImport: Sendable {
             works.append(try await buildWork(dir, id, &errors))
         }
 
-        if let id = RJID.extract(root.name) {
+        if let id = catalog.extractId(root.name) {
             try await add(root, id)
         } else {
             let top: [RemoteEntry]
@@ -105,14 +105,14 @@ public struct RemoteImport: Sendable {
                 return ScanResult(rootPath: root.path, works: [], unrecognizedDirs: [], errors: ["\(root.path): \(error.localizedDescription)"])
             }
             for child in top where child.isFolder {
-                if let id = RJID.extract(child.name) {
+                if let id = catalog.extractId(child.name) {
                     try await add(child, id)
                     continue
                 }
                 var found = false
                 do {
                     for grandchild in try await source.list(child.path) where grandchild.isFolder {
-                        if let id = RJID.extract(grandchild.name) {
+                        if let id = catalog.extractId(grandchild.name) {
                             found = true
                             try await add(grandchild, id)
                         }
@@ -192,7 +192,8 @@ public struct RemoteImport: Sendable {
         return downloaded.count
     }
 
-    private func ensureSource(_ folder: RemoteEntry) async throws -> String {
+    /// Re-importing a folder already a source takes the catalog picked now.
+    private func ensureSource(_ folder: RemoteEntry, catalog: Catalog) async throws -> String {
         let name = folder.path == source.rootPath ? source.name : "\(source.name) / \(folder.name)"
         let now = Date.now
         return try await database.writer.write { [source] db in
@@ -200,13 +201,14 @@ public struct RemoteImport: Sendable {
                 Column("type") == source.type && Column("server_id") == source.serverId && Column("remote_path") == folder.path
             ).fetchOne(db) {
                 existing.displayName = name
+                existing.catalog = catalog
                 existing.updatedAt = now
                 try existing.update(db)
                 return existing.id
             }
             let folder = ImportedFolder(
                 id: UUID().uuidString.lowercased(), displayName: name, bookmarkBase64: "", type: source.type,
-                serverId: source.serverId, remotePath: folder.path, createdAt: now, updatedAt: now
+                serverId: source.serverId, remotePath: folder.path, catalog: catalog, createdAt: now, updatedAt: now
             )
             try folder.insert(db)
             return folder.id

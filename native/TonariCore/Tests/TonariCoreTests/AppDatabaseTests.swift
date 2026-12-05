@@ -12,7 +12,7 @@ struct AppDatabaseTests {
                 try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
             )
         }
-        #expect(version == 20)
+        #expect(version == 21)
         #expect(tables == [
             "app_events", "collection_videos", "collection_works", "collections", "imported_folders",
             "listen_logs", "llm_providers", "offline_works", "play_history_entries", "subtitles", "tracks",
@@ -25,12 +25,52 @@ struct AppDatabaseTests {
         try queue.write { db in
             for sql in Schema.tables { try db.execute(sql: sql) }
             try db.execute(sql: "PRAGMA user_version = 17")
-            try Fixtures.work("RJ01000001").insert(db)
+            try Self.insertFlutterWork("RJ01000001", db)
         }
         let (version, works, wanted) = try AppDatabase(queue).reader.read { db in
-            (try AppDatabase.userVersion(db), try Work.fetchCount(db), try db.tableExists("wanted_works"))
+            (try AppDatabase.userVersion(db), try Work.fetchAll(db), try db.tableExists("wanted_works"))
         }
-        #expect(version == 20 && works == 1 && wanted)
+        #expect(version == 21 && works.map(\.productId) == ["RJ01000001"] && wanted)
+        #expect(works[0].fanzaContentId == nil && works[0].fanzaDetail == nil)
+    }
+
+    @Test func migrationMarksExistingSourcesAsDLsite() throws {
+        let queue = try DatabaseQueue(configuration: AppDatabase.configuration)
+        try queue.write { db in
+            for sql in Schema.tables { try db.execute(sql: sql) }
+            try db.execute(sql: "PRAGMA user_version = 17")
+            try db.execute(sql: """
+                INSERT INTO imported_folders (id, display_name, bookmark_base64, type, created_at, updated_at)
+                VALUES ('f1', 'ASMR', '', 'local', 0, 0)
+                """)
+        }
+        let folder = try AppDatabase(queue).reader.read { try ImportedFolder.fetchOne($0, key: "f1") }
+        #expect(folder?.catalog == .dlsite)
+    }
+
+    @Test func fanzaDetailRoundTrips() throws {
+        let db = try AppDatabase.inMemory()
+        var work = Fixtures.work("SSIS-001")
+        work.fanzaContentId = "ssis00001"
+        work.fanzaDetail = FanzaDetail(
+            releaseStatus: "new", exclusive: true, contentType: "2d", deliveryStartAt: Date(timeIntervalSince1970: 1_613_610_000),
+            durationSeconds: 8826, label: FanzaNamed(id: "1", name: "L"), directors: [], relatedTags: [[FanzaNamed(id: "t", name: "T")]],
+            actresses: [FanzaActress(id: "a", name: "A", ruby: "あ", imageUrl: "https://x/a.jpg")],
+            ratingDistribution: [0, 1, 5, 5, 12], hasSampleMovie: true
+        )
+        try db.writer.write { try work.insert($0) }
+        let raw = try db.reader.read { try String.fetchOne($0, sql: "SELECT fanza_detail FROM works") }
+        #expect(raw?.contains("\"deliveryStartAt\":1613610000") == true)
+        #expect(try db.reader.read { try Work.fetchOne($0, key: "SSIS-001") } == work)
+    }
+
+    /// A works row as the Flutter build's schema has it, without the columns
+    /// migrations add since.
+    static func insertFlutterWork(_ id: String, _ db: Database) throws {
+        try db.execute(sql: """
+            INSERT INTO works (product_id, title, local_imported_at, local_folder_path, created_at, updated_at)
+            VALUES (?, ?, 0, '', 0, 0)
+            """, arguments: [id, id])
     }
 
     @Test func migrationFilesScannedPDFsAsDocuments() throws {
@@ -39,7 +79,7 @@ struct AppDatabaseTests {
             for sql in Schema.tables { try db.execute(sql: sql) }
             for sql in Schema.migrations.prefix(1) { try db.execute(sql: sql) }
             try db.execute(sql: "PRAGMA user_version = 18")
-            try Fixtures.work("RJ01000001").insert(db)
+            try Self.insertFlutterWork("RJ01000001", db)
             for (id, name) in [("a", "Script.PDF"), ("b", "notes.bin")] {
                 try db.execute(sql: """
                     INSERT INTO work_files VALUES (?, 'RJ01000001', ?, ?, ?, 'other', 1, 0, 0)

@@ -78,7 +78,7 @@ struct WorkQueryTests {
         let db = try AppDatabase.inMemory()
         try db.writer.write { db in
             let now = Date.now
-            try ImportedFolder(id: "remote", displayName: "115", bookmarkBase64: "", type: "p115", serverId: nil, remotePath: "0", createdAt: now, updatedAt: now).insert(db)
+            try ImportedFolder(id: "remote", displayName: "115", bookmarkBase64: "", type: "p115", serverId: nil, remotePath: "0", catalog: .dlsite, createdAt: now, updatedAt: now).insert(db)
             var a = Fixtures.work("RJ01000001"); a.rating = 4.5
             var b = Fixtures.work("RJ01000002"); b.rating = nil; b.importedFolderId = "remote"
             var c = Fixtures.work("RJ01000003"); c.rating = 3.0
@@ -86,12 +86,43 @@ struct WorkQueryTests {
             for w in [a, b, c, removed] { try w.insert(db) }
         }
         func ids(_ sort: WorkSort, _ source: SourceFilter) throws -> [String] {
-            try db.reader.read { try WorkQueries.library(sort: sort, source: source).fetchAll($0).map(\.productId) }
+            try db.reader.read { try WorkQueries.library(sort: sort, source: source, catalog: nil).fetchAll($0).map(\.productId) }
         }
         #expect(try ids(WorkSort(field: .rating, descending: true), .all) == ["RJ01000001", "RJ01000003", "RJ01000002"])
         #expect(try ids(WorkSort(field: .rating, descending: false), .all) == ["RJ01000003", "RJ01000001", "RJ01000002"])
         #expect(try ids(WorkSort(field: .productId, descending: false), .remote) == ["RJ01000002"])
         #expect(try ids(WorkSort(field: .productId, descending: false), .local) == ["RJ01000001", "RJ01000003"])
+    }
+
+    @Test func catalogsSplitWorksByTheirIds() throws {
+        let db = try AppDatabase.inMemory()
+        try db.writer.write { db in
+            var dlsite = Fixtures.work("RJ01000001"); dlsite.voiceActors = ["声优A"]
+            var fanza = Fixtures.work("SSIS-001"); fanza.voiceActors = ["女优A", "女优B"]
+            for w in [dlsite, fanza, Fixtures.work("RJ01000002"), Fixtures.work("300MIUM-001"), Fixtures.work("RJX-001")] { try w.insert(db) }
+        }
+        func ids(_ catalog: Catalog?) throws -> [String] {
+            try db.reader.read {
+                try WorkQueries.library(sort: WorkSort(field: .productId, descending: false), source: .all, catalog: catalog).fetchAll($0).map(\.productId)
+            }
+        }
+        #expect(try ids(.dlsite) == ["RJ01000001", "RJ01000002"])
+        #expect(try ids(.fanza) == ["300MIUM-001", "RJX-001", "SSIS-001"])
+        #expect(try ids(nil).count == 5)
+        for _ in 0..<5 {
+            let picked = try db.reader.read { try WorkQueries.random(in: .dlsite, $0)! }
+            #expect(Catalog.of(picked.productId) == .dlsite)
+        }
+        let actresses = try db.reader.read { LibraryStats(try Work.all().filter(catalog: .fanza).fetchAll($0)).entries(for: .voiceActor) }
+        #expect(actresses.map(\.name) == ["女优A", "女优B"])
+    }
+
+    @Test func fanzaWallSortsWithoutSalesAndBy番号() {
+        #expect(WorkSortField.fields(for: .fanza) == [.releaseDate, .rating, .addedAt, .lastPlayed, .productId])
+        #expect(WorkSortField.fields(for: .dlsite) == WorkSortField.allCases)
+        #expect(WorkSortField.productId.label(.fanza) == "番号")
+        #expect(WorkSortField.productId.label(.dlsite) == "RJ 编号")
+        #expect(WorkSortField.rating.label(.fanza) == "评分")
     }
 
     @Test func videoLibrarySortsAndFiltersBySource() throws {

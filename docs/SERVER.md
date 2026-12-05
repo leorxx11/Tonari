@@ -73,13 +73,13 @@ N16 发现与 S2 DLsite 迁移的接口，到时再定。
   5. sudoers：`/etc/sudoers.d/tonari-server` 只放一行 `github-runner ALL=(root) NOPASSWD: /usr/bin/systemctl restart tonari-server`，用 `visudo -c` 检查。
   6. Caddy（`/opt/komari-server/`）：`docker-compose.yaml` 给 caddy 加挂载 `/srv/tonari-server/run:/srv/tonari-run`；Caddyfile 加站点 `<域名> { reverse_proxy unix//srv/tonari-run/tonari.sock }`；然后 `sudo docker compose up -d --force-recreate caddy`（Caddyfile 是单文件挂载，只 reload 看不到改动）。
   7. 推送代码，或手动触发 `server.yml`，完成第一次部署。
-- **其他用户自己部署**：同一个二进制加一份环境文件，部署说明写进使用说明。
+- **其他用户自己部署**：同一个二进制加一份环境文件，前面放 HTTPS 反代，步骤见使用说明的「自己部署服务器」。
 
 ## 6. App 侧
 
-- 设置里加「服务器」：填地址与 token，token 存 Keychain，随备份导出。没配置时，FANZA 相关入口提示先配置服务器。
+- 设置里有「服务器」（N15）：填地址与 token，地址存偏好，token 存 Keychain，都随备份导出。没配置时，FANZA 导入直接提示先配置服务器。
 - FANZA 的匹配、详情、评价和样片链接都请求服务器；封面、样图、女优头像由手机直接从 DMM 图片 CDN 下载（实测不限 IP）。
-- **样片**：链接由服务器取，手机直接播放。样片 CDN 只认日本 IP（2026-12-05 实测：美国、香港、台湾都返回 403，换另一个日本 IP 能播，说明链接不绑定请求方 IP），所以手机要走日本出口。由服务器中转样片流，还是只提示需要日本网络，待定。
+- **样片**：链接由服务器取，手机直接播放。样片 CDN 只认日本 IP（2026-12-05 实测：美国、香港、台湾都返回 403，换另一个日本 IP 能播，说明链接不绑定请求方 IP），所以手机要走日本出口。N15 定为不中转：播放前先用 `Range: bytes=0-0` 探一下，403 时提示样片需要日本网络。
 - **DLsite**：现在 App 直连；S2 把补全、发现、搜索、chobit 解析迁到服务端。登录和愿望单要带用户的账号 Cookie，留在 App。
 
 ## 7. 访问实测（2026-12-05，oracle_jp）
@@ -108,7 +108,6 @@ N16 发现与 S2 DLsite 迁移的接口，到时再定。
 ## 9. 待定
 
 - 其他站点（MGS、FC2、无码等，MetaTube 已支持）：做不做、何时做。
-- FANZA 样片对非日本网络的处理（第 6 节）。
 - N17 FANZA 账号：收藏夹要带用户的 DMM Cookie，由 App 直接请求 GraphQL（手机要走日本出口）还是经服务器转发，N16 后验证再定。
 
 ## 10. 实现时同步更新

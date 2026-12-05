@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FANZA 作品详情页：播放区与出演</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+<style>
+:root{--surface-0:#f5f5f4;--surface-2:#fff;--border:rgba(0,0,0,.1);--text-primary:#1a1a19;--text-secondary:#5f5e5a;--text-muted:#888780;
+--phone:#fff;--cell:#f2f2f7;--phone-text:#111;--phone-sub:#8a8a8e;--sep:rgba(60,60,67,.18);--th:#f2f2f2;--seal:#e0493f;--fill:#1c1c1e;--on-fill:#fff;--glass:rgba(242,242,247,.86);--tint:#0a84ff}
+@media (prefers-color-scheme:dark){:root{--surface-0:#161615;--surface-2:#2c2c2a;--border:rgba(255,255,255,.1);--text-primary:#f1efe8;--text-secondary:#b4b2a9;--text-muted:#888780;
+--phone:#000;--cell:#1c1c1e;--phone-text:#f5f5f7;--phone-sub:#8e8e93;--sep:rgba(84,84,88,.6);--th:#1c1c1e;--seal:#ff5a4f;--fill:#f5f5f7;--on-fill:#000;--glass:rgba(44,44,46,.86);--tint:#0a84ff}}
+body{margin:0;padding:24px 16px;background:var(--surface-0);color:var(--text-primary);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans",sans-serif}
+main{max-width:1240px;margin:0 auto}
+h1{font-size:18px;font-weight:600;margin:0 0 4px}
+h2{font-size:15px;font-weight:600;margin:28px 0 6px}
+.meta{font-size:13px;color:var(--text-secondary);margin:0 0 16px;line-height:1.65}
+.card{background:var(--surface-2);border:0.5px solid var(--border);border-radius:16px;padding:16px 18px;margin-bottom:8px}
+.card p,.card li{font-size:13px;color:var(--text-secondary);line-height:1.7;margin:0}
+.card ul{margin:0;padding-left:20px}
+.card b{color:var(--text-primary);font-weight:600}
+.phones{display:flex;gap:28px;flex-wrap:wrap;margin-top:12px}
+.shot{display:flex;flex-direction:column;align-items:center}
+.phone{position:relative;width:375px;border-radius:44px;background:var(--phone);color:var(--phone-text);overflow:hidden;box-shadow:0 0 0 8px #1d1d1f,0 10px 30px rgba(0,0,0,.18);font-size:15px}
+.phone.crop{border-radius:44px 44px 18px 18px}
+.label{font-size:13px;font-weight:600;margin-bottom:12px;align-self:flex-start}
+.label .rec{color:var(--seal);font-weight:600;margin-left:6px}
+.label .now{color:var(--text-muted);font-weight:500;margin-left:6px}
+.caption{font-size:12px;color:var(--text-muted);margin-top:14px;width:375px;line-height:1.6}
+.caption b{color:var(--text-secondary);font-weight:600}
+.status{height:50px;display:flex;justify-content:space-between;align-items:center;padding:0 30px;font-size:15px;font-weight:600}
+.nav{display:flex;align-items:center;justify-content:center;position:relative;height:44px;margin:0 16px 4px}
+.nav b{font-size:16px;font-weight:600}
+.gb{width:40px;height:40px;border-radius:50%;background:var(--glass);display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 0 0 0.5px var(--sep)}
+.nav .l{position:absolute;left:0;top:2px}
+.nav .r{position:absolute;right:0;top:2px;display:flex;border-radius:20px;background:var(--glass);box-shadow:0 0 0 0.5px var(--sep)}
+.nav .r .gb{background:none;box-shadow:none}
+.body{padding:8px 16px 18px}
+/* gallery */
+.gal{position:relative;aspect-ratio:3/2;border-radius:10px;overflow:hidden;display:flex}
+.gal .back{flex:0 0 47%;background:linear-gradient(165deg,#a3abbd,#68708a)}
+.gal .spine{flex:0 0 6%;background:#262626}
+.gal .front{flex:1;background:linear-gradient(165deg,#f3dad2,#c3928a)}
+.dots{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;gap:6px}
+.dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.5)}
+.dots i:first-child{background:#fff}
+.tags{display:flex;gap:6px;margin:14px 0 6px}
+.tag{font-size:12px;font-weight:600;height:20px;line-height:20px;padding:0 7px;border-radius:4px;color:var(--seal);box-shadow:inset 0 0 0 1px var(--seal)}
+.title{font-size:20px;font-weight:700;line-height:1.35}
+.metarow{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--phone-sub);flex-wrap:wrap}
+.stars{color:#ff9500;letter-spacing:-1px}
+.metarow .v{color:var(--phone-text)}
+.rank{color:var(--seal)}
+.credit{font-size:14px;color:var(--phone-sub);margin-top:6px}
+/* play area */
+.playrow{display:flex;gap:10px;margin-top:20px;align-items:center}
+.cta{flex:1;background:var(--fill);color:var(--on-fill);font-weight:600;font-size:16px;height:50px;border-radius:25px;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.pill{height:50px;padding:0 20px;border-radius:25px;background:var(--cell);font-weight:600;font-size:16px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.circ{flex:none;width:50px;height:50px;border-radius:50%;background:var(--cell);display:flex;align-items:center;justify-content:center;font-size:22px}
+.filesrow{display:flex;justify-content:space-between;align-items:center;padding:12px 0;font-size:16px;margin-top:6px}
+.filesrow span{color:var(--tint)}
+.now{margin-top:12px;display:flex;gap:10px;align-items:center}
+.now .t{flex:1;min-width:0}
+.now .n{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now .d{font-size:12px;color:var(--phone-sub);margin-top:2px}
+.now .bar{height:3px;border-radius:2px;background:var(--cell);margin-top:6px;overflow:hidden}
+.now .bar i{display:block;height:100%;width:53%;background:var(--seal)}
+.now .go{flex:none;font-size:14px;color:var(--tint);display:flex;align-items:center;gap:2px}
+.h{display:flex;align-items:baseline;gap:8px;margin:26px 0 10px}
+.h b{font-size:20px;font-weight:700}
+.h span{font-size:14px;color:var(--phone-sub)}
+.h .all{margin-left:auto;font-size:14px;color:var(--tint)}
+table.info{width:100%;border-collapse:collapse;font-size:13px}
+table.info th{width:72px;background:var(--th);font-weight:400;color:var(--phone-sub);text-align:left;padding:8px;vertical-align:top;border-bottom:0.5px solid var(--sep);white-space:nowrap}
+table.info td{padding:7px 8px;border-bottom:0.5px solid var(--sep);vertical-align:top}
+table.info tr:first-child th,table.info tr:first-child td{border-top:0.5px solid var(--sep)}
+table.info .last th{color:var(--phone-text)}
+table.info .go{color:var(--tint)}
+/* cast */
+.av{flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;background:linear-gradient(135deg,#e6cfc8,#b38f88)}
+.av.b{background:linear-gradient(135deg,#c9d0dd,#7f879c)}
+.av.c{background:linear-gradient(135deg,#ddd3c5,#a38d74)}
+.av.d{background:linear-gradient(135deg,#d9c8de,#93809b)}
+.av.e{background:linear-gradient(135deg,#cfe0d6,#7f9b8b)}
+.crow{display:flex;align-items:center;gap:12px;padding:6px 0}
+.crow .av{width:56px;height:56px;font-size:18px}
+.crow .t{flex:1}
+.crow .t div{font-size:16px}
+.crow .t span{font-size:12px;color:var(--phone-sub)}
+.crow .ch{color:var(--phone-sub)}
+.hs{display:flex;gap:14px;overflow:hidden;margin-right:-16px}
+.hs .it{flex:none;width:76px;text-align:center}
+.hs .av{width:76px;height:76px;font-size:22px;margin:0 0 6px}
+.hs .it div{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hs .it span:not(.av){font-size:11px;color:var(--phone-sub);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+.grid2 .c{display:flex;align-items:center;gap:10px}
+.grid2 .av{width:44px;height:44px;font-size:15px}
+.grid2 .c div{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid2 .c span span{font-size:11px;color:var(--phone-sub);display:block}
+.fade{height:40px;background:linear-gradient(var(--phone),transparent)}
+.mark{outline:2px dashed var(--seal);outline-offset:4px;border-radius:12px}
+</style>
+</head>
+<body><main>
+<h1>FANZA 作品详情页：播放区与出演</h1>
+<p class="meta">2026-12-05 定为 A + D · 接 <a href="fanza-detail.html">fanza-detail.html</a>，那份是 N15 开工前的稿，顶部和播放区已按讨论改掉。375pt 原尺寸；标题、女优、片商都是示例数据，封面与头像用色块代替。红色虚线框是每个方案改动的地方。</p>
+
+<div class="card">
+<p><b>现在的问题</b>：视频行去掉以后，播放按钮下面只剩一行孤零零的「全部文件 3 项 ›」，样式是从 DLsite 作品页搬来的；但 DLsite 那一行是接在曲目列表的末尾，有上文，这里没有，所以显得突兀，首屏也空。另外出演现在是一人一行（头像 56 + 名字 + 读音），一两位还好，合集作品常有四五位甚至十几位，会把作品信息推到很下面。</p>
+</div>
+
+<h2>一、播放区与「全部文件」</h2>
+<div class="phones">
+
+<div class="shot">
+<div class="label">现状<span class="now">对照</span></div>
+<div class="phone crop">
+  <div class="body">
+    <div class="tags"><span class="tag">独占</span></div>
+    <div class="title">示例作品标题，FANZA 的标题经常很长，这里折叠成两行</div>
+    <div class="metarow"><span class="stars">★★★★☆</span><span class="v">3.55（20）</span></div>
+    <div class="metarow" style="margin-top:6px"><i class="ti ti-heart"></i> 6,230 人收藏</div>
+    <div class="playrow"><div class="cta"><i class="ti ti-player-play-filled"></i> 继续播放 · 1:19:41</div><div class="pill"><i class="ti ti-movie"></i> 预览</div></div>
+    <div class="filesrow mark"><b style="font-weight:400">全部文件</b><span>3 项 <i class="ti ti-chevron-right"></i></span></div>
+    <div class="h"><b>出演</b><span>1 位</span></div>
+  </div>
+</div>
+<div class="caption">一行「全部文件」悬在播放按钮和出演之间，和上下都没关系。</div>
+</div>
+
+<div class="shot">
+<div class="label">A · 正在播的文件 + 文件入口<span class="rec">推荐</span></div>
+<div class="phone crop">
+  <div class="body">
+    <div class="tags"><span class="tag">独占</span></div>
+    <div class="title">示例作品标题，FANZA 的标题经常很长，这里折叠成两行</div>
+    <div class="metarow"><span class="stars">★★★★☆</span><span class="v">3.55（20）</span><span>·</span><i class="ti ti-heart"></i><span>6,230</span><span>·</span><span class="rank"><i class="ti ti-crown"></i> 周榜 12 位</span></div>
+    <div class="playrow"><div class="cta"><i class="ti ti-player-play-filled"></i> 继续播放 · 1:19:41</div><div class="pill"><i class="ti ti-movie"></i> 预览</div></div>
+    <div class="now mark"><div class="t"><div class="n">ABCD-123【4K】.mkv</div><div class="d">2:30:19 · 26.3 GB · 看到 1:19:41</div><div class="bar"><i></i></div></div><div class="go">3 个文件 <i class="ti ti-chevron-right"></i></div></div>
+    <div class="h"><b>出演</b><span>1 位</span></div>
+  </div>
+</div>
+<div class="caption"><b>播放按钮下面一行小字说明它要播哪个文件</b>：文件名、时长、大小、看到哪里，加一条细进度条；右边「3 个文件 ›」进全部文件。没看过时显示第一个视频、不画进度条。多个视频时这一行跟着主按钮走（上次看的那个），其他视频从「N 个文件」里点。评分、收藏、排名并成一行，首屏不空，也不多一块列表。</div>
+</div>
+
+<div class="shot">
+<div class="label">B · 圆形按钮，同 DLsite 作品页</div>
+<div class="phone crop">
+  <div class="body">
+    <div class="tags"><span class="tag">独占</span></div>
+    <div class="title">示例作品标题，FANZA 的标题经常很长，这里折叠成两行</div>
+    <div class="metarow"><span class="stars">★★★★☆</span><span class="v">3.55（20）</span></div>
+    <div class="metarow" style="margin-top:6px"><i class="ti ti-heart"></i> 6,230 人收藏</div>
+    <div class="playrow mark"><div class="circ"><i class="ti ti-movie"></i></div><div class="cta"><i class="ti ti-player-play-filled"></i> 继续播放 · 1:19:41</div><div class="circ"><i class="ti ti-folder"></i></div></div>
+    <div class="h"><b>出演</b><span>1 位</span></div>
+  </div>
+</div>
+<div class="caption"><b>和 DLsite 作品页同一个样子</b>：左边圆钮是预览，右边圆钮进全部文件（DLsite 那边是随机和收藏，FANZA 收藏已在顶栏）。最整齐，但两个圆钮只有图标，「预览」「文件」要靠认图标；首屏的空感没解决。</div>
+</div>
+
+<div class="shot">
+<div class="label">C · 并进作品信息表</div>
+<div class="phone crop">
+  <div class="body">
+    <div class="playrow"><div class="cta"><i class="ti ti-player-play-filled"></i> 继续播放 · 1:19:41</div><div class="pill"><i class="ti ti-movie"></i> 预览</div></div>
+    <div class="h"><b>出演</b><span>1 位</span></div>
+    <div class="crow"><span class="av">A</span><span class="t"><div>女优 A</div><span>じょゆう えー</span></span><i class="ti ti-chevron-right ch"></i></div>
+    <div class="h"><b>作品信息</b></div>
+    <table class="info">
+      <tr><th>时长</th><td>150 分钟</td></tr>
+      <tr><th>FANZA 编号</th><td>abcd00123</td></tr>
+      <tr><th>品番</th><td>ABCD-123</td></tr>
+      <tr class="last mark"><th>本地文件</th><td class="go">3 项 <i class="ti ti-chevron-right"></i></td></tr>
+    </table>
+  </div>
+</div>
+<div class="caption"><b>播放区只留两个按钮</b>，「全部文件」变成作品信息表最后一行「本地文件 3 项 ›」。播放区最干净，但文件入口藏得深，要翻过出演和整张信息表。</div>
+</div>
+
+</div>
+
+<h2>二、出演（多位女优时）</h2>
+<div class="phones">
+
+<div class="shot">
+<div class="label">现状<span class="now">一人一行</span></div>
+<div class="phone crop">
+  <div class="body">
+    <div class="h" style="margin-top:6px"><b>出演</b><span>5 位</span></div>
+    <div class="crow"><span class="av">A</span><span class="t"><div>女优 A</div><span>じょゆう えー</span></span><i class="ti ti-chevron-right ch"></i></div>
+    <div class="crow"><span class="av b">B</span><span class="t"><div>女优 B</div><span>じょゆう びー</span></span><i class="ti ti-chevron-right ch"></i></div>
+    <div class="crow"><span class="av c">C</span><span class="t"><div>女优 C</div><span>じょゆう しー</span></span><i class="ti ti-chevron-right ch"></i></div>
+    <div class="crow"><span class="av d">D</span><span class="t"><div>女优 D</div><span>じょゆう でぃー</span></span><i class="ti ti-chevron-right ch"></i></div>
+    <div class="crow"><span class="av e">E</span><span class="t"><div>女优 E</div><span>じょゆう いー</span></span><i class="ti ti-chevron-right ch"></i></div>
+    <div class="h"><b>作品信息</b></div>
+  </div>
+</div>
+<div class="caption">5 位就占了将近半屏，十几位的合集会更长。</div>
+</div>
+
+<div class="shot">
+<div class="label">D · 横滑头像<span class="rec">推荐</span></div>
+<div class="phone crop">
+  <div class="body">
+    <div class="h" style="margin-top:6px"><b>出演</b><span>5 位</span></div>
+    <div class="hs mark">
+      <div class="it"><span class="av">A</span><div>女优 A</div><span>じょゆう えー</span></div>
+      <div class="it"><span class="av b">B</span><div>女优 B</div><span>じょゆう びー</span></div>
+      <div class="it"><span class="av c">C</span><div>女优 C</div><span>じょゆう しー</span></div>
+      <div class="it"><span class="av d">D</span><div>女优 D</div><span>じょゆう でぃー</span></div>
+      <div class="it"><span class="av e">E</span><div>女优 E</div><span>じょゆう いー</span></div>
+    </div>
+    <div class="h"><b>作品信息</b></div>
+    <div class="fade"></div>
+    <div class="h" style="margin-top:4px"><b>出演</b><span>1 位</span></div>
+    <div class="crow"><span class="av">A</span><span class="t"><div>女优 A</div><span>じょゆう えー</span></span><i class="ti ti-chevron-right ch"></i></div>
+  </div>
+</div>
+<div class="caption"><b>两位起改成一排圆形头像横着滑</b>，名字和读音在头像下面，像 Apple Music 的艺人行；多少位都只占一行。只有一位时保持现在的一行（下半截），一个头像孤零零横排反而更空。点头像照旧进资料库里她的作品。</div>
+</div>
+
+<div class="shot">
+<div class="label">E · 两列网格</div>
+<div class="phone crop">
+  <div class="body">
+    <div class="h" style="margin-top:6px"><b>出演</b><span>5 位</span></div>
+    <div class="grid2 mark">
+      <div class="c"><span class="av">A</span><span><div>女优 A</div><span>じょゆう えー</span></span></div>
+      <div class="c"><span class="av b">B</span><span><div>女优 B</div><span>じょゆう びー</span></span></div>
+      <div class="c"><span class="av c">C</span><span><div>女优 C</div><span>じょゆう しー</span></span></div>
+      <div class="c"><span class="av d">D</span><span><div>女优 D</div><span>じょゆう でぃー</span></span></div>
+      <div class="c"><span class="av e">E</span><span><div>女优 E</div><span>じょゆう いー</span></span></div>
+    </div>
+    <div class="h"><b>作品信息</b></div>
+  </div>
+</div>
+<div class="caption"><b>两列小头像</b>，高度减半；全员一眼看完，但十几位时仍然很长，头像也小。</div>
+</div>
+
+<div class="shot">
+<div class="label">F · 一人一行，超过 3 位折叠</div>
+<div class="phone crop">
+  <div class="body">
+    <div class="h" style="margin-top:6px"><b>出演</b><span>5 位</span><span class="all">全部 <i class="ti ti-chevron-right"></i></span></div>
+    <div class="crow"><span class="av">A</span><span class="t"><div>女优 A</div><span>じょゆう えー</span></span><i class="ti ti-chevron-right ch"></i></div>
+    <div class="crow"><span class="av b">B</span><span class="t"><div>女优 B</div><span>じょゆう びー</span></span><i class="ti ti-chevron-right ch"></i></div>
+    <div class="crow"><span class="av c">C</span><span class="t"><div>女优 C</div><span>じょゆう しー</span></span><i class="ti ti-chevron-right ch"></i></div>
+    <div class="h"><b>作品信息</b></div>
+  </div>
+</div>
+<div class="caption"><b>保留现在的行样式</b>，只列前 3 位，标题右边「全部 ›」进一个完整列表页。改动最小，但看全员要多点一下。</div>
+</div>
+
+</div>
+
+<h2>三、推荐组合（A + D）首屏</h2>
+<div class="phones">
+<div class="shot">
+<div class="phone">
+  <div class="status"><span>9:41</span><span><i class="ti ti-antenna-bars-5"></i> <i class="ti ti-wifi"></i> <i class="ti ti-battery-3"></i></span></div>
+  <div class="nav"><span class="gb l"><i class="ti ti-chevron-left"></i></span><b>ABCD-123</b><span class="r"><span class="gb"><i class="ti ti-heart"></i></span><span class="gb"><i class="ti ti-dots"></i></span></span></div>
+  <div class="body">
+    <div class="gal"><div class="back"></div><div class="spine"></div><div class="front"></div><div class="dots"><i></i><i></i><i></i><i></i><i></i></div></div>
+    <div class="tags"><span class="tag">独占</span></div>
+    <div class="title">示例作品标题，FANZA 的标题经常很长，这里折叠成两行</div>
+    <div class="metarow"><span class="stars">★★★★☆</span><span class="v">3.55（20）</span><span>·</span><i class="ti ti-heart"></i><span>6,230</span><span>·</span><span class="rank"><i class="ti ti-crown"></i> 周榜 12 位</span></div>
+    <div class="playrow"><div class="cta"><i class="ti ti-player-play-filled"></i> 继续播放 · 1:19:41</div><div class="pill"><i class="ti ti-movie"></i> 预览</div></div>
+    <div class="now"><div class="t"><div class="n">ABCD-123【4K】.mkv</div><div class="d">2:30:19 · 26.3 GB · 看到 1:19:41</div><div class="bar"><i></i></div></div><div class="go">3 个文件 <i class="ti ti-chevron-right"></i></div></div>
+    <div class="h"><b>出演</b><span>5 位</span></div>
+    <div class="hs">
+      <div class="it"><span class="av">A</span><div>女优 A</div><span>じょゆう えー</span></div>
+      <div class="it"><span class="av b">B</span><div>女优 B</div><span>じょゆう びー</span></div>
+      <div class="it"><span class="av c">C</span><div>女优 C</div><span>じょゆう しー</span></div>
+      <div class="it"><span class="av d">D</span><div>女优 D</div><span>じょゆう でぃー</span></div>
+      <div class="it"><span class="av e">E</span><div>女优 E</div><span>じょゆう いー</span></div>
+    </div>
+  </div>
+</div>
+<div class="caption"><b>首屏</b>：图库 → 标签与标题 → 评分 · 收藏 · 排名一行 → 播放 + 预览 → 当前文件与「3 个文件 ›」→ 出演横滑。往下仍是作品信息、简介、评价。</div>
+</div>
+</div>
+
+</main></body>
+</html>

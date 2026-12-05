@@ -74,4 +74,8 @@ public struct Work: DriftRecord, Identifiable, Hashable {
     public var notes: String?
     public var createdAt: Date
     public var updatedAt: Date
+    /// The FANZA work matched to this 番号; kept so refreshes and a manual
+    /// rematch don't search again.
+    public var fanzaContentId: String?
+    public var fanzaDetail: FanzaDetail?
 }

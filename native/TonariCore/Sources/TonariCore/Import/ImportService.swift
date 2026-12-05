@@ -228,7 +228,7 @@ extension AppDatabase {
 }
 
 extension Work {
-    /// A freshly imported work before its DLsite metadata is fetched.
+    /// A freshly imported work before its metadata is fetched.
     static func shell(_ productId: String, folderPath: String, folderId: String?, at now: Date) -> Work {
         Work(
             productId: productId, title: productId, titleRomaji: nil, translatedTitle: nil, originalProductId: nil,
@@ -240,7 +240,8 @@ extension Work {
             ratingCount: nil, dlCount: nil, wishlistCount: nil, reviewCount: nil, rankDay: nil, rankWeek: nil,
             rankMonth: nil, supportedLanguages: [], scrapedAt: nil, localImportedAt: now, localFolderPath: folderPath,
             importedFolderId: folderId, lastPlayedAt: nil, lastPlayedTrackId: nil, isFavorite: false, isRemoved: false,
-            needsRescan: false, userRating: nil, userTags: [], notes: nil, createdAt: now, updatedAt: now
+            needsRescan: false, userRating: nil, userTags: [], notes: nil, createdAt: now, updatedAt: now,
+            fanzaContentId: nil, fanzaDetail: nil
         )
     }
 }

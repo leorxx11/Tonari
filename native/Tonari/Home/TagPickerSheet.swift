@@ -66,7 +66,7 @@ struct TagPickerSheet: View {
             .disabled(selected.count != 1)
             Button {
                 dismiss()
-                model.openRandomWork(tagged: Set(selected), database: database)
+                model.openRandomWork(in: nil, tagged: Set(selected), database: database)
             } label: {
                 Label("随机一部", systemImage: "shuffle").frame(maxWidth: .infinity)
             }

@@ -1,8 +1,9 @@
 import Foundation
 import GRDB
 
-/// Fills works with DLsite metadata and caches their images under
-/// `Documents/images/<RJ>/` (stored as paths relative to Documents).
+/// Fills works with metadata and caches their images under
+/// `Documents/images/<id>/` (stored as paths relative to Documents): RJ works
+/// straight from DLsite, FANZA ones through the Tonari server.
 ///
 /// Every request goes through one serial gate with a pause between works, so
 /// the background queue, manual refreshes and the detail page's auto-fetch
@@ -12,18 +13,24 @@ public actor MetadataEnrichment {
         public var page: @Sendable (String) async throws -> String
         public var productInfo: @Sendable (String) async throws -> Data
         public var download: @Sendable (URL, URL) async throws -> Void
+        public var fanzaMatch: @Sendable (String) async throws -> [FanzaCandidate]
+        public var fanzaWork: @Sendable (String) async throws -> FanzaWork
 
         public static func live(_ client: DLsiteClient = DLsiteClient()) -> Transport {
-            Transport(page: client.workPage, productInfo: client.productInfo, download: client.download)
+            Transport(
+                page: client.workPage, productInfo: client.productInfo, download: client.download,
+                fanzaMatch: { try await TonariServer.configured().match($0) },
+                fanzaWork: { try await TonariServer.configured().work($0) }
+            )
         }
     }
 
     /// (completed, total, what) while downloading a work's images.
     public typealias ImageProgress = @Sendable (Int, Int, String) -> Void
 
-    private let database: AppDatabase
-    private let documents: URL
-    private let transport: Transport
+    let database: AppDatabase
+    let documents: URL
+    let transport: Transport
     private let pause: Duration
     private var gate: Task<Void, Never>?
 
@@ -56,6 +63,9 @@ public actor MetadataEnrichment {
             if Self.needsEnrichment(row, documents: self.documents) {
                 return try await self.enrichFully(productId, onImage: onImage)
             }
+            if Catalog.of(productId) == .fanza {
+                return try await self.refreshFanzaMetadata(row)
+            }
             let work = try await self.fetchWork(productId)
             let stats = try? await self.fetchStats(productId)
             try await self.update(productId) { row in
@@ -79,6 +89,9 @@ public actor MetadataEnrichment {
     /// Only the fast-changing numbers: sales, rating, price, ranks.
     public func refreshStats(_ productId: String) async throws {
         try await serially {
+            if Catalog.of(productId) == .fanza {
+                return try await self.refreshFanzaStats(productId)
+            }
             let stats = try await self.fetchStats(productId)
             guard !stats.isEmpty else { throw DLsiteClient.Failure("DLsite 没有 \(productId) 的统计数据") }
             try await self.update(productId) { Self.apply(stats, to: &$0) }
@@ -133,7 +146,7 @@ public actor MetadataEnrichment {
 
     // MARK: - Internals
 
-    private func serially(_ body: @escaping @Sendable () async throws -> Void) async throws {
+    func serially(_ body: @escaping @Sendable () async throws -> Void) async throws {
         let previous = gate
         let pause = self.pause
         let run = Task {
@@ -148,6 +161,9 @@ public actor MetadataEnrichment {
     }
 
     private func enrichFully(_ productId: String, onImage: ImageProgress?) async throws {
+        if Catalog.of(productId) == .fanza {
+            return try await enrichFromFanza(productId, onImage: onImage)
+        }
         let work = try await fetchWork(productId)
         let stats = try? await fetchStats(productId)
         let images = try await cacheImages(
@@ -281,7 +297,7 @@ public actor MetadataEnrichment {
         }
     }
 
-    private func cacheImages(
+    func cacheImages(
         _ productId: String, main: String, samples: [String], descriptions: [String], onImage: ImageProgress?
     ) async throws -> CachedImages {
         let relativeDir = "images/\(productId)"
@@ -328,11 +344,11 @@ public actor MetadataEnrichment {
         return ext.isEmpty || ext.count > 4 ? ".jpg" : ".\(ext)"
     }
 
-    private func row(_ productId: String) async throws -> Work? {
+    func row(_ productId: String) async throws -> Work? {
         try await database.reader.read { try Work.fetchOne($0, key: productId) }
     }
 
-    private func update(_ productId: String, _ change: @escaping @Sendable (inout Work) -> Void) async throws {
+    func update(_ productId: String, _ change: @escaping @Sendable (inout Work) -> Void) async throws {
         try await database.writer.write { db in
             guard var row = try Work.fetchOne(db, key: productId) else { return }
             change(&row)

@@ -1,10 +1,11 @@
 import SwiftUI
 import TonariCore
 
-/// Every voice actor, circle or tag in the library with its work count;
-/// the same list the search tab browses, as a page of its own.
+/// Every voice actor, circle or tag among a catalog's works with its work
+/// count; the search tab browses the same lists over both catalogs.
 struct CategoryBrowseView: View {
     let kind: WorkChip.Kind
+    let catalog: Catalog
 
     @Environment(\.appDatabase) private var database
     @State private var entries: [LibraryStats.Entry] = []
@@ -28,15 +29,15 @@ struct CategoryBrowseView: View {
             }
         }
         .listStyle(.plain)
-        .searchable(text: $filter, prompt: "筛选\(kind.label)")
-        .navigationTitle(kind.label)
+        .searchable(text: $filter, prompt: "筛选\(kind.label(catalog))")
+        .navigationTitle(kind.label(catalog))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Button(byName ? "按作品数" : "按名称") { byName.toggle() }
         }
         .task {
-            await database.observe({ db in
-                LibraryStats(try Work.filter(Column("is_removed") == false).fetchAll(db)).entries(for: kind)
+            await database.observe({ [kind, catalog] db in
+                LibraryStats(try Work.filter(Column("is_removed") == false).filter(catalog: catalog).fetchAll(db)).entries(for: kind)
             }) { entries = $0 }
         }
     }

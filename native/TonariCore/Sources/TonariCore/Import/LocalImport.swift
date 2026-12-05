@@ -2,7 +2,7 @@ import AVFoundation
 import Foundation
 import GRDB
 
-/// Imports RJ works from folders the user picked in the Files app, reaching
+/// Imports works from folders the user picked in the Files app, reaching
 /// them again later through the security-scoped bookmark stored on the
 /// source.
 public struct LocalImport: Sendable {
@@ -17,10 +17,10 @@ public struct LocalImport: Sendable {
         self.database = database
     }
 
-    /// Records a picked folder as a source. Re-picking a folder already
-    /// imported refreshes its bookmark instead of adding a duplicate, which
-    /// is also how a restored source regains access.
-    public func addFolder(_ url: URL) throws -> ImportedFolder {
+    /// Records a picked folder as a source of `catalog` works. Re-picking a
+    /// folder already imported refreshes its bookmark and catalog instead of
+    /// adding a duplicate, which is also how a restored source regains access.
+    public func addFolder(_ url: URL, catalog: Catalog) throws -> ImportedFolder {
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
         let bookmark = try url.bookmarkData().base64EncodedString()
@@ -30,10 +30,11 @@ public struct LocalImport: Sendable {
             let existing = try ImportedFolder.filter(Column("type") == "local" && Column("remote_path") == path).fetchOne(db)
             var folder = existing ?? ImportedFolder(
                 id: UUID().uuidString.lowercased(), displayName: url.lastPathComponent, bookmarkBase64: bookmark,
-                type: "local", serverId: nil, remotePath: path, createdAt: now, updatedAt: now
+                type: "local", serverId: nil, remotePath: path, catalog: catalog, createdAt: now, updatedAt: now
             )
             folder.displayName = url.lastPathComponent
             folder.bookmarkBase64 = bookmark
+            folder.catalog = catalog
             folder.updatedAt = now
             try folder.save(db)
             return folder
@@ -43,7 +44,7 @@ public struct LocalImport: Sendable {
     /// Scans a whole source. New works only unless `skipExisting` is false.
     public func importFolder(_ folder: ImportedFolder, skipExisting: Bool = true) async throws -> ImportSummary {
         try await withAccess(folder) { root in
-            let scan = FolderScanner.scan(root)
+            let scan = FolderScanner.scan(root, catalog: folder.catalog)
             // A listing that fails at the root means the folder isn't readable
             // (typically a bookmark restored from another app), not that it
             // holds no works.
@@ -59,7 +60,7 @@ public struct LocalImport: Sendable {
     /// Rescans one work in place, reviving it if it was removed.
     public func reimportWork(_ work: Work, from folder: ImportedFolder) async throws -> ImportSummary {
         try await withAccess(folder) { root in
-            let scan = FolderScanner.scan(root, only: work.productId)
+            let scan = FolderScanner.scan(root, catalog: folder.catalog, only: work.productId)
             let summary = try database.applyScanResult(scan, sourceFolderId: folder.id, reviveTombstoned: true)
             if summary.incompleteWorks.contains(work.productId) { throw Failure("扫描未完成：\(work.productId)") }
             guard summary.workIds.contains(work.productId) else { throw Failure("未在原始导入位置找到 \(work.productId)") }

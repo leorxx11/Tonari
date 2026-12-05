@@ -16,6 +16,8 @@ public struct ImportedFolder: DriftRecord, Identifiable, Hashable {
     /// Remote directory, or the resolved path of a local folder (used to
     /// de-duplicate local sources).
     public var remotePath: String?
+    /// Which ids a scan looks for; picked at import, reused by rescans.
+    public var catalog: Catalog
     public var createdAt: Date
     public var updatedAt: Date
 }

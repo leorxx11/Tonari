@@ -74,6 +74,19 @@ public enum WorkSortField: String, LibrarySortField {
     /// Newest / highest first.
     public var defaultDescending: Bool { self != .productId }
 
+    /// What a wall of `catalog` (nil: both) sorts by; FANZA has no sales.
+    public static func fields(for catalog: Catalog?) -> [WorkSortField] {
+        catalog == .fanza ? allCases.filter { $0 != .sales } : allCases
+    }
+
+    public func label(_ catalog: Catalog?) -> String {
+        switch (self, catalog) {
+        case (.productId, .fanza): "番号"
+        case (.productId, nil): "编号"
+        default: label
+        }
+    }
+
     public var key: SQLExpression {
         switch self {
         case .releaseDate: Column("release_date").sqlExpression
@@ -144,6 +157,16 @@ public struct WorkChip: Hashable, Sendable, Codable {
             case .musician: "音乐"
             }
         }
+
+        /// FANZA keeps actresses and makers in the voice actor and circle
+        /// columns, under its own names.
+        public func label(_ catalog: Catalog) -> String {
+            switch (self, catalog) {
+            case (.voiceActor, .fanza): "女优"
+            case (.circle, .fanza): "片商"
+            default: label
+            }
+        }
     }
 
     public var kind: Kind
@@ -212,11 +235,12 @@ public struct MatchedSubtitle: Sendable, Hashable {
 }
 
 public enum WorkQueries {
-    /// Visible (non-removed) works from the chosen sources in the chosen
-    /// order. Missing sort values sink to the bottom in both directions; the
-    /// RJ number breaks ties.
-    public static func library(sort: WorkSort, source: SourceFilter) -> QueryInterfaceRequest<Work> {
+    /// Visible (non-removed) works of `catalog` (nil: both) from the chosen
+    /// sources in the chosen order. Missing sort values sink to the bottom
+    /// in both directions; the id breaks ties.
+    public static func library(sort: WorkSort, source: SourceFilter, catalog: Catalog?) -> QueryInterfaceRequest<Work> {
         var request = Work.filter(Column("is_removed") == false)
+        if let catalog { request = request.filter(catalog: catalog) }
         let remoteIds = ImportedFolder.filter(Column("type") != "local").select(Column("id"))
         let folder = Column("imported_folder_id")
         switch source {
@@ -251,9 +275,12 @@ public enum WorkQueries {
         return Dictionary(rows.map { ($0["file_path"], MatchedSubtitle(trackId: $0["track_id"], lineCount: $0["count"])) }, uniquingKeysWith: { $1 })
     }
 
-    /// Picks from the whole audio library, ignoring the library's filters.
-    public static func random(_ db: Database) throws -> Work? {
-        try Work.filter(Column("is_removed") == false).order(sql: "RANDOM()").fetchOne(db)
+    /// Picks from the works of `catalog` (nil: both), ignoring the library's
+    /// filters.
+    public static func random(in catalog: Catalog?, _ db: Database) throws -> Work? {
+        var request = Work.filter(Column("is_removed") == false)
+        if let catalog { request = request.filter(catalog: catalog) }
+        return try request.order(sql: "RANDOM()").fetchOne(db)
     }
 
     /// A work with audio to play at random, for the shortcut.

@@ -130,7 +130,9 @@ struct MetadataEnrichmentTests {
             download: { url, target in
                 downloads.record(url)
                 try Data("img".utf8).write(to: target)
-            }
+            },
+            fanzaMatch: { _ in fatalError("RJ works never ask FANZA") },
+            fanzaWork: { _ in fatalError("RJ works never ask FANZA") }
         ), pause: .zero)
     }
 

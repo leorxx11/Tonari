@@ -29,6 +29,7 @@
 ## 功能
 
 - **以作品为单位**：导入含 RJ 编号的文件夹，自动识别作品，从 DLsite 抓取封面、声优、社团、标签和简介。
+- **FANZA 番号作品**：文件夹按 FANZA 类型导入，认番号（如 SSIS-001）；经自己部署的 Tonari 服务器匹配 FANZA 数字版，抓取封套、样图、女优、片商、评分，作品页照 FANZA 手机版排布，能看预览和在线评价，同一番号对应多部时可以重新匹配。资料库里 DLsite 与 FANZA 各有一面作品墙，另有女优分类。
 - **本地与云端**：本地文件夹、115 网盘（扫码登录）、Google 云端硬盘、百度网盘、WebDAV 服务器；远程作品直连流播，115 作品还能下载到本机离线听。
 - **播放体验对标 Apple Music**：后台播放、锁屏控制、AirPlay，连上耳机时锁屏播放建议里会出现最近在听的作品；睡眠定时可按时间或曲数，结束前淡出；倍速、四种播放模式，按作品记住进度。
 - **字幕**：自动关联 srt / lrc / vtt / ass，像歌词一样滚动；画中画字幕让你在别的 App 里也能看到当前句。
@@ -87,9 +88,10 @@ cd native && xcodebuild -project Tonari.xcodeproj -scheme Tonari -configuration 
 | 路径 | 内容 |
 |---|---|
 | `native/Tonari/` | App（SwiftUI） |
-| `native/TonariCore/` | 纯逻辑 Swift 包：数据库、导入、DLsite、115、Google Drive、百度网盘、WebDAV、字幕、翻译、备份，可在 macOS 上 `swift test` |
+| `native/TonariCore/` | 纯逻辑 Swift 包：数据库、导入、DLsite、FANZA、115、Google Drive、百度网盘、WebDAV、字幕、翻译、备份，可在 macOS 上 `swift test` |
 | `native/Packages/MDK/` | mdk-sdk 二进制与 Swift 封装 |
-| `docs/` | [使用说明](docs/USAGE.md)、[需求与设计](docs/REQUIREMENTS.md)、[排期与实现要点](docs/PLAN.md)、[界面示意](docs/design/) |
+| `server/` | Go 服务端（只用标准库）：站点检索与解析，现在提供 FANZA 接口，见[服务端方案](docs/SERVER.md) |
+| `docs/` | [使用说明](docs/USAGE.md)、[需求与设计](docs/REQUIREMENTS.md)、[排期与实现要点](docs/PLAN.md)、[服务端方案](docs/SERVER.md)、[界面示意](docs/design/) |
 | `AGENTS.md` | 给 AI 编码助手的协作约定 |
 
 最早的 Flutter 版归档在 [`flutter`](https://github.com/leorxx11/Tonari/tree/flutter) 分支，不再维护。
@@ -104,7 +106,7 @@ cd native && xcodebuild -project Tonari.xcodeproj -scheme Tonari -configuration 
 
 ## 声明
 
-Tonari 是非官方的第三方客户端，与 DLsite、115 网盘、Google、百度及其运营方没有任何关联。App 里 115 网盘、Google 云端硬盘、百度网盘的图标是各自的商标，归其所有者，不在本项目的 MIT 许可范围内。App 不提供、不托管任何作品内容，作品请在 DLsite 购买。
+Tonari 是非官方的第三方客户端，与 DLsite、FANZA（DMM）、115 网盘、Google、百度及其运营方没有任何关联。App 里 115 网盘、Google 云端硬盘、百度网盘的图标是各自的商标，归其所有者，不在本项目的 MIT 许可范围内。App 不提供、不托管任何作品内容，作品请在 DLsite、FANZA 购买。
 
 ## 友情链接
 

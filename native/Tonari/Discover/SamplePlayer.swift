@@ -45,13 +45,17 @@ final class SamplePlayer {
         tracks = sample.tracks
     }
 
+    func play(_ video: ChobitSample.Video, yielding nowPlaying: NowPlaying) {
+        stop()
+        Self.present(video.url, yielding: nowPlaying)
+    }
+
     /// Full screen in the system player, like a trailer; it stays out of
     /// the play history.
-    func play(_ video: ChobitSample.Video, yielding nowPlaying: NowPlaying) {
+    static func present(_ url: URL, yielding nowPlaying: NowPlaying) {
         nowPlaying.yieldToPreview()
-        stop()
         let controller = AVPlayerViewController()
-        let preview = AVPlayer(url: video.url)
+        let preview = AVPlayer(url: url)
         preview.audiovisualBackgroundPlaybackPolicy = .pauses
         controller.player = preview
         // A preview is watched and closed; it shouldn't float on after.

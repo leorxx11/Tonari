@@ -106,6 +106,20 @@ public struct PlayableVideo: Sendable, Hashable, Identifiable {
         self.size = size
     }
 
+    /// A video kept in a work, reached the way its source stores files:
+    /// 115 by pickcode, WebDAV by server path, Google Drive by file id,
+    /// Baidu by fs_id, a local folder in place.
+    public init?(file: WorkFile, source: ImportedFolder?) {
+        switch source?.type {
+        case "p115": self.init(p115Pickcode: file.filePath, fileName: file.fileName, size: file.fileSizeBytes)
+        case "webdav": self.init(webdav: source!, path: file.filePath, fileName: file.fileName, size: file.fileSizeBytes)
+        case "gdrive": self.init(gdriveFileId: file.filePath, fileName: file.fileName, size: file.fileSizeBytes)
+        case "baidu": self.init(baiduFsId: file.filePath, fileName: file.fileName, size: file.fileSizeBytes)
+        case "local": self.init(folder: source!, filePath: file.filePath, fileName: file.fileName, size: file.fileSizeBytes)
+        default: return nil
+        }
+    }
+
     /// A file copied into Documents by the import.
     public init(localPath: String, fileName: String, size: Int?) {
         id = "local:\(Self.localSourceId):\(localPath)"

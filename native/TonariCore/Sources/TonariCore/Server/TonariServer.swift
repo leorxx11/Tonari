@@ -1,0 +1,121 @@
+import Foundation
+
+/// The user's Tonari server (`server/`, docs/SERVER.md), which does site
+/// lookups that need a Japanese IP or would break with each site redesign.
+/// The address lives in preferences and the token in the keychain, so both
+/// travel with a backup.
+public struct TonariServer: Sendable {
+    public static let urlKey = "server.url"
+    public static let tokenKey = "tonari_server_token"
+
+    public enum Failure: LocalizedError, Equatable {
+        case notConfigured
+        case unreachable(String)
+        case unauthorized
+        case notFound
+        case badRequest(String)
+        case upstream(String)
+        case status(Int)
+
+        public var errorDescription: String? {
+            switch self {
+            case .notConfigured: "还没有配置服务器，请在「设置 → 服务器」填写地址和 token"
+            case .unreachable(let reason): "连不上服务器：\(reason)"
+            case .unauthorized: "服务器拒绝了 token，请在「设置 → 服务器」检查"
+            case .notFound: "FANZA 上没有这部作品或预览"
+            case .badRequest(let message): "服务器不接受这个请求：\(message)"
+            case .upstream(let message): "服务器请求站点失败：\(message)"
+            case .status(let code): "服务器返回 HTTP \(code)"
+            }
+        }
+    }
+
+    public typealias Fetch = @Sendable (URLRequest) async throws -> (Data, URLResponse)
+
+    let baseURL: URL
+    let token: String
+    let fetch: Fetch
+
+    public init(baseURL: URL, token: String, fetch: @escaping Fetch = { try await URLSession.shared.data(for: $0) }) {
+        self.baseURL = baseURL
+        self.token = token
+        self.fetch = fetch
+    }
+
+    /// The server set in settings; read on every use so a change applies at once.
+    public static func configured(keychain: KeychainStore = .shared, defaults: UserDefaults = .standard) throws -> TonariServer {
+        guard let address = defaults.string(forKey: urlKey), let url = URL(string: address),
+              let token = try keychain.string(for: tokenKey)
+        else { throw Failure.notConfigured }
+        return TonariServer(baseURL: url, token: token)
+    }
+
+    public static var isConfigured: Bool {
+        (try? configured()) != nil
+    }
+
+    /// Every FANZA work whose 品番 is `number`, latest delivery first; empty
+    /// when FANZA has no digital edition.
+    public func match(_ number: String) async throws -> [FanzaCandidate] {
+        try await get("v1/fanza/match", ["number": number], as: FanzaMatch.self).candidates
+    }
+
+    public func work(_ cid: String) async throws -> FanzaWork {
+        try await get("v1/fanza/works/\(cid)", as: FanzaWork.self)
+    }
+
+    /// Ten reviews a page; `page` starts at 1.
+    public func reviews(_ cid: String, sort: FanzaReviewSort, page: Int) async throws -> FanzaReviewPage {
+        try await get("v1/fanza/works/\(cid)/reviews", ["sort": sort.rawValue, "page": "\(page)"], as: FanzaReviewPage.self)
+    }
+
+    /// A signed mp4 link, fresh on every call; it plays only from a Japanese IP.
+    public func sampleURL(_ cid: String) async throws -> URL {
+        try await get("v1/fanza/works/\(cid)/sample", as: FanzaSample.self).url
+    }
+
+    private func get<T: Decodable>(_ path: String, _ query: [String: String] = [:], as type: T.Type) async throws -> T {
+        var url = baseURL.appending(path: path)
+        if !query.isEmpty {
+            url.append(queryItems: query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) })
+        }
+        var request = URLRequest(url: url)
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await fetch(request)
+        } catch let error as URLError {
+            throw Failure.unreachable(error.localizedDescription)
+        }
+        let status = (response as! HTTPURLResponse).statusCode
+        guard status == 200 else { throw Self.failure(status, data) }
+        return try Self.decoder.decode(T.self, from: data)
+    }
+
+    /// The server's `{"error": {"code", "message"}}`, or the bare status when
+    /// something in front of it (the reverse proxy) answered instead.
+    static func failure(_ status: Int, _ data: Data) -> Failure {
+        struct Envelope: Decodable {
+            struct Body: Decodable {
+                let code: String
+                let message: String
+            }
+            let error: Body
+        }
+        guard let body = try? JSONDecoder().decode(Envelope.self, from: data).error else { return .status(status) }
+        return switch body.code {
+        case "unauthorized": .unauthorized
+        case "not_found": .notFound
+        case "bad_request": .badRequest(body.message)
+        case "upstream": .upstream(body.message)
+        default: .status(status)
+        }
+    }
+
+    static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }()
+}

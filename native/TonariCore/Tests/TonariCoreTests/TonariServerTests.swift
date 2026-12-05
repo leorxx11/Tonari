@@ -1,0 +1,127 @@
+import Foundation
+import Testing
+@testable import TonariCore
+
+/// The server's own response samples, which its golden tests produce byte
+/// for byte; decoding them keeps the app and the server agreeing on shape.
+enum ServerSamples {
+    static let root = URL(filePath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+        .appending(path: "server/testdata/v1")
+
+    static func data(_ name: String) throws -> Data {
+        try Data(contentsOf: root.appending(path: name))
+    }
+
+    /// A server answering from the samples: `routes` maps a request's path
+    /// and query to a sample, with the HTTP status to send it with.
+    static func server(_ routes: [String: (String, Int)]) -> TonariServer {
+        TonariServer(baseURL: URL(string: "https://tonari.test")!, token: "t") { request in
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer t")
+            let key = request.url!.path() + (request.url!.query().map { "?\($0)" } ?? "")
+            let (name, status) = routes[key]!
+            let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+            return (try data(name), response)
+        }
+    }
+}
+
+struct TonariServerTests {
+    @Test func decodesMatches() async throws {
+        let server = ServerSamples.server([
+            "/v1/fanza/match?number=MIDV-001": ("fanza/match-MIDV-001.json", 200),
+            "/v1/fanza/match?number=ABP-001": ("fanza/match-ABP-001.json", 200),
+        ])
+        let midv = try await server.match("MIDV-001")
+        #expect(midv.map(\.cid) == ["midv00001", "48midv00001"])
+        #expect(midv[0].number == "MIDV-001")
+        #expect(midv[0].deliveryStartAt == ISO8601DateFormatter().date(from: "2021-11-12T01:00:00Z"))
+        #expect(midv[1].actresses.count == 2)
+        #expect(try await server.match("ABP-001").isEmpty)
+    }
+
+    @Test func decodesWork() async throws {
+        let work = try await ServerSamples.server(["/v1/fanza/works/ssis00001": ("fanza/work-ssis00001.json", 200)]).work("ssis00001")
+        #expect(work.number == "SSIS-001")
+        #expect(work.contentType == "2d")
+        #expect(work.releaseStatus == nil)
+        #expect(work.exclusive)
+        #expect(work.durationSeconds == 8826)
+        #expect(work.actresses.count == 2)
+        #expect(work.directors.count == 1)
+        #expect(work.series == nil)
+        #expect(work.maker?.id == "3152")
+        #expect(work.label?.id == "3474")
+        #expect(work.genres.count == 8)
+        #expect(work.relatedTags.count == 16)
+        #expect(work.coverUrl.hasSuffix("ssis00001pl.jpg"))
+        #expect(work.sampleImages.count == 10)
+        #expect(work.hasSampleMovie)
+        #expect(work.rankWeek == nil)
+        #expect(work.wishlistCount == 13450)
+        #expect(work.rating.distribution == [0, 1, 5, 5, 12])
+        #expect(work.releasedAt == ISO8601DateFormatter().date(from: "2021-02-18T15:00:00Z"))
+    }
+
+    @Test func decodesReviewsAndSample() async throws {
+        let server = ServerSamples.server([
+            "/v1/fanza/works/ssis00001/reviews?page=1&sort=newest": ("fanza/reviews-ssis00001.json", 200),
+            "/v1/fanza/works/ssis00001/sample": ("fanza/sample-ssis00001.json", 200),
+        ])
+        let page = try await server.reviews("ssis00001", sort: .newest, page: 1)
+        #expect(page.reviews.count == 10)
+        #expect(page.hasMore)
+        #expect(page.reviews[0].rating == 3)
+        #expect(try await server.sampleURL("ssis00001").host() == "tencc3001.dmm.co.jp")
+    }
+
+    @Test func mapsErrors() async throws {
+        let server = ServerSamples.server([
+            "/v1/fanza/match?number=x": ("errors/bad-request.json", 400),
+            "/v1/fanza/works/none": ("errors/not-found.json", 404),
+            "/v1/fanza/works/locked": ("errors/unauthorized.json", 401),
+            "/v1/fanza/works/proxy": ("fanza/sample-ssis00001.json", 502),
+        ])
+        await #expect(throws: TonariServer.Failure.badRequest("number must look like SSIS-001")) { try await server.match("x") }
+        await #expect(throws: TonariServer.Failure.notFound) { try await server.work("none") }
+        await #expect(throws: TonariServer.Failure.unauthorized) { try await server.work("locked") }
+        await #expect(throws: TonariServer.Failure.status(502)) { try await server.work("proxy") }
+    }
+
+    @Test func needsAddressAndToken() throws {
+        let defaults = UserDefaults(suiteName: "server-test-\(UUID().uuidString)")!
+        let keychain = KeychainStore(service: "server-test-\(UUID().uuidString)")
+        #expect(throws: TonariServer.Failure.notConfigured) { try TonariServer.configured(keychain: keychain, defaults: defaults) }
+        defaults.set("https://tonari.test", forKey: TonariServer.urlKey)
+        #expect(throws: TonariServer.Failure.notConfigured) { try TonariServer.configured(keychain: keychain, defaults: defaults) }
+        try keychain.set("t", for: TonariServer.tokenKey)
+        defer { try? keychain.remove(TonariServer.tokenKey) }
+        #expect(try TonariServer.configured(keychain: keychain, defaults: defaults).baseURL.host() == "tonari.test")
+    }
+}
+
+struct CatalogTests {
+    @Test func readsFanzaNumbers() {
+        #expect(FanzaNumber.extract("SSIS-001") == "SSIS-001")
+        #expect(FanzaNumber.extract("ssis-001 中文字幕") == "SSIS-001")
+        #expect(FanzaNumber.extract("hhd800.com@SSIS-001") == "SSIS-001")
+        #expect(FanzaNumber.extract("[FHD]start-190-C") == "START-190")
+        #expect(FanzaNumber.extract("3dsvr-0001") == "3DSVR-0001")
+        #expect(FanzaNumber.extract("300MIUM-001") == "300MIUM-001")
+        #expect(FanzaNumber.extract("MIDV-00123") == "MIDV-00123")
+        #expect(FanzaNumber.extract("SSIS-001ch") == nil)
+        #expect(FanzaNumber.extract("ABCDEFGH-001") == nil)
+        #expect(FanzaNumber.extract("SSIS-001234") == nil)
+        #expect(FanzaNumber.extract("SSIS001") == nil)
+        #expect(FanzaNumber.extract("RJ01234567") == nil)
+    }
+
+    @Test func tellsCatalogById() {
+        #expect(Catalog.of("RJ01234567") == .dlsite)
+        #expect(Catalog.of("SSIS-001") == .fanza)
+        #expect(Catalog.of("300MIUM-001") == .fanza)
+        #expect(Catalog.dlsite.extractId("合集 RJ01234567 SSIS-001") == "RJ01234567")
+        #expect(Catalog.fanza.extractId("合集 RJ01234567 SSIS-001") == "SSIS-001")
+    }
+}

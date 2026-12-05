@@ -29,9 +29,9 @@
 
 ## 项目背景
 
-- Tonari 是 iOS 端 ASMR 播放器，按 DLsite RJ 编号组织作品，支持本地导入与云端片库（115 网盘、Google 云端硬盘、百度网盘、WebDAV）。
+- Tonari 是 iOS 端 ASMR 播放器，按 DLsite RJ 编号组织作品，也能按番号整理 FANZA 视频作品，支持本地导入与云端片库（115 网盘、Google 云端硬盘、百度网盘、WebDAV）。
 - 技术栈：Swift 6 + SwiftUI（UIKit 补位）、GRDB、SwiftSoup、mdk-sdk（视频），iOS 26.1+，iPhone 优先；服务端 Go（只用标准库）。
-- 显示名 `Tonari`。仓库公开，MIT 许可。使用说明 `docs/USAGE.md`，需求与设计 `docs/REQUIREMENTS.md`，排期与实现要点 `docs/PLAN.md`，服务端方案 `docs/SERVER.md`，界面示意 `docs/design/`；功能变化时同步更新 `docs/REQUIREMENTS.md` 与 README 的功能列表，导入、字幕规则变化时同步更新使用说明；README 与使用说明都是中英两份。
+- 显示名 `Tonari`。仓库公开，MIT 许可。使用说明 `docs/USAGE.md`，需求与设计 `docs/REQUIREMENTS.md`，排期与实现要点 `docs/PLAN.md`，服务端方案 `docs/SERVER.md`，FANZA 方案 `docs/FANZA.md`，界面示意 `docs/design/`；功能变化时同步更新 `docs/REQUIREMENTS.md` 与 README 的功能列表，导入、字幕规则变化时同步更新使用说明；README 与使用说明都是中英两份。
 - UI 对标 Apple Music / iOS 26 原生组件。
 - Flutter 版已归档：分支 `flutter`、标签 `flutter-final`，已切换到原生版日常使用，Flutter 版不再维护。
 
@@ -43,8 +43,9 @@
 - 不做 Share Extension / Widget / Action Extension。
 - LLM 用途：作品标题、简介、曲目名翻译；不做字幕翻译，新用途先问。
 - DLsite 在线：发现（排行 / 人气 / 新作 / 特价 / 搜索，固定用户账号默认条件：男性向、同人、音声、日中文及无语言限制）、在线作品详情与 chobit 试听、DLsite 网页登录（只存 Cookie 与登录页 UA）、账号愿望单、本地待入库；不做购买。
+- FANZA 番号作品：导入时选类型（DLsite / FANZA，记在来源上）、番号识别、经服务器匹配与补全、重新匹配、独立详情页、样片（手机直接播放，要日本出口）与在线评价；服务器地址与 token 由用户在设置里填。FANZA 发现（N16）、DMM 账号（N17）待做。
 - 云存储：WebDAV 直连 + 115 网盘 cookie 扫码登录 + Google Drive 官方 API（只读，未验证正式版）+ 百度网盘开放平台（设备码登录，密钥在 gitignore 的 `native/Config/Secrets.xcconfig`，CI 从仓库 Secrets 写入）；115 OpenAPI、Alist 中间层已弃。
-- 远程作品走快照式导入，远程目录结构按“根目录 -> RJ 子目录”处理。
+- 远程作品走快照式导入，远程目录结构按“根目录 -> 编号子目录（RJ 或番号）”处理。
 
 ## 工程结构
 
@@ -52,7 +53,7 @@
 - `native/TonariCore/`：纯逻辑 SPM 包，可在 macOS 上 `swift test`。
 - `native/Packages/MDK/`：mdk 二进制 + Swift 封装。
 - `server/`：Go 服务端（独立 module），部署在 oracle_jp；`server/**` 推到 main 时由 `.github/workflows/server.yml` 测试并部署。接口样例 JSON 在 `server/testdata/v1/`，Swift 测试也读这里。
-- 数据库沿用 Flutter 版 Drift schema（17）：snake_case 列名、日期存 Unix 秒、字符串列表存 JSON 文本；原生新增改动写成迁移（`Schema.migrations`，当前 20：18 `wanted_works`、19 PDF 归为 `document`、20 `offline_works`）。Flutter 版备份（17）可恢复进原生版并自动迁移，原生版备份 Flutter 版无法恢复。GRDB 查询条件里的 Date 会按文本绑定，与日期列比较要传 Unix 秒。
+- 数据库沿用 Flutter 版 Drift schema（17）：snake_case 列名、日期存 Unix 秒、字符串列表存 JSON 文本；原生新增改动写成迁移（`Schema.migrations`，当前 21：18 `wanted_works`、19 PDF 归为 `document`、20 `offline_works`、21 FANZA（来源类型、cid、详情 JSON））。Flutter 版备份（17）可恢复进原生版并自动迁移，原生版备份 Flutter 版无法恢复。GRDB 查询条件里的 Date 会按文本绑定，与日期列比较要传 Unix 秒。
 - App target 默认 `@MainActor` 隔离（`SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`）。
 
 ## 开发与验收

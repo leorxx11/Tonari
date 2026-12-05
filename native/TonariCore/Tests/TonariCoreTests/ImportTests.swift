@@ -46,7 +46,9 @@ struct SubtitleParserTests {
 }
 
 struct ScannerAndImportTests {
-    let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    /// Without hyphens: a UUID like `…-9ABC-1234-…` reads as a 番号, and the
+    /// root itself would be taken for a work.
+    let root = URL.temporaryDirectory.appending(path: UUID().uuidString.filter { $0 != "-" })
 
     private func write(_ relative: String, _ content: String = "x") throws {
         let url = root.appending(path: relative)
@@ -65,19 +67,29 @@ struct ScannerAndImportTests {
 
     @Test func rjIdsAreFoundAtThreeDepths() throws {
         try buildLibrary()
-        let scan = FolderScanner.scan(root)
+        let scan = FolderScanner.scan(root, catalog: .dlsite)
         #expect(Set(scan.works.map(\.productId)) == ["RJ01000001", "RJ1000002"])
         #expect(scan.unrecognizedDirs.map { URL(filePath: $0).lastPathComponent } == ["没有编号"])
         let a = scan.works.first { $0.productId == "RJ01000001" }!
         #expect(a.files(.audio).map(\.relativePath) == ["本編/01_start.wav"])
         #expect(Set(a.files.map(\.kind)) == [.audio, .subtitle, .image])
-        #expect(FolderScanner.scan(root, only: "RJ1000002").works.map(\.productId) == ["RJ1000002"])
+        #expect(FolderScanner.scan(root, catalog: .dlsite, only: "RJ1000002").works.map(\.productId) == ["RJ1000002"])
+    }
+
+    @Test func fanzaNumbersAreFoundAndRJFoldersLeftOut() throws {
+        try write("SSIS-001/ssis-001.mp4")
+        try write("合集/hhd800.com@start-190/start-190.mp4")
+        try write("[社团] 作品A RJ01000001/01.wav")
+        let scan = FolderScanner.scan(root, catalog: .fanza)
+        #expect(Set(scan.works.map(\.productId)) == ["SSIS-001", "START-190"])
+        #expect(scan.unrecognizedDirs.map { URL(filePath: $0).lastPathComponent } == ["[社团] 作品A RJ01000001"])
+        #expect(scan.works.first { $0.productId == "SSIS-001" }!.files(.video).map(\.fileName) == ["ssis-001.mp4"])
     }
 
     @Test func importWritesSnapshotAndRescanKeepsProgress() throws {
         try buildLibrary()
         let db = try AppDatabase.inMemory()
-        let first = try db.applyScanResult(FolderScanner.scan(root), sourceFolderId: "f1")
+        let first = try db.applyScanResult(FolderScanner.scan(root, catalog: .dlsite), sourceFolderId: "f1")
         #expect(first.worksInserted == 2)
         #expect(first.tracksTotal == 2)
 
@@ -92,7 +104,7 @@ struct ScannerAndImportTests {
 
         try db.writer.write { try $0.execute(sql: "UPDATE tracks SET last_position_ms = 4200 WHERE id = ?", arguments: [trackId]) }
         try FileManager.default.removeItem(at: root.appending(path: "[社团] 作品A RJ01000001/cover.jpg"))
-        let second = try db.applyScanResult(FolderScanner.scan(root), sourceFolderId: "f1")
+        let second = try db.applyScanResult(FolderScanner.scan(root, catalog: .dlsite), sourceFolderId: "f1")
         #expect(second.worksUpdated == 2)
         let (position, fileCount) = try db.reader.read { db in
             (try Int.fetchOne(db, sql: "SELECT last_position_ms FROM tracks WHERE id = ?", arguments: [trackId])!, try WorkFile.fetchCount(db))
@@ -108,7 +120,7 @@ struct ScannerAndImportTests {
         try write("[社团] 作品A RJ01000001/本編/02_next.wav")
         try write("[社团] 作品A RJ01000001/本編/02_next.ass", ass)
         let db = try AppDatabase.inMemory()
-        _ = try db.applyScanResult(FolderScanner.scan(root), sourceFolderId: "f1")
+        _ = try db.applyScanResult(FolderScanner.scan(root, catalog: .dlsite), sourceFolderId: "f1")
         let formats = try db.reader.read { db in
             try Subtitle.order(Column("id")).fetchAll(db).map { [$0.id: $0.fileFormat] }
         }
@@ -118,8 +130,8 @@ struct ScannerAndImportTests {
     @Test func skipExistingOnlyAddsNewWorks() throws {
         try buildLibrary()
         let db = try AppDatabase.inMemory()
-        _ = try db.applyScanResult(FolderScanner.scan(root, only: "RJ01000001"), sourceFolderId: "f1")
-        let summary = try db.applyScanResult(FolderScanner.scan(root), sourceFolderId: "f1", skipExisting: true)
+        _ = try db.applyScanResult(FolderScanner.scan(root, catalog: .dlsite, only: "RJ01000001"), sourceFolderId: "f1")
+        let summary = try db.applyScanResult(FolderScanner.scan(root, catalog: .dlsite), sourceFolderId: "f1", skipExisting: true)
         #expect(summary.worksInserted == 1)
         #expect(summary.worksSkipped == 1)
         #expect(summary.workIds == ["RJ1000002"])
@@ -128,15 +140,15 @@ struct ScannerAndImportTests {
     @Test func removedWorksStayRemovedUntilRevived() throws {
         try buildLibrary()
         let db = try AppDatabase.inMemory()
-        _ = try db.applyScanResult(FolderScanner.scan(root), sourceFolderId: "f1")
+        _ = try db.applyScanResult(FolderScanner.scan(root, catalog: .dlsite), sourceFolderId: "f1")
         try db.removeWork("RJ01000001")
         #expect(try db.reader.read { try Track.filter(Column("work_id") == "RJ01000001").fetchCount($0) } == 0)
 
-        let rescan = try db.applyScanResult(FolderScanner.scan(root), sourceFolderId: "f1")
+        let rescan = try db.applyScanResult(FolderScanner.scan(root, catalog: .dlsite), sourceFolderId: "f1")
         #expect(!rescan.workIds.contains("RJ01000001"))
         #expect(try db.reader.read { try SourceQueries.removedWorks($0).map(\.productId) } == ["RJ01000001"])
 
-        let revived = try db.applyScanResult(FolderScanner.scan(root, only: "RJ01000001"), sourceFolderId: "f1", reviveTombstoned: true)
+        let revived = try db.applyScanResult(FolderScanner.scan(root, catalog: .dlsite, only: "RJ01000001"), sourceFolderId: "f1", reviveTombstoned: true)
         #expect(revived.workIds == ["RJ01000001"])
         #expect(try db.reader.read { try SourceQueries.removedWorks($0) }.isEmpty)
     }
@@ -146,9 +158,9 @@ struct ScannerAndImportTests {
         let db = try AppDatabase.inMemory()
         try db.writer.write { db in
             try ImportedFolder(id: "f1", displayName: "x", bookmarkBase64: "", type: "local", serverId: nil,
-                               remotePath: "/x", createdAt: .now, updatedAt: .now).insert(db)
+                               remotePath: "/x", catalog: .dlsite, createdAt: .now, updatedAt: .now).insert(db)
         }
-        _ = try db.applyScanResult(FolderScanner.scan(root), sourceFolderId: "f1")
+        _ = try db.applyScanResult(FolderScanner.scan(root, catalog: .dlsite), sourceFolderId: "f1")
         #expect(try db.reader.read { try SourceQueries.all($0).map(\.workCount) } == [2])
         #expect(try db.deleteSource("f1") == 2)
         let counts = try db.reader.read { db in
@@ -161,8 +173,8 @@ struct ScannerAndImportTests {
         try buildLibrary()
         let db = try AppDatabase.inMemory()
         let flow = LocalImport(database: db)
-        let folder = try flow.addFolder(root)
-        #expect(try flow.addFolder(root).id == folder.id)
+        let folder = try flow.addFolder(root, catalog: .dlsite)
+        #expect(try flow.addFolder(root, catalog: .dlsite).id == folder.id)
         let summary = try await flow.importFolder(folder)
         #expect(summary.worksInserted == 2)
 

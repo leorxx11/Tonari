@@ -67,7 +67,7 @@ struct BaiduImportTests {
         let db = try AppDatabase.inMemory()
         let importer = RemoteImport(database: db, source: .baidu(list: { Self.tree[$0]! }, download: { _ in Data() }))
         let root = RemoteEntry(id: "/", path: "/", name: BaiduClient.sourceName, kind: .folder, sourceId: "baidu")
-        let imported = try await importer.importFolder(root)
+        let imported = try await importer.importFolder(root, catalog: .dlsite)
         #expect(imported.summary.worksInserted == 1)
         let (work, tracks, source) = try await db.reader.read { db in
             (

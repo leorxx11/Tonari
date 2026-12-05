@@ -1,18 +1,50 @@
 import SwiftUI
 import TonariCore
 
-/// DLsite cover at its 4:3 ratio, with a small cloud for 115 works (an
+/// How a card frames a work's cover: DLsite's 4:3, or upright at the
+/// shape of a FANZA poster on FANZA's own wall.
+enum CoverShape {
+    case landscape, poster
+
+    var aspectRatio: CGFloat {
+        switch self {
+        case .landscape: 4 / 3
+        case .poster: 1032 / 1468
+        }
+    }
+}
+
+/// A work's main image filling the frame it's given. A FANZA poster in a
+/// wider frame sits whole in the middle, its sides a blur of itself.
+struct WorkArtwork: View {
+    let work: Work
+    var shape = CoverShape.landscape
+
+    var body: some View {
+        if shape == .landscape, Catalog.of(work.productId) == .fanza, let path = work.mainImageLocalPath {
+            ZStack {
+                LocalImage(path: path).blur(radius: 12, opaque: true)
+                LocalImage(path: path, contentMode: .fit)
+            }
+        } else {
+            LocalImage(path: work.mainImageLocalPath, seed: work.productId)
+        }
+    }
+}
+
+/// A work's cover in its card shape, with a small cloud for 115 works (an
 /// arrow once fully downloaded) and a heart for favorites in the corner.
 struct WorkCover: View {
     let work: Work
     let isRemote: Bool
     var cornerRadius: CGFloat = 8
+    var shape = CoverShape.landscape
 
     @Environment(OfflineDownloads.self) private var offline
 
     var body: some View {
-        LocalImage(path: work.mainImageLocalPath, seed: work.productId)
-            .aspectRatio(4 / 3, contentMode: .fit)
+        WorkArtwork(work: work, shape: shape)
+            .aspectRatio(shape.aspectRatio, contentMode: .fit)
             .clipShape(.rect(cornerRadius: cornerRadius))
             .overlay(alignment: .bottomTrailing) {
                 if isRemote || work.isFavorite {
@@ -67,10 +99,11 @@ struct RatingStars: View {
 struct WorkGridCell: View {
     let work: Work
     let isRemote: Bool
+    var shape = CoverShape.landscape
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            WorkCover(work: work, isRemote: isRemote)
+            WorkCover(work: work, isRemote: isRemote, shape: shape)
                 .padding(.bottom, 4)
             Text(work.displayTitle)
                 .font(.subheadline)
@@ -88,13 +121,14 @@ struct WorkListRow: View {
     let work: Work
     let isRemote: Bool
     let trackCount: Int
+    var shape = CoverShape.landscape
 
     @Environment(OfflineDownloads.self) private var offline
 
     var body: some View {
         HStack(spacing: 12) {
-            LocalImage(path: work.mainImageLocalPath, seed: work.productId)
-                .frame(width: 64, height: 48)
+            WorkArtwork(work: work, shape: shape)
+                .frame(width: shape == .poster ? 44 : 64, height: shape == .poster ? 62 : 48)
                 .clipShape(.rect(cornerRadius: 6))
             VStack(alignment: .leading, spacing: 2) {
                 Text(work.displayTitle).lineLimit(1)
@@ -112,9 +146,12 @@ struct WorkListRow: View {
                 }
             }
             .font(.caption)
-            Text("\(trackCount) 首")
-                .font(.subheadline.monospacedDigit())
-                .foregroundStyle(.secondary)
+            // FANZA works are videos, which have no tracks to count.
+            if Catalog.of(work.productId) == .dlsite {
+                Text("\(trackCount) 首")
+                    .font(.subheadline.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 }
@@ -123,10 +160,11 @@ struct WorkListRow: View {
 struct WorkCoverCell: View {
     let work: Work
     let isRemote: Bool
+    var shape = CoverShape.landscape
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            WorkCover(work: work, isRemote: isRemote, cornerRadius: 12)
+            WorkCover(work: work, isRemote: isRemote, cornerRadius: 12, shape: shape)
                 .padding(.bottom, 6)
             Text(work.displayTitle)
                 .font(.headline)

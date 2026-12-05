@@ -214,6 +214,15 @@ public struct PlaybackStore: Sendable {
                 ]
             )
             try db.execute(sql: "UPDATE video_items SET last_played_at = ? WHERE id = ?", arguments: [date.unixSeconds, video.id])
+            // A video kept in a work counts as playing that work, which a
+            // FANZA work only ever is.
+            try db.execute(
+                sql: """
+                    UPDATE works SET last_played_at = ?
+                    WHERE product_id IN (SELECT work_id FROM work_files WHERE file_path = ? AND file_kind = 'video')
+                    """,
+                arguments: [date.unixSeconds, video.path]
+            )
             try trimHistory(db)
         }
     }

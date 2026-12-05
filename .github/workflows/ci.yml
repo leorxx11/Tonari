@@ -1,11 +1,13 @@
 name: ci
 
 on:
+  # Server changes run in server.yml, except its response samples, which
+  # the app's tests decode too.
   push:
     branches: [main]
-    paths-ignore: ['server/**', '.github/workflows/server.yml']
+    paths: ['**', '!server/**', 'server/testdata/v1/**', '!.github/workflows/server.yml']
   pull_request:
-    paths-ignore: ['server/**', '.github/workflows/server.yml']
+    paths: ['**', '!server/**', 'server/testdata/v1/**', '!.github/workflows/server.yml']
   workflow_dispatch:
 
 permissions:

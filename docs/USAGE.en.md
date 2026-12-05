@@ -6,7 +6,9 @@ The app's interface is in Chinese; labels are quoted as they appear in the app, 
 
 ## Which folder to import
 
-Pick a folder in the Files app. A work's folder name needs `RJ` plus 6–8 digits anywhere in it, in any letter case, for example `RJ01234567 Title` or `[Circle] RJ01234567`.
+Pick a folder in the Files app after choosing the kind of works it holds: DLsite 作品 (DLsite works) are found by RJ number, FANZA 作品 (FANZA works) by product code (see FANZA works and the server below). Later rescans of the folder use the kind chosen most recently.
+
+A DLsite work's folder name needs `RJ` plus 6–8 digits anywhere in it, in any letter case, for example `RJ01234567 Title` or `[Circle] RJ01234567`.
 
 **One work**: pick the work's own folder.
 
@@ -34,9 +36,40 @@ ASMR/  ← pick this to import 3 works
     └── RJ01234569 Title/
 ```
 
-Folders on 115, Google Drive, Baidu Netdisk and WebDAV follow the same rules: open the folder in the 浏览 (Browse) tab and tap 导入此文件夹 (Import This Folder). Works already in the library are skipped, so after adding new works to a folder, just import it again.
+Folders on 115, Google Drive, Baidu Netdisk and WebDAV follow the same rules: open the folder in the 浏览 (Browse) tab, tap 导入此文件夹 (Import This Folder), then 按 DLsite 导入 (Import as DLsite) or 按 FANZA 导入 (Import as FANZA). Works already in the library are skipped, so after adding new works to a folder, just import it again.
 
 To sign out of 115, Google Drive or Baidu Netdisk, swipe left on it or long-press it in the 浏览 (Browse) tab and tap 退出登录 (Sign Out), or sign out from its page under 设置 → 网盘 (Settings → Cloud Drives).
+
+## FANZA works and the server
+
+A FANZA work's folder name needs a product code: 2–6 letters, a hyphen and 3–5 digits, optionally with up to 3 digits before the letters, in any letter case, for example `SSIS-001`, `ssis-001 Title`, `hhd800.com@SSIS-001`, `3DSVR-0001` or `300MIUM-001`. The hyphen is required, and no letter or digit may touch either end of the code: `SSIS001` and `SSIS-001C` are not found, `SSIS-001-C` and `SSIS-001_ch` are. Single works, many works and grouped works follow the same rules as DLsite.
+
+A FANZA work's details (title, cover, actresses, rating, reviews, preview) are looked up on FANZA by a Tonari server. Before importing FANZA works, enter its address and token under 设置 → 服务器 (Settings → Server) and tap 保存 (Save); without them, importing FANZA works asks you to set the server up first. The app sends the server only product codes and FANZA content IDs; your local and cloud files never pass through it.
+
+- After import, each product code is matched to its FANZA digital release. When a code matches several (for example the same code reused in different years), the latest release is used; if it picks the wrong one, choose ⋯ → 重新匹配 (Rematch) on the work page. A code with no digital release on FANZA is reported, and the work still plays.
+- 预览 (Preview), beside the play button on the work page, plays straight from FANZA, which serves previews to Japanese IP addresses only. The phone needs a Japanese exit; otherwise the app says the preview needs a Japanese network.
+- FANZA works can't be downloaded to the device (下载到本机) yet.
+
+### Deploying your own server
+
+The server lives in the repository's `server/` folder. It uses only the Go standard library and builds into a single binary. The machine needs a Japanese IP address, since FANZA serves Japanese addresses only.
+
+1. Build it on any machine with Go, setting `GOARCH` to the server's architecture:
+
+   ```bash
+   cd server && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o tonari-server ./cmd/tonari-server
+   ```
+
+2. Run it on the server with two environment variables: `TONARI_TOKEN`, a random string you generate (for example with `openssl rand -hex 32`) and also enter in the app; and `TONARI_LISTEN`, the address to listen on, such as `127.0.0.1:8080`, or a unix socket path when it starts with `/`.
+
+   ```bash
+   TONARI_TOKEN=<token> TONARI_LISTEN=127.0.0.1:8080 ./tonari-server
+   ```
+
+   To keep it running, write a systemd service modeled on `server/deploy/tonari-server.service`, with the variables in its `EnvironmentFile`.
+
+3. Put an HTTPS reverse proxy in front of it (with Caddy: `<domain> { reverse_proxy 127.0.0.1:8080 }`). The app also takes an `http://` address, but then the token travels in plain text.
+4. Open `https://<domain>/v1/health` in a browser; `{"status":"ok"}` means it works. Then enter `https://<domain>` and the token in the app.
 
 ## Signing in to Google Drive
 
@@ -78,5 +111,5 @@ RJ01234567 Title/
 
 ## Backups and re-signing
 
-- A backup folder holds credentials in plain text (115 cookie, Google and Baidu sign-in tokens, WebDAV passwords, LLM API keys). Keep it private.
+- A backup folder holds credentials in plain text (115 cookie, Google and Baidu sign-in tokens, WebDAV passwords, LLM API keys, the server token). Keep it private.
 - A new signing certificate or Bundle ID makes a different app, and data does not carry over: export a backup from the old app and restore it in the new one. After restoring, import each local folder again to re-grant access.

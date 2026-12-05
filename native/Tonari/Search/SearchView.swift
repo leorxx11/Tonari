@@ -54,7 +54,7 @@ struct SearchView: View {
         }
         .task {
             await database.observe({ db in
-                let works = try WorkQueries.library(sort: WorkSort(field: .releaseDate, descending: true), source: .all).fetchAll(db)
+                let works = try WorkQueries.library(sort: WorkSort(field: .releaseDate, descending: true), source: .all, catalog: nil).fetchAll(db)
                 return (works, LibraryStats(works))
             }) {
                 works = $0.0
@@ -310,13 +310,18 @@ struct ChipWorksView: View {
     @State private var trackCounts: [String: Int] = [:]
     @State private var remoteIds: Set<String> = []
 
+    /// FANZA's names for the chip's kind when every work found is FANZA's.
+    private var catalog: Catalog {
+        !works.isEmpty && works.allSatisfy { Catalog.of($0.productId) == .fanza } ? .fanza : .dlsite
+    }
+
     var body: some View {
         WorkCollectionView(works: works, trackCounts: trackCounts, remoteIds: remoteIds)
             .navigationTitle(chip.value)
-            .navigationSubtitle("\(chip.kind.label) · \(works.count) 部作品")
+            .navigationSubtitle("\(chip.kind.label(catalog)) · \(works.count) 部作品")
             .navigationBarTitleDisplayMode(.inline)
             .task(id: model.sort) {
-                let request = WorkQueries.library(sort: model.sort, source: .all)
+                let request = WorkQueries.library(sort: model.sort, source: .all, catalog: nil)
                 let chip = chip
                 await database.observe({ db in
                     (

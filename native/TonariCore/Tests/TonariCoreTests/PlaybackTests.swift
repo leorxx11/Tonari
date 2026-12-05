@@ -122,11 +122,30 @@ struct PlaybackStoreTests {
         let p115 = PlayableVideo(p115Pickcode: "vpc", fileName: "特典.mp4", size: 3)
         #expect(p115.id == "p115:vpc" && p115.isP115)
         let folder = ImportedFolder(id: "f1", displayName: "ASMR", bookmarkBase64: "", type: "local", serverId: nil,
-                                    remotePath: "/x", createdAt: .now, updatedAt: .now)
+                                    remotePath: "/x", catalog: .dlsite, createdAt: .now, updatedAt: .now)
         let video = PlayableVideo(folder: folder, filePath: "/x/RJ01000001/特典.mp4", fileName: "特典.mp4", size: 3)
         #expect(video.id == "folder:f1:/x/RJ01000001/特典.mp4" && video.isInFolder && !video.isP115)
         try store.recordVideo(video, at: Fixtures.date)
         #expect(try store.lastPlayedVideo()?.video == video)
+    }
+
+    @Test func playingAWorkVideoMarksTheWorkPlayed() throws {
+        let (database, store) = try database()
+        let folder = ImportedFolder(id: "f1", displayName: "AV", bookmarkBase64: "", type: "local", serverId: nil,
+                                    remotePath: "/x", catalog: .fanza, createdAt: .now, updatedAt: .now)
+        let file = WorkFile(id: "SSIS-001|ssis-001.mp4", workId: "SSIS-001", filePath: "/x/SSIS-001/ssis-001.mp4",
+                            relativePath: "ssis-001.mp4", fileName: "ssis-001.mp4", fileKind: "video", fileSizeBytes: 3,
+                            createdAt: .now, updatedAt: .now)
+        try database.writer.write { db in
+            try folder.insert(db)
+            try Fixtures.work("SSIS-001").insert(db)
+            try file.insert(db)
+        }
+        let video = try #require(PlayableVideo(file: file, source: folder))
+        #expect(video.isInFolder)
+        try store.recordVideo(video, at: Fixtures.date)
+        #expect(try database.reader.read { try Work.fetchOne($0, key: "SSIS-001")!.lastPlayedAt } == Fixtures.date)
+        #expect(PlayableVideo(file: file, source: nil) == nil)
     }
 
     @Test func videoLibraryAddsRenamesGroupsAndRemoves() throws {

@@ -39,13 +39,14 @@ enum Route: Hashable {
     case chip(WorkChip)
     case favoriteItems
     case collection(String)
-    /// The library's full work wall, formerly the 媒体库 tab.
-    case works
+    /// A catalog's work wall from the library tab; nil walls both, for
+    /// 最近添加 on the home page.
+    case works(Catalog?)
     case videos
     /// 好久没听 or 还没听过 in full.
     case shelf(HomeShelf)
-    /// Every voice actor, circle or tag in the library.
-    case categories(WorkChip.Kind)
+    /// Every voice actor, circle or tag among a catalog's works.
+    case categories(WorkChip.Kind, Catalog)
     /// A DLsite list: a ranking, new releases, a creator's works…
     case catalog(CatalogQuery)
     /// A work read live from DLsite, in the library or not.
@@ -54,6 +55,9 @@ enum Route: Hashable {
     case wishlist
     case dlsiteAccount
     case catalogSearch
+    case serverSettings
+    /// A FANZA work's reviews, page after page.
+    case fanzaReviews(productId: String, cid: String)
 }
 
 /// App-wide navigation plus the library's filter and display preferences,
@@ -82,6 +86,7 @@ final class AppModel {
     }
 
     static let viewModeKey = "library.view.works"
+    static let fanzaSortKey = "library.sort.fanza"
     static let videoViewModeKey = "library.view.videos"
 
     var tab = AppTab.home
@@ -108,8 +113,13 @@ final class AppModel {
     var settingsPath = NavigationPath()
 
     var source = SourceFilter.all
+    /// The DLsite wall's sort, also the one for walls of both catalogs.
     var sort: WorkSort {
         didSet { UserDefaults.standard.set(sort.preference, forKey: WorkSort.preferenceKey) }
+    }
+    /// FANZA's wall sorts on its own: it lacks DLsite's sales field.
+    var fanzaSort: WorkSort {
+        didSet { UserDefaults.standard.set(fanzaSort.preference, forKey: Self.fanzaSortKey) }
     }
     var viewMode: ViewMode {
         didSet { UserDefaults.standard.set(viewMode.rawValue, forKey: Self.viewModeKey) }
@@ -129,6 +139,7 @@ final class AppModel {
         wishlist = WishlistStore(database: database, notices: notices)
         let defaults = UserDefaults.standard
         sort = WorkSort(preference: defaults.string(forKey: WorkSort.preferenceKey))
+        fanzaSort = WorkSort(preference: defaults.string(forKey: Self.fanzaSortKey))
         viewMode = ViewMode(rawValue: defaults.string(forKey: Self.viewModeKey) ?? "") ?? .grid
         videoSort = VideoSort(preference: defaults.string(forKey: VideoSort.preferenceKey))
         videoViewMode = ViewMode(rawValue: defaults.string(forKey: Self.videoViewModeKey) ?? "") ?? .grid
@@ -181,8 +192,8 @@ final class AppModel {
     }
 
     /// Starts a video and opens its player over everything.
-    func playVideo(_ playable: PlayableVideo, origin: [RemoteEntry]? = nil, with video: VideoController) {
-        video.play(playable, origin: origin)
+    func playVideo(_ playable: PlayableVideo, origin: [RemoteEntry]? = nil, fromStart: Bool = false, with video: VideoController) {
+        video.play(playable, origin: origin, fromStart: fromStart)
         showingVideo = true
     }
 
@@ -211,15 +222,21 @@ final class AppModel {
         showingSettings = true
     }
 
-    /// Opens a random work on the stack showing, or says the library is empty.
-    func openRandomWork(tagged tags: Set<String> = [], database: AppDatabase) {
+    func openServerSettings() {
+        settingsPath = NavigationPath([Route.serverSettings])
+        showingSettings = true
+    }
+
+    /// Opens a random work of `catalog` (nil: either) on the stack showing,
+    /// or says there's none.
+    func openRandomWork(in catalog: Catalog?, tagged tags: Set<String> = [], database: AppDatabase) {
         let work = try! database.reader.read { db in
-            tags.isEmpty ? try WorkQueries.random(db) : try HomeQueries.random(tagged: tags, db)
+            tags.isEmpty ? try WorkQueries.random(in: catalog, db) : try HomeQueries.random(tagged: tags, db)
         }
         if let work {
             push(.work(work.productId))
         } else {
-            notices.show(tags.isEmpty ? "资料库还是空的" : "没有同时带这些标签的作品", .info)
+            notices.show(!tags.isEmpty ? "没有同时带这些标签的作品" : catalog.map { "还没有 \($0.label) 作品" } ?? "资料库还是空的", .info)
         }
     }
 }
@@ -251,20 +268,26 @@ extension View {
             case .storage: StorageView()
             case .offlineDownloads: OfflineDownloadsView()
             case .about: AboutView()
-            case .work(let id): WorkDetailView(productId: id)
+            case .work(let id):
+                switch Catalog.of(id) {
+                case .dlsite: WorkDetailView(productId: id)
+                case .fanza: FanzaWorkDetailView(productId: id)
+                }
             case .files(let id, let folder, let highlight): WorkFilesView(productId: id, path: folder, highlight: highlight)
             case .chip(let chip): ChipWorksView(chip: chip)
             case .favoriteItems: CollectionDetailView(collectionId: nil)
             case .collection(let id): CollectionDetailView(collectionId: id)
-            case .works: WorksView()
+            case .works(let catalog): WorksView(catalog: catalog)
             case .videos: VideoLibraryView()
             case .shelf(let shelf): ShelfWorksView(shelf: shelf)
-            case .categories(let kind): CategoryBrowseView(kind: kind)
+            case .categories(let kind, let catalog): CategoryBrowseView(kind: kind, catalog: catalog)
             case .catalog(let query): CatalogListView(query: query)
             case .onlineWork(let id): OnlineWorkView(productId: id)
             case .wishlist: WishlistView()
             case .dlsiteAccount: DLsiteAccountView()
             case .catalogSearch: CatalogSearchView()
+            case .serverSettings: ServerSettingsView()
+            case .fanzaReviews(let productId, let cid): FanzaReviewsView(productId: productId, cid: cid)
             }
         }
     }

@@ -53,11 +53,19 @@ final class LibraryTasks {
 }
 
 extension AppModel {
-    /// Adds a folder picked in Files as a source and imports its RJ works.
-    func importLocalFolder(_ url: URL, database: AppDatabase, enrichment: EnrichmentQueue) async {
+    /// FANZA works are filled in through the server, so importing them
+    /// waits until one is set; says so when it isn't.
+    func canImport(_ catalog: Catalog) -> Bool {
+        guard catalog == .fanza, !TonariServer.isConfigured else { return true }
+        notices.show("导入 FANZA 作品前，请先在「设置 → 服务器」填写服务器地址和 token", .failure)
+        return false
+    }
+
+    /// Adds a folder picked in Files as a source and imports its works.
+    func importLocalFolder(_ url: URL, catalog: Catalog, database: AppDatabase, enrichment: EnrichmentQueue) async {
         let flow = LocalImport(database: database)
         await tasks.run("导入本地文件夹", detail: url.lastPathComponent) {
-            let folder = try flow.addFolder(url)
+            let folder = try flow.addFolder(url, catalog: catalog)
             let summary = try await flow.importFolder(folder)
             if summary.workIds.isEmpty { try flow.removeIfEmpty(folder) }
             return summary.resultText
@@ -65,10 +73,10 @@ extension AppModel {
         await enrichment.runPending()
     }
 
-    /// Imports RJ works found in a remote folder, or the one work it is,
+    /// Imports the works found in a remote folder, or the one work it is,
     /// then downloads their subtitles as a task of its own while metadata
     /// fills in.
-    func importRemoteFolder(_ folder: RemoteEntry, database: AppDatabase, enrichment: EnrichmentQueue) async {
+    func importRemoteFolder(_ folder: RemoteEntry, catalog: Catalog, database: AppDatabase, enrichment: EnrichmentQueue) async {
         let kind = folder.remoteKind
         let tasks = tasks
         var importer: RemoteImport?
@@ -87,7 +95,7 @@ extension AppModel {
             case .baidu: RemoteImport.baidu(database)
             }
             importer = remote
-            let result = try await remote.importFolder(folder) { found, current in
+            let result = try await remote.importFolder(folder, catalog: catalog) { found, current in
                 Task { @MainActor in tasks.report("扫描中 · 已找到 \(found) 个新作品 · \(current)") }
             }
             let incomplete = result.summary.incompleteWorks

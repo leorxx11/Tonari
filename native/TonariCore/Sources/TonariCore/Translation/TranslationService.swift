@@ -29,9 +29,9 @@ public struct TranslationService: Sendable {
 
     static let batchSize = 15
 
-    private static let titlePrompt = "你是 DLsite 作品标题翻译助手。请把日文作品标题翻译为简洁自然的中文。保留作品中的特殊符号、波浪号、标点。不要加任何引号、解释、注释。直接输出译文一行。"
-    private static let descriptionPrompt = "你是 DLsite 作品简介翻译助手。输入是一个 JSON 字符串数组，每个元素是日文段落或短语。请把每个元素翻译为自然流畅的中文，保持数组长度与顺序完全一致。直接输出 JSON 字符串数组，不要包裹 markdown 代码块，不要任何解释。"
-    private static let trackNamePrompt = "你是 DLsite 音声作品的音轨名翻译助手。输入是一个 JSON 字符串数组，每个元素是一条日文音轨名。请把每条翻译为简洁自然的中文，严格保留开头的编号或序号前缀（如 \"#6B.\"、\"01.\"、\"track02_\"）以及原有的括号、波浪号等符号风格，保持数组长度与顺序完全一致。直接输出 JSON 字符串数组，不要包裹 markdown 代码块，不要任何解释。"
+    private static let titlePrompt = "你是作品标题翻译助手。请把日文作品标题翻译为简洁自然的中文。保留作品中的特殊符号、波浪号、标点。不要加任何引号、解释、注释。直接输出译文一行。"
+    private static let descriptionPrompt = "你是作品简介翻译助手。输入是一个 JSON 字符串数组，每个元素是日文段落或短语。请把每个元素翻译为自然流畅的中文，保持数组长度与顺序完全一致。直接输出 JSON 字符串数组，不要包裹 markdown 代码块，不要任何解释。"
+    private static let trackNamePrompt = "你是音声作品的音轨名翻译助手。输入是一个 JSON 字符串数组，每个元素是一条日文音轨名。请把每条翻译为简洁自然的中文，严格保留开头的编号或序号前缀（如 \"#6B.\"、\"01.\"、\"track02_\"）以及原有的括号、波浪号等符号风格，保持数组长度与顺序完全一致。直接输出 JSON 字符串数组，不要包裹 markdown 代码块，不要任何解释。"
 
     private let config: Config
     private let send: Send

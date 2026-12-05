@@ -1,30 +1,36 @@
 import SwiftUI
 import TonariCore
 
-/// Every work in the library as a wall, reached from the library tab's
-/// 作品 row: three layouts, sort, source filter, random and imports.
+/// A catalog's works as a wall, reached from the library tab's DLsite or
+/// FANZA row (both catalogs from home's 最近添加): three layouts, sort,
+/// source filter, random and imports.
 struct WorksView: View {
+    let catalog: Catalog?
+
     @Environment(AppModel.self) private var model
     @Environment(EnrichmentQueue.self) private var enrichment
     @Environment(\.appDatabase) private var database
+    /// Saved only along with a token, so it alone tells the server is set.
+    @AppStorage(TonariServer.urlKey) private var serverAddress = ""
     @State private var works: [Work] = []
     @State private var trackCounts: [String: Int] = [:]
     @State private var remoteIds: Set<String> = []
     @State private var pickingFolder = false
+    @State private var importCatalog = Catalog.dlsite
 
     var body: some View {
-        WorkCollectionView(works: works, trackCounts: trackCounts, remoteIds: remoteIds)
+        WorkCollectionView(works: works, trackCounts: trackCounts, remoteIds: remoteIds, posters: catalog == .fanza)
             .overlay { emptyState }
-            .navigationTitle("作品")
+            .navigationTitle(catalog?.label ?? "作品")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
             .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
                 guard case .success(let url) = result else { return }
-                Task { await model.importLocalFolder(url, database: database, enrichment: enrichment) }
+                Task { await model.importLocalFolder(url, catalog: importCatalog, database: database, enrichment: enrichment) }
             }
             .safeAreaInset(edge: .bottom) { TaskBanner() }
-            .task(id: QueryKey(sort: model.sort, source: model.source)) {
-                let request = WorkQueries.library(sort: model.sort, source: model.source)
+            .task(id: QueryKey(sort: sort, source: model.source)) {
+                let request = WorkQueries.library(sort: sort, source: model.source, catalog: catalog)
                 await database.observe({ try request.fetchAll($0) }) { works = $0 }
             }
             .task {
@@ -37,7 +43,20 @@ struct WorksView: View {
             }
     }
 
-    /// Works still missing DLsite metadata or their cover.
+    /// FANZA's own; DLsite's also orders the wall of both.
+    private var sort: WorkSort {
+        catalog == .fanza ? model.fanzaSort : model.sort
+    }
+
+    private func select(_ field: WorkSortField) {
+        if catalog == .fanza {
+            model.fanzaSort = model.fanzaSort.selecting(field)
+        } else {
+            model.sort = model.sort.selecting(field)
+        }
+    }
+
+    /// Works still missing metadata or their cover.
     private var pendingEnrichment: Int {
         works.count { MetadataEnrichment.needsEnrichment($0, documents: .documentsDirectory) }
     }
@@ -49,15 +68,53 @@ struct WorksView: View {
 
     @ViewBuilder private var emptyState: some View {
         if works.isEmpty {
-            ContentUnavailableView {
-                Label("还没有作品", systemImage: "music.note")
-            } description: {
-                Text("导入一个包含 RJ 编号的文件夹开始使用")
-            } actions: {
-                Button("导入本地文件夹") { pickingFolder = true }
-                    .buttonStyle(.borderedProminent)
+            switch catalog {
+            case .dlsite:
+                ContentUnavailableView {
+                    Label("还没有 DLsite 作品", systemImage: "headphones")
+                } description: {
+                    Text("导入文件夹名含 RJ 编号的文件夹，例如 RJ01234567")
+                } actions: {
+                    importButton(.dlsite)
+                }
+            case .fanza:
+                ContentUnavailableView {
+                    Label("还没有 FANZA 作品", systemImage: "film.stack")
+                } description: {
+                    Text(serverAddress.isEmpty ? "FANZA 作品的资料经服务器查询，先填写服务器地址和 token" : "导入文件夹名含番号的文件夹，例如 SSIS-001")
+                } actions: {
+                    if serverAddress.isEmpty {
+                        Button("设置服务器") { model.openServerSettings() }.buttonStyle(.borderedProminent)
+                    } else {
+                        importButton(.fanza)
+                    }
+                }
+            case nil:
+                ContentUnavailableView {
+                    Label("还没有作品", systemImage: "music.note")
+                } description: {
+                    Text("导入文件夹名含 RJ 编号或番号的文件夹开始使用")
+                } actions: {
+                    LocalFolderImportMenu(pick: pickFolder)
+                        .labelStyle(.titleOnly)
+                        .buttonStyle(.borderedProminent)
+                }
             }
         }
+    }
+
+    /// A wall imports its own catalog without asking which.
+    private func importButton(_ catalog: Catalog) -> some View {
+        Button("导入本地文件夹", systemImage: "folder.badge.plus") {
+            if model.canImport(catalog) { pickFolder(catalog) }
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(model.tasks.isBusy)
+    }
+
+    private func pickFolder(_ catalog: Catalog) {
+        importCatalog = catalog
+        pickingFolder = true
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -66,8 +123,15 @@ struct WorksView: View {
             Button("随机来一部", systemImage: "dice", action: pickRandom)
             Menu("更多", systemImage: "ellipsis") {
                 Section("导入") {
-                    Button("导入本地文件夹", systemImage: "folder.badge.plus") { pickingFolder = true }
+                    if let catalog {
+                        Button("导入本地文件夹", systemImage: "folder.badge.plus") {
+                            if model.canImport(catalog) { pickFolder(catalog) }
+                        }
                         .disabled(model.tasks.isBusy)
+                    } else {
+                        LocalFolderImportMenu(pick: pickFolder)
+                            .disabled(model.tasks.isBusy)
+                    }
                     Button("从 115 导入", systemImage: "icloud.and.arrow.down") {
                         model.openP115()
                     }
@@ -80,14 +144,14 @@ struct WorksView: View {
                     }
                 }
                 Section("排序") {
-                    ForEach(WorkSortField.allCases, id: \.self) { field in
+                    ForEach(WorkSortField.fields(for: catalog), id: \.self) { field in
                         Button {
-                            model.sort = model.sort.selecting(field)
+                            select(field)
                         } label: {
-                            if model.sort.field == field {
-                                Label(field.label, systemImage: model.sort.descending ? "arrow.down" : "arrow.up")
+                            if sort.field == field {
+                                Label(field.label(catalog), systemImage: sort.descending ? "arrow.down" : "arrow.up")
                             } else {
-                                Text(field.label)
+                                Text(field.label(catalog))
                             }
                         }
                     }
@@ -109,16 +173,18 @@ struct WorksView: View {
     }
 
     private func pickRandom() {
-        model.openRandomWork(database: database)
+        model.openRandomWork(in: catalog, database: database)
     }
 }
 
 /// Works in the chosen layout: a cover grid, compact rows or one full-width
-/// cover per row.
+/// cover per row. FANZA's own wall shows upright posters instead, three to a
+/// row, or two in the large layout.
 struct WorkCollectionView: View {
     let works: [Work]
     let trackCounts: [String: Int]
     let remoteIds: Set<String>
+    var posters = false
 
     @Environment(AppModel.self) private var model
     @Environment(\.appDatabase) private var database
@@ -127,9 +193,9 @@ struct WorkCollectionView: View {
         switch model.viewMode {
         case .grid:
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14)], spacing: 18) {
+                LazyVGrid(columns: posters ? columns(3) : [GridItem(.adaptive(minimum: 150), spacing: 14)], spacing: 18) {
                     ForEach(works) { work in
-                        link(work) { WorkGridCell(work: work, isRemote: isRemote(work)) }
+                        link(work) { WorkGridCell(work: work, isRemote: isRemote(work), shape: shape) }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -138,7 +204,7 @@ struct WorkCollectionView: View {
         case .list:
             List(works) { work in
                 NavigationLink(value: Route.work(work.productId)) {
-                    WorkListRow(work: work, isRemote: isRemote(work), trackCount: trackCounts[work.productId] ?? 0)
+                    WorkListRow(work: work, isRemote: isRemote(work), trackCount: trackCounts[work.productId] ?? 0, shape: shape)
                 }
                 .navigationLinkIndicatorVisibility(.hidden)
                 .workContextMenu(work, trackCount: trackCounts[work.productId] ?? 0)
@@ -155,15 +221,21 @@ struct WorkCollectionView: View {
             .listStyle(.plain)
         case .cover:
             ScrollView {
-                LazyVStack(spacing: 24) {
+                LazyVGrid(columns: posters ? columns(2) : [GridItem(.flexible())], spacing: 24) {
                     ForEach(works) { work in
-                        link(work) { WorkCoverCell(work: work, isRemote: isRemote(work)) }
+                        link(work) { WorkCoverCell(work: work, isRemote: isRemote(work), shape: shape) }
                     }
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
             }
         }
+    }
+
+    private var shape: CoverShape { posters ? .poster : .landscape }
+
+    private func columns(_ count: Int) -> [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: count)
     }
 
     private func link(_ work: Work, @ViewBuilder label: () -> some View) -> some View {

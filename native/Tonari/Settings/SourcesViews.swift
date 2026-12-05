@@ -12,7 +12,7 @@ struct MediaSourcesView: View {
         List(sources) { source in
             VStack(alignment: .leading, spacing: 2) {
                 Label(source.folder.displayName, systemImage: source.folder.type == "local" ? "folder" : "icloud")
-                Text("\(Self.label(source.folder.type)) · \(source.workCount) 个作品")
+                Text("\(Self.label(source.folder.type)) · \(source.folder.catalog.label) · \(source.workCount) 个作品")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

@@ -73,7 +73,7 @@ public struct ScannedWork: Sendable {
 public struct ScanResult: Sendable {
     public let rootPath: String
     public let works: [ScannedWork]
-    /// Top-level folders with no RJ id in their name or their children's.
+    /// Top-level folders with no work id in their name or their children's.
     public let unrecognizedDirs: [String]
     public let errors: [String]
     /// Works skipped during the scan because they were already imported.
@@ -88,11 +88,12 @@ public struct ScanResult: Sendable {
     }
 }
 
-/// Finds RJ works under a folder: the folder itself, its children, or its
-/// grandchildren (e.g. 合集 → 系列 → RJxxx), each scanned recursively.
+/// Finds works under a folder by the ids `catalog` recognizes: the folder
+/// itself, its children, or its grandchildren (e.g. 合集 → 系列 → RJxxx),
+/// each scanned recursively.
 public enum FolderScanner {
     /// `only` limits building to one work, for single-work rescans.
-    public static func scan(_ root: URL, only productId: String? = nil) -> ScanResult {
+    public static func scan(_ root: URL, catalog: Catalog, only productId: String? = nil) -> ScanResult {
         let fm = FileManager.default
         var works: [ScannedWork] = []
         var unrecognized: [String] = []
@@ -107,19 +108,19 @@ public enum FolderScanner {
                 .sorted { $0.lastPathComponent < $1.lastPathComponent }
         }
 
-        if let id = RJID.extract(root.lastPathComponent) {
+        if let id = catalog.extractId(root.lastPathComponent) {
             add(root, id)
         } else {
             do {
                 for child in try subdirectories(root) {
-                    if let id = RJID.extract(child.lastPathComponent) {
+                    if let id = catalog.extractId(child.lastPathComponent) {
                         add(child, id)
                         continue
                     }
                     var found = false
                     do {
                         for grandchild in try subdirectories(child) {
-                            if let id = RJID.extract(grandchild.lastPathComponent) {
+                            if let id = catalog.extractId(grandchild.lastPathComponent) {
                                 add(grandchild, id)
                                 found = true
                             }

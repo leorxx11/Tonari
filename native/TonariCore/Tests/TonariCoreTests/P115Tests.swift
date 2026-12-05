@@ -45,7 +45,7 @@ struct P115ImportTests {
 
     @Test func importsWorksWithPickcodesAndSubtitles() async throws {
         let db = try AppDatabase.inMemory()
-        let imported = try await importer(db).importFolder(root)
+        let imported = try await importer(db).importFolder(root, catalog: .dlsite)
         #expect(imported.summary.worksInserted == 2)
         #expect(imported.subtitleCount == 1)
         #expect(try await db.reader.read { try Subtitle.fetchCount($0) } == 0)
@@ -69,8 +69,8 @@ struct P115ImportTests {
 
     @Test func reimportSkipsExistingWorksWhileScanning() async throws {
         let db = try AppDatabase.inMemory()
-        _ = try await importer(db).importFolder(root)
-        let again = try await importer(db).importFolder(root)
+        _ = try await importer(db).importFolder(root, catalog: .dlsite)
+        let again = try await importer(db).importFolder(root, catalog: .dlsite)
         #expect(again.summary.worksInserted == 0)
         #expect(again.summary.worksSkipped == 2)
         #expect(again.subtitleCount == 0)
@@ -79,7 +79,7 @@ struct P115ImportTests {
 
     @Test func failedSubfolderMarksWorkIncomplete() async throws {
         let db = try AppDatabase.inMemory()
-        let imported = try await importer(db, failing: ["c11"]).importFolder(root)
+        let imported = try await importer(db, failing: ["c11"]).importFolder(root, catalog: .dlsite)
         #expect(imported.summary.incompleteWorks == ["RJ01000001"])
         #expect(imported.summary.resultText.hasSuffix("可稍后重新导入：RJ01000001"))
         #expect(imported.subtitleCount == 0)
@@ -88,7 +88,7 @@ struct P115ImportTests {
 
     @Test func blockedSubtitleDownloadKeepsWorksAndOldSubtitles() async throws {
         let db = try AppDatabase.inMemory()
-        try await importer(db).importSubtitles(try await importer(db).importFolder(root))
+        try await importer(db).importSubtitles(try await importer(db).importFolder(root, catalog: .dlsite))
         let work = try await db.reader.read { try Work.fetchOne($0, key: "RJ01000001")! }
         await #expect(throws: P115Error.blocked) {
             try await importer(db, blocked: true).reimportWork(work)
@@ -102,7 +102,7 @@ struct P115ImportTests {
 
     @Test func rescanReplacesSubtitles() async throws {
         let db = try AppDatabase.inMemory()
-        try await importer(db).importSubtitles(try await importer(db).importFolder(root))
+        try await importer(db).importSubtitles(try await importer(db).importFolder(root, catalog: .dlsite))
         let work = try await db.reader.read { try Work.fetchOne($0, key: "RJ01000001")! }
         _ = try await importer(db, subtitle: "いいえ").reimportWork(work)
         let subtitle = try await db.reader.read { try Subtitle.fetchOne($0, key: "RJ01000001|01.mp3")! }
@@ -111,7 +111,7 @@ struct P115ImportTests {
 
     @Test func singleWorkRescanRevivesTombstone() async throws {
         let db = try AppDatabase.inMemory()
-        _ = try await importer(db).importFolder(root)
+        _ = try await importer(db).importFolder(root, catalog: .dlsite)
         try db.removeWork("RJ01000002")
         let work = try await db.reader.read { try Work.fetchOne($0, key: "RJ01000002")! }
         let summary = try await importer(db).reimportWork(work)

@@ -19,10 +19,12 @@ struct LibraryView: View {
     /// One importer serves both kinds: SwiftUI honors only one per view.
     @State private var importing = false
     @State private var importingVideos = false
+    @State private var importCatalog = Catalog.dlsite
     @AppStorage(CollectionSort.preferenceKey) private var sort = CollectionSort.createdAt
 
     private struct Counts: Sendable {
-        var works = 0
+        var dlsite = 0
+        var fanza = 0
         var videos = 0
         var favorites = 0
         var weekMs = 0
@@ -51,7 +53,8 @@ struct LibraryView: View {
             .toolbar {
                 DownloadsToolbarButton()
                 Menu("添加", systemImage: "plus") {
-                    Button("导入本地文件夹", systemImage: "folder.badge.plus") {
+                    LocalFolderImportMenu { catalog in
+                        importCatalog = catalog
                         importingVideos = false
                         importing = true
                     }
@@ -74,7 +77,7 @@ struct LibraryView: View {
                 if importingVideos {
                     Task { await model.importVideos(urls, database: database) }
                 } else {
-                    Task { await model.importLocalFolder(urls[0], database: database, enrichment: enrichment) }
+                    Task { await model.importLocalFolder(urls[0], catalog: importCatalog, database: database, enrichment: enrichment) }
                 }
             }
             .alert(namingTitle, isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
@@ -100,7 +103,8 @@ struct LibraryView: View {
             await database.observe({ db in
                 (
                     Counts(
-                        works: try Work.filter(Column("is_removed") == false).fetchCount(db),
+                        dlsite: try Work.filter(Column("is_removed") == false).filter(catalog: .dlsite).fetchCount(db),
+                        fanza: try Work.filter(Column("is_removed") == false).filter(catalog: .fanza).fetchCount(db),
                         videos: try VideoItem.fetchCount(db),
                         favorites: try Work.filter(Column("is_favorite") == true && Column("is_removed") == false).fetchCount(db)
                             + VideoItem.filter(Column("is_favorite") == true).fetchCount(db),
@@ -125,13 +129,13 @@ struct LibraryView: View {
 
     private var categories: some View {
         VStack(spacing: 0) {
-            categoryRow("作品", systemImage: "headphones", detail: "\(counts.works)", route: .works)
+            categoryRow("DLsite", systemImage: "headphones", detail: "\(counts.dlsite)", route: .works(.dlsite))
+            categoryRow("FANZA", systemImage: "film.stack", detail: "\(counts.fanza)", route: .works(.fanza))
             categoryRow("视频", systemImage: "film", detail: "\(counts.videos)", route: .videos)
             categoryRow("收藏", systemImage: "heart", detail: "\(counts.favorites)", route: .favoriteItems)
             categoryRow("已下载", systemImage: "arrow.down.circle", detail: downloadedDetail, route: .offlineDownloads)
-            categoryRow("声优", systemImage: "music.mic", detail: nil, route: .categories(.voiceActor))
-            categoryRow("社团", systemImage: "person.2", detail: nil, route: .categories(.circle))
-            categoryRow("标签", systemImage: "tag", detail: nil, route: .categories(.genre))
+            categoryRow("声优", systemImage: "music.mic", detail: nil, route: .categories(.voiceActor, .dlsite))
+            categoryRow("女优", systemImage: "person.crop.circle", detail: nil, route: .categories(.voiceActor, .fanza))
             categoryRow("播放历史", systemImage: "clock.arrow.circlepath", detail: nil, route: .playHistory)
             categoryRow("收听统计", systemImage: "chart.bar.xaxis", detail: "本周 \(Formatting.listening(ms: counts.weekMs))", route: .listenStats, last: true)
         }
@@ -290,3 +294,36 @@ struct CollageCover: View {
     }
 }
 
+
+/// 导入本地文件夹, asking first which catalog its works belong to; FANZA
+/// needs the server set, which `pick` is only called once it is.
+struct LocalFolderImportMenu<MenuLabel: View>: View {
+    @Environment(AppModel.self) private var model
+    let pick: (Catalog) -> Void
+    @ViewBuilder let label: () -> MenuLabel
+
+    var body: some View {
+        Menu {
+            Button { choose(.dlsite) } label: {
+                Text("DLsite 作品")
+                Text("文件夹名含 RJ 编号")
+            }
+            Button { choose(.fanza) } label: {
+                Text("FANZA 作品")
+                Text("文件夹名含番号，如 SSIS-001")
+            }
+        } label: {
+            label()
+        }
+    }
+
+    private func choose(_ catalog: Catalog) {
+        if model.canImport(catalog) { pick(catalog) }
+    }
+}
+
+extension LocalFolderImportMenu where MenuLabel == Label<Text, Image> {
+    init(pick: @escaping (Catalog) -> Void) {
+        self.init(pick: pick) { Label("导入本地文件夹", systemImage: "folder.badge.plus") }
+    }
+}

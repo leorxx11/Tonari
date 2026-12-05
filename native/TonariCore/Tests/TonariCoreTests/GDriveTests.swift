@@ -78,7 +78,7 @@ struct GDriveImportTests {
     @Test func importsWorksWithFileIds() async throws {
         let db = try AppDatabase.inMemory()
         let root = RemoteEntry(id: "root", path: "root", name: GDriveClient.sourceName, kind: .folder, sourceId: "gdrive")
-        let imported = try await importer(db).importFolder(root)
+        let imported = try await importer(db).importFolder(root, catalog: .dlsite)
         #expect(imported.summary.worksInserted == 1)
         let (work, tracks, source) = try await db.reader.read { db in
             (

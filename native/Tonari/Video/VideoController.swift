@@ -87,10 +87,11 @@ final class VideoController: SleepTarget {
 
     // MARK: - Transport
 
-    func play(_ video: PlayableVideo, origin: [RemoteEntry]? = nil) {
+    func play(_ video: PlayableVideo, origin: [RemoteEntry]? = nil, fromStart: Bool = false) {
         willPlay?()
         if self.video?.id == video.id {
             if let origin { self.origin = origin }
+            if fromStart { seek(to: 0) }
             play()
             return
         }
@@ -99,7 +100,7 @@ final class VideoController: SleepTarget {
         self.origin = origin
         observeLibrary()
         try! store.recordVideo(video)
-        let resume = try! store.videoResumeMs(video)
+        let resume = fromStart ? 0 : try! store.videoResumeMs(video)
         positionMs = resume
         durationMs = 0
         videoSize = nil

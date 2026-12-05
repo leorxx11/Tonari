@@ -1,0 +1,122 @@
+import Foundation
+import GRDB
+import Testing
+@testable import TonariCore
+
+struct FanzaEnrichmentTests {
+    let documents = URL.temporaryDirectory.appending(path: UUID().uuidString)
+
+    /// Answers from the server samples; SSIS-001's work stands in for every
+    /// cid, so a rematch is told by the cid written back.
+    private func service(_ db: AppDatabase, downloads: MetadataEnrichmentTests.Downloads = .init()) -> MetadataEnrichment {
+        MetadataEnrichment(database: db, documents: documents, transport: .init(
+            page: { _ in fatalError("FANZA works never ask DLsite") },
+            productInfo: { _ in fatalError("FANZA works never ask DLsite") },
+            download: { url, target in
+                downloads.record(url)
+                try Data("img".utf8).write(to: target)
+            },
+            fanzaMatch: { number in
+                try TonariServer.decoder.decode(FanzaMatch.self, from: try ServerSamples.data("fanza/match-\(number).json")).candidates
+            },
+            fanzaWork: { cid in
+                let data = try ServerSamples.data("fanza/work-ssis00001.json")
+                let json = String(decoding: data, as: UTF8.self).replacing(#""cid": "ssis00001""#, with: #""cid": "\#(cid)""#)
+                return try TonariServer.decoder.decode(FanzaWork.self, from: Data(json.utf8))
+            }
+        ), pause: .zero)
+    }
+
+    private func importShell(_ id: String, _ db: AppDatabase) async throws {
+        try await db.writer.write { try Work.shell(id, folderPath: "/x/\(id)", folderId: nil, at: .now).insert($0) }
+    }
+
+    private func work(_ id: String, _ db: AppDatabase) async throws -> Work {
+        try await db.reader.read { try Work.fetchOne($0, key: id)! }
+    }
+
+    @Test func enrichMatchesAndFillsSharedColumns() async throws {
+        let db = try AppDatabase.inMemory()
+        try await importShell("SSIS-001", db)
+        let downloads = MetadataEnrichmentTests.Downloads()
+        try await service(db, downloads: downloads).enrich("SSIS-001")
+
+        let work = try await work("SSIS-001", db)
+        #expect(work.fanzaContentId == "ssis00001")
+        #expect(work.title == "title 1")
+        #expect(work.descriptionHtml == "description 1")
+        #expect(work.voiceActors == ["actresses 1", "actresses 2"])
+        #expect(work.circleName == "エスワン ナンバーワンスタイル" && work.circleId == "3152")
+        #expect(work.seriesName == nil)
+        #expect(work.genresJson.count == 8)
+        #expect(work.releaseDate == Calendar.current.date(from: DateComponents(year: 2021, month: 2, day: 19)))
+        #expect(work.rating == 4.22 && work.ratingCount == 23 && work.reviewCount == 19)
+        #expect(work.wishlistCount == 13450)
+        #expect(work.mainImageUrl == "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001ps.jpg")
+        #expect(work.mainImageLocalPath == "images/SSIS-001/main.jpg")
+        #expect(work.sampleImageUrls.first == "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001pl.jpg")
+        #expect(work.sampleImageLocalPaths.count == 11)
+        #expect(downloads.count == 12)
+        let detail = try #require(work.fanzaDetail)
+        #expect(detail.contentType == "2d" && detail.exclusive && detail.hasSampleMovie)
+        #expect(detail.durationSeconds == 8826)
+        #expect(detail.label?.name == "S1 NO.1 STYLE")
+        #expect(detail.actresses.map(\.ruby) == ["nameRuby 1", "nameRuby 2"])
+        #expect(detail.ratingDistribution == [0, 1, 5, 5, 12])
+        #expect(!MetadataEnrichment.needsEnrichment(work, documents: documents))
+    }
+
+    @Test func latestDeliveredCandidateWins() async throws {
+        let db = try AppDatabase.inMemory()
+        try await importShell("MIDV-001", db)
+        try await service(db).enrich("MIDV-001")
+        #expect(try await work("MIDV-001", db).fanzaContentId == "midv00001")
+    }
+
+    @Test func noDigitalEditionSaysSo() async throws {
+        let db = try AppDatabase.inMemory()
+        try await importShell("ABP-001", db)
+        await #expect { try await service(db).enrich("ABP-001") } throws: {
+            $0.localizedDescription == "FANZA 上没有 ABP-001 的数字版"
+        }
+        #expect(try await work("ABP-001", db).scrapedAt == nil)
+    }
+
+    @Test func rematchKeepsThePickAndDropsTheOldTranslation() async throws {
+        let db = try AppDatabase.inMemory()
+        try await importShell("MIDV-001", db)
+        let enrichment = service(db)
+        try await enrichment.enrich("MIDV-001")
+        try await db.writer.write { try $0.execute(sql: "UPDATE works SET title_zh = '译', description_html_zh = '译文'") }
+        #expect(try await enrichment.fanzaCandidates("MIDV-001").map(\.cid) == ["midv00001", "48midv00001"])
+
+        try await enrichment.rematch("MIDV-001", to: "48midv00001")
+        var work = try await work("MIDV-001", db)
+        #expect(work.fanzaContentId == "48midv00001")
+        #expect(work.titleZh == nil && work.descriptionHtmlZh == nil)
+
+        try await enrichment.refreshMetadata("MIDV-001")
+        try await enrichment.refreshStats("MIDV-001")
+        work = try await self.work("MIDV-001", db)
+        #expect(work.fanzaContentId == "48midv00001")
+    }
+
+    @Test func statsRefreshTouchesOnlyNumbers() async throws {
+        let db = try AppDatabase.inMemory()
+        try await importShell("SSIS-001", db)
+        let enrichment = service(db)
+        try await enrichment.enrich("SSIS-001")
+        try await db.writer.write { try $0.execute(sql: "UPDATE works SET title = '旧', wishlist_count = 1") }
+        try await enrichment.refreshStats("SSIS-001")
+        let work = try await work("SSIS-001", db)
+        #expect(work.title == "旧")
+        #expect(work.wishlistCount == 13450)
+    }
+
+    @Test func descriptionTextBecomesHTML() throws {
+        let html = MetadataEnrichment.html("一行目 & <二>\n二行目")
+        #expect(html == "一行目 &amp; &lt;二&gt;<br>二行目")
+        #expect(try WorkDescription.parse(html!) == [.text([.paragraph("一行目 & <二>\n二行目")])])
+        #expect(MetadataEnrichment.html("") == nil)
+    }
+}

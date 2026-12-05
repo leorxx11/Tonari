@@ -3,7 +3,7 @@ import TonariCore
 
 /// One folder on 115, a WebDAV server or Google Drive. Each level is its own page on the
 /// navigation stack, so back steps up a single folder and the title names
-/// the current one. RJ folders already in the library show their cover and
+/// the current one. Work folders already in the library show their cover and
 /// title, looked up locally so browsing costs no extra requests (115 rate
 /// limits them); subfolders show no summary for the same reason.
 struct RemoteBrowserView: View {
@@ -78,12 +78,15 @@ struct RemoteBrowserView: View {
             }
         }
         .alert("导入到媒体库", isPresented: $confirmingImport) {
+            ForEach(Catalog.allCases, id: \.self) { catalog in
+                Button("按 \(catalog.label) 导入") { startImport(current, catalog: catalog) }
+            }
             Button("取消", role: .cancel) {}
-            Button("导入") { startImport(current) }
         } message: {
-            let rjIds = entries.filter(\.isFolder).compactMap { RJID.extract($0.name) }
-            let progress = rjIds.isEmpty ? "" : "这里有 \(rjIds.count) 个 RJ 文件夹，已导入 \(rjIds.count { imported[$0] != nil }) 个。\n"
-            Text("扫描「\(current.name)」下的所有 RJ 作品并导入媒体库？\n\(progress)导入在后台进行，可以继续浏览。")
+            let ids = entries.filter(\.isFolder).compactMap { Catalog.anyId($0.name) }
+            let rj = ids.count { Catalog.of($0) == .dlsite }
+            let progress = ids.isEmpty ? "" : "这里有 \(rj) 个 RJ 文件夹、\(ids.count - rj) 个番号文件夹，已导入 \(ids.count { imported[$0] != nil }) 个。\n"
+            Text("扫描「\(current.name)」下的作品并导入媒体库？DLsite 认 RJ 编号，FANZA 认番号。\n\(progress)导入在后台进行，可以继续浏览。")
         }
         .sheet(item: $subtitlePreview) { SubtitlePreviewSheet(source: $0) }
         .sheet(item: $textPreview) { TextPreviewSheet(file: $0) }
@@ -94,7 +97,7 @@ struct RemoteBrowserView: View {
         // another (on 115, rate-limited) request on it.
         .task { if !loaded { await load() } }
         .task(id: entries.map(\.id)) {
-            let ids = entries.filter(\.isFolder).compactMap { RJID.extract($0.name) }
+            let ids = entries.filter(\.isFolder).compactMap { Catalog.anyId($0.name) }
             let videoIds = entries.filter { $0.kind == .video }.map(PlaybackStore.historyId)
             await database.observe({ db in
                 (
@@ -164,12 +167,12 @@ struct RemoteBrowserView: View {
     }
 
     @ViewBuilder private func folderRow(_ entry: RemoteEntry) -> some View {
-        let rjId = RJID.extract(entry.name)
-        let work = rjId.flatMap { imported[$0] }
+        let workId = Catalog.anyId(entry.name)
+        let work = workId.flatMap { imported[$0] }
         NavigationLink(value: Route.remoteFolder(stack + [entry])) {
             if let work {
                 HStack(spacing: 12) {
-                    LocalImage(path: work.mainImageLocalPath, seed: work.productId)
+                    WorkArtwork(work: work)
                         .frame(width: 64, height: 48)
                         .clipShape(.rect(cornerRadius: 6))
                     VStack(alignment: .leading, spacing: 2) {
@@ -178,7 +181,7 @@ struct RemoteBrowserView: View {
                     }
                 }
             } else {
-                FileRow(icon: "folder.fill", tint: .blue, title: entry.name, detail: rjId.map { "\($0) · 未导入" } ?? "文件夹")
+                FileRow(icon: "folder.fill", tint: .blue, title: entry.name, detail: workId.map { "\($0) · 未导入" } ?? "文件夹")
             }
         }
         .contextMenu {
@@ -187,8 +190,8 @@ struct RemoteBrowserView: View {
             }
         }
         .swipeActions(edge: .trailing) {
-            if rjId != nil && work == nil {
-                Button("导入", systemImage: "square.and.arrow.down") { startImport(entry) }
+            if let workId, work == nil {
+                Button("导入", systemImage: "square.and.arrow.down") { startImport(entry, catalog: Catalog.of(workId)) }
                     .tint(.blue)
                     .disabled(model.tasks.isBusy)
             }
@@ -293,8 +296,9 @@ struct RemoteBrowserView: View {
         loading = false
     }
 
-    private func startImport(_ folder: RemoteEntry) {
-        Task { await model.importRemoteFolder(folder, database: database, enrichment: enrichment) }
+    private func startImport(_ folder: RemoteEntry, catalog: Catalog) {
+        guard model.canImport(catalog) else { return }
+        Task { await model.importRemoteFolder(folder, catalog: catalog, database: database, enrichment: enrichment) }
     }
 }
 

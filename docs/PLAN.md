@@ -38,7 +38,7 @@
 | N13 快捷指令 | App Intents（Spotlight 不做） | ✅ 2026-10-12 |
 | N14 DLsite 增强 | 愿望单特价、已购未入库、特价通知 | 不做（评估后没必要） |
 | S1 服务端 | Go 服务骨架、鉴权、CI 部署；FANZA 接口：番号匹配、详情、评价、样片链接 | ✅ 2026-12-05，方案见 [SERVER.md](SERVER.md) |
-| N15 FANZA 番号作品 | 导入选类型、番号识别、经服务端匹配与补全、独立详情页、样片与评价 | 方案见 [FANZA.md](FANZA.md) |
+| N15 FANZA 番号作品 | 导入选类型、番号识别、经服务端匹配与补全、独立详情页、样片与评价；资料库分 DLsite / FANZA 两面墙、加女优 | 已实现，待验收（2026-12-05），方案见 [FANZA.md](FANZA.md) |
 | N16 FANZA 发现 | 销量榜、新作、搜索、在线作品页、待入库 | 待 N15 |
 | N17 FANZA 账号 | DMM 网页登录、收藏夹 | 待 N16，先验证登录态 |
 | S2 DLsite 迁到服务端 | 补全、发现、搜索、chobit 解析改走服务端；登录与愿望单留在 App | 待排期 |
@@ -59,7 +59,7 @@
 - **115**：`P115Client` actor 串行、请求间隔 ≥1.2s、手动跟随重定向合并 Cookie；子文件夹不列内容摘要、预览文件点开才下载，避免触发风控。音频直链按曲解析，过期前 2 分钟重取，播放中失败或过期卡住重取一次。
 - **播放**：单个 `AVPlayer` 逐首加载；Combine `.values` 会丢 KVO 变化导致加载卡死，改用缓冲的 `AsyncStream`。音视频互斥由 `NowPlaying` 协调。
 - **画中画字幕**：逐句绘制成帧送入 `AVSampleBufferDisplayLayer`；AVKit 创建控制器时就查询播放状态，要先备好状态。
-- **数据库**：GRDB 查询条件里的 Date 按文本绑定，与 Unix 秒列比较要传秒数。原生新增改动走 `Schema.migrations`（18 `wanted_works`、19 PDF 归为 `document`、20 `offline_works`）。
+- **数据库**：GRDB 查询条件里的 Date 按文本绑定，与 Unix 秒列比较要传秒数。原生新增改动走 `Schema.migrations`（18 `wanted_works`、19 PDF 归为 `document`、20 `offline_works`、21 FANZA）。日期列存本地零点，显示时要按本地时区取日期：`.iso8601` 格式默认 UTC，东八区会早一天（N15 修正）。
 - **备份**：与 Flutter 版同格式；prefs 只带字符串 / 数字 / 布尔 / 字符串列表，复杂值存 JSON 字符串。
 - **SwiftSoup**：要自己做 HTML5 换行规范化；只改文本节点时仍输出原文，翻译简介要替换节点。
 - **SwiftUI**：同一视图只认一个 `fileImporter`，统一导入入口按类型切换一个选择器。
@@ -69,11 +69,12 @@
 - **离线下载**：`offline_works` 只记「哪部作品、哪个目录要离线」，文件在 `Documents/offline/<RJ>/<相对路径>`，下完才移入，存在即完整，不进备份。后台 `URLSession`（`httpMaximumConnectionsPerHost = 1`，115 全走同一 CDN 域名，等于串行），队列按作品加入先后、作品内按曲目列表的自然顺序（115 的 `file_path` 是 pickcode，不能用来排序）。实测三条系统行为：**App 在后台时新建的任务被限速**（1.8 MB/s，前台建的 11.7 MB/s，锁屏后仍保持）；**后台只在 session 里任务全部结束时唤醒 App 一次**，不是每首一次；115 直链有效期 32 分钟到 7 小时不等（`resolved` 日志的 `expiresIn`）。所以用滑动窗口：前台把已提交未完成的补到 15 首且不超过 10 GB（满速约 15 分钟内），每下完一首就补，App 中途离开就停；窗口在后台跑空后，每次唤醒只交 1 首慢速的，下完再唤醒交下一首；回到前台不动这首慢速的，把窗口其余位置补满快速的。实测同一域名的任务并非严格串行（常有两首同时下完），所以慢速那首不挡快速的。不用 resume data：CDN 虽有 `Accept-Ranges: bytes` 与 ETag，但用后台 session 的 resume data 重建的任务轮到时报「无此文件」失败（2026-10-12 实测）。解析中的曲目单独记一份，补窗口和过期重试不会重复提交同一首。排队中过期（非 200）换新链接重试一次，再失败或解析失败就整体暂停并写消息；暂停状态跨启动保留。系统唤醒时等所有解析中的链接交给 session 后才调 completion。作品下完前台弹横幅、后台发本地通知（点开进作品页，失败暂停进消息页），通知权限在第一次下载时申请；后台的完成通知要等那一批结束被唤醒时才发。删作品 / 来源会连带删表行，`OfflineDownloads` 观察表变化清掉多余文件。入口：详情页 ⋯ / 作品长按菜单下载，详情页播放按钮下进度条，主页 / 资料库工具栏总进度环（半屏「下载」），资料库「已下载」与存储空间「离线下载」同一列表。长按预览卡片不继承环境，用到 `@Environment` 对象的视图要显式 `.environment(...)` 注入。
 - **快捷指令**：App Intents 写在 App target 里（`Tonari/Intents/`），不需要 entitlement，重签后快捷指令照常可见（`Metadata.appintents` 里不含 Bundle ID）。继续收听 / 播放作品 / 随机播放是 `AudioPlaybackIntent`，不拉起前台；依赖经 `AppDependencyManager` 注入（播放器、`AppModel`、数据库）。`WorkEntity` 的封面压成小 JPEG 放进实体，快捷指令 / Siri 在别的进程读不到 App 沙盒文件。
 - **锁屏播放建议**：SiriKit 的 `INUpcomingMediaManager` + `INInteraction` 上报 `INPlayMediaIntent`（`Tonari/Intents/SiriMedia.swift`），App Intents 没有对应接口。开通靠三样，缺一样系统就不建议（2026-11 第一版只做了上报，几天都没出现）：`Tonari/Intents/Intents.intentdefinition` 定制系统 PlayMedia 意图，支持组合只有 `mediaContainer`；Info.plist 的 `INSupportedMediaCategories`（有声书）；上报与建议的意图只把作品放在 `mediaContainer`，其他参数都不填。上报还要求 Info.plist 的 `NSUserActivityTypes` 列出 `INPlayMediaIntent`：只有 `INIntentsSupported` 不算，`donate()` 报 IntentsErrorDomain 1901。启动时还要设一次 `INMediaUserContext`（作品数）。`.intentdefinition` 是手写的 plist，Xcode 的 `intentbuilderc` 会编进包里。真机验证可打开「设置 → 开发者 → 快捷指令测试」里的 Display Donations on Lock Screen，播一部作品后锁屏马上能看到上报；诊断日志记 `siri donated` / `play_intent`。要 Siri entitlement（`tools/sign-ipa.sh` 写入）、Info.plist 的 `INIntentsSupported` 与 `NSSiriUsageDescription`，还要申请 Siri 权限。描述文件是 explicit App ID，Intents 扩展签不了，所以走 iOS 14 起的 App 内处理：`AppDelegate.application(_:handlerFor:)`，系统只对支持多场景的 App 调它（生成的 Info.plist 已是 `UIApplicationSupportsMultipleScenes = true`）。`requestSiriAuthorization` 没有 async 版，回调在别的队列，闭包要标 `@Sendable`，否则继承主 actor 隔离，回调时崩溃。
+- **FANZA**：番号正则要「前面不能紧挨字母数字」，Swift Regex 不支持后行断言，改用 `(?:^|[^A-Za-z0-9])` 开头的分组。服务器给的日期是日本日，按日本时区取年月日后存成本地零点，与 DLsite 一致。样片能否播放用 `Range: bytes=0-0` 请求只看响应头，403 即非日本 IP，提示后不进播放器。FANZA 评价没有剧透字段（GraphQL 与前端查询都核对过），设计稿的剧透折叠改为长评折叠 4 行。Swift 测试从 `server/testdata/v1/` 解码接口样例，`ci.yml` 因此不忽略这个目录。
 - **chobit 试听**：`chobit.cc/api/v1/dlsite/embed` → 嵌入页 `.track-list li[data-src]`，翻译版取原作。
 
 ## 5. 界面方案
 
-示意图在 `design/`，浏览器直接打开：[主页](design/home.html) · [发现](design/discover.html) · [媒体库](design/library-layouts.html) · [作品详情](design/work-detail.html) · [曲目翻页](design/track-pager.html) · [资源页](design/work-files.html) · [浏览](design/browse.html) · [收藏](design/favorites.html) · [设置](design/settings.html)（[整改](design/settings-cleanup.html)） · [迷你播放栏](design/mini-player.html) · [搜索](design/search.html) · [视频](design/video.html) · [离线下载进度](design/offline-progress.html)（采用全局 B、作品页 A） · [FANZA 作品详情](design/fanza-detail.html)（待确认）。
+示意图在 `design/`，浏览器直接打开：[主页](design/home.html) · [发现](design/discover.html) · [媒体库](design/library-layouts.html) · [作品详情](design/work-detail.html) · [曲目翻页](design/track-pager.html) · [资源页](design/work-files.html) · [浏览](design/browse.html) · [收藏](design/favorites.html) · [设置](design/settings.html)（[整改](design/settings-cleanup.html)） · [迷你播放栏](design/mini-player.html) · [搜索](design/search.html) · [视频](design/video.html) · [离线下载进度](design/offline-progress.html)（采用全局 B、作品页 A） · [FANZA 作品详情](design/fanza-detail.html)（N15 已实现，评价无剧透折叠；播放区与出演按 [调整稿](design/fanza-detail-restyle.html) A + D）。
 
 整体对标 Apple Music / iOS 26 原生组件：去卡片底色与阴影，封面直接放背景上（DLsite 原图 4:3），长按用系统 `contextMenu`。示意图之外的规则：
 

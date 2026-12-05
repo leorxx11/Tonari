@@ -1,9 +1,18 @@
 import Foundation
 
 enum Formatting {
-    /// `2023-09-10`
+    /// `2023-09-10`. Release dates are stored at local midnight, so the
+    /// day is read in the local zone, not ISO 8601's default UTC.
     static func date(_ date: Date) -> String {
-        date.formatted(.iso8601.year().month().day().dateSeparator(.dash))
+        date.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day().dateSeparator(.dash))
+    }
+
+    /// `2021/02/18` as FANZA writes dates, in `timeZone`.
+    static func slashDate(_ date: Date, in timeZone: TimeZone = .current) -> String {
+        date.formatted(Date.VerbatimFormatStyle(
+            format: "\(year: .defaultDigits)/\(month: .twoDigits)/\(day: .twoDigits)",
+            timeZone: timeZone, calendar: Calendar(identifier: .gregorian)
+        ))
     }
 
     /// `12,345`

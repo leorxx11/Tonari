@@ -214,7 +214,7 @@ struct HomeView: View {
 
     private var pickButtons: some View {
         HStack(spacing: 12) {
-            pickButton("随机一部", systemImage: "shuffle") { model.openRandomWork(database: database) }
+            pickButton("随机一部", systemImage: "shuffle") { model.openRandomWork(in: nil, database: database) }
             pickButton("按标签挑", systemImage: "tag") { pickingTags = true }
         }
         .padding(.horizontal, 16)
@@ -252,10 +252,11 @@ struct HomeView: View {
         }
     }
 
-    /// 最近添加's arrow opens the whole wall sorted by when works came in.
+    /// 最近添加's arrow opens the wall of both catalogs sorted by when works
+    /// came in.
     private func showAllAdded() {
         model.sort = WorkSort(field: .addedAt, descending: true)
-        model.push(.works)
+        model.push(.works(nil))
     }
 }
 
@@ -270,7 +271,7 @@ private struct ResumeCard: View {
     var body: some View {
         let playing = player.work?.productId == resume.work.productId && player.isPlaying
         NavigationLink(value: Route.work(resume.work.productId)) {
-            LocalImage(path: resume.work.mainImageLocalPath, seed: resume.work.productId)
+            WorkArtwork(work: resume.work)
                 .aspectRatio(4 / 3, contentMode: .fit)
                 .overlay(alignment: .bottom) {
                     LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
@@ -371,7 +372,7 @@ private struct WorkTile: View {
     var body: some View {
         NavigationLink(value: Route.work(work.productId)) {
             VStack(alignment: .leading, spacing: 2) {
-                LocalImage(path: work.mainImageLocalPath, seed: work.productId)
+                WorkArtwork(work: work)
                     .aspectRatio(4 / 3, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: 8))
                     .padding(.bottom, 4)

@@ -111,7 +111,7 @@ struct WebdavServerTests {
         let db = try AppDatabase.inMemory()
         let server = try server(db)
         let folder = RemoteEntry(id: "/dav/ASMR", path: "/dav/ASMR", name: "ASMR", kind: .folder, sourceId: server.id)
-        let imported = try await importer(db, server).importFolder(folder)
+        let imported = try await importer(db, server).importFolder(folder, catalog: .dlsite)
         #expect(imported.summary.worksInserted == 1)
         #expect(try await importer(db, server).importSubtitles(imported) == 1)
         let (work, track, source) = try await db.reader.read { db in
@@ -133,7 +133,7 @@ struct WebdavServerTests {
         let server = try server(db)
         let root = RemoteEntry(id: "/dav", path: "/dav", name: server.name, kind: .folder, sourceId: server.id)
         let importer = RemoteImport(database: db, source: .webdav(server, list: { _ in [] }, download: { _ in Data() }))
-        _ = try await importer.importFolder(root)
+        _ = try await importer.importFolder(root, catalog: .dlsite)
         #expect(try await db.reader.read { try ImportedFolder.fetchOne($0)!.displayName } == "NAS")
     }
 
@@ -142,7 +142,7 @@ struct WebdavServerTests {
         let server = try server(db)
         let folder = RemoteEntry(id: "/dav/ASMR", path: "/dav/ASMR", name: "ASMR", kind: .folder, sourceId: server.id)
         await #expect(throws: WebdavError.unauthorized) {
-            try await importer(db, server, unauthorized: true).importFolder(folder)
+            try await importer(db, server, unauthorized: true).importFolder(folder, catalog: .dlsite)
         }
     }
 
@@ -161,7 +161,7 @@ struct WebdavServerTests {
         let db = try AppDatabase.inMemory()
         let server = try server(db)
         let folder = RemoteEntry(id: "/dav/ASMR", path: "/dav/ASMR", name: "ASMR", kind: .folder, sourceId: server.id)
-        _ = try await importer(db, server).importFolder(folder)
+        _ = try await importer(db, server).importFolder(folder, catalog: .dlsite)
         let video = RemoteEntry(id: "/dav/v.mp4", path: "/dav/v.mp4", name: "v.mp4", kind: .video, sourceId: server.id)
         try db.addVideo(PlayableVideo(remote: video, sourceName: server.name))
         let audio = RemoteEntry(id: "/dav/a.mp3", path: "/dav/a.mp3", name: "a.mp3", kind: .audio, sourceId: server.id)

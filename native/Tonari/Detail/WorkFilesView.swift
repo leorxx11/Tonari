@@ -197,7 +197,7 @@ struct WorkFilesView: View {
             }
             .tint(.primary)
         case "video":
-            if let playable = playable(file) {
+            if let playable = PlayableVideo(file: file, source: source) {
                 Button {
                     model.playVideo(playable, with: video)
                 } label: {
@@ -219,20 +219,6 @@ struct WorkFilesView: View {
             .tint(.primary)
         default:
             FileRow(icon: icon, tint: tint, title: file.fileName, detail: Formatting.bytes(file.fileSizeBytes))
-        }
-    }
-
-    /// 115 works keep the pickcode as the file path, WebDAV ones the server
-    /// path, Google Drive ones the file id and Baidu ones the fs_id; local
-    /// ones play in place from their folder.
-    private func playable(_ file: WorkFile) -> PlayableVideo? {
-        switch source?.type {
-        case "p115": PlayableVideo(p115Pickcode: file.filePath, fileName: file.fileName, size: file.fileSizeBytes)
-        case "webdav": PlayableVideo(webdav: source!, path: file.filePath, fileName: file.fileName, size: file.fileSizeBytes)
-        case "gdrive": PlayableVideo(gdriveFileId: file.filePath, fileName: file.fileName, size: file.fileSizeBytes)
-        case "baidu": PlayableVideo(baiduFsId: file.filePath, fileName: file.fileName, size: file.fileSizeBytes)
-        case "local": PlayableVideo(folder: source!, filePath: file.filePath, fileName: file.fileName, size: file.fileSizeBytes)
-        default: nil
         }
     }
 
