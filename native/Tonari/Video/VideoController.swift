@@ -20,9 +20,13 @@ final class VideoController: SleepTarget {
     private(set) var origin: [RemoteEntry]?
     private(set) var isPlaying = false
     private(set) var isLoading = false
+    private(set) var isBuffering = false
     private(set) var positionMs = 0
+    private(set) var bufferedMs = 0
     private(set) var durationMs = 0
     private(set) var rate: Float = 1
+    /// Active while long-pressing the picture; nil returns to `rate`.
+    private(set) var temporaryRate: Float?
     /// Pixel size of the picture, for laying it out at its own ratio.
     private(set) var videoSize: CGSize?
     /// Playing 115's transcode instead of the file itself; remembered per
@@ -173,8 +177,13 @@ final class VideoController: SleepTarget {
 
     func setRate(_ rate: Float) {
         self.rate = rate
-        engine?.playbackRate = rate
+        if temporaryRate == nil { engine?.playbackRate = rate }
         publishNowPlaying()
+    }
+
+    func setTemporaryRate(_ rate: Float?) {
+        temporaryRate = rate
+        engine?.playbackRate = rate ?? self.rate
     }
 
     var volume: Float {
@@ -194,6 +203,9 @@ final class VideoController: SleepTarget {
         libraryItem = nil
         origin = nil
         isPlaying = false
+        isBuffering = false
+        bufferedMs = 0
+        temporaryRate = nil
         publishNowPlaying()
     }
 
@@ -206,6 +218,8 @@ final class VideoController: SleepTarget {
     private func load(from startMs: Int, andPlay: Bool) {
         loadTask?.cancel()
         isLoading = true
+        isBuffering = false
+        bufferedMs = 0
         offersTranscode = false
         let video = video!
         let transcode = usesTranscode
@@ -224,7 +238,7 @@ final class VideoController: SleepTarget {
                 guard opened else { throw VideoError.cannotOpen }
                 durationMs = Int(engine.durationMs)
                 videoSize = engine.videoInfo.map { CGSize(width: $0.width, height: $0.height) }
-                engine.playbackRate = rate
+                engine.playbackRate = temporaryRate ?? rate
                 isLoading = false
                 let audio = engine.audioInfo
                 DiagnosticLog.shared.write("video", "loaded", [
@@ -387,6 +401,7 @@ final class VideoController: SleepTarget {
                 "status": status.names, "bufferedMs": engine.bufferedMs, "positionMs": engine.positionMs,
             ])
         }
+        isBuffering = !isLoading && !status.contains(.end) && (status.contains(.buffering) || status.contains(.stalled))
         if added.contains(.end) {
             DiagnosticLog.shared.write("video", "end", ["positionMs": positionMs, "engineMs": engine?.positionMs ?? -1, "durationMs": durationMs])
             positionMs = durationMs
@@ -421,6 +436,7 @@ final class VideoController: SleepTarget {
         if let seekingUntil, Date.now < seekingUntil { return }
         seekingUntil = nil
         positionMs = Int(engine.positionMs)
+        bufferedMs = max(0, Int(engine.bufferedMs))
         if Date.now.timeIntervalSince(lastSave) > 5 { saveProgress() }
     }
 

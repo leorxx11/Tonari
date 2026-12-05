@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视频播放器重设计（竖屏优先 · 横竖屏全状态）</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+<style>
+:root{
+  --surface-0:#f5f5f4;--surface-2:#fff;--border:rgba(0,0,0,.1);
+  --text-primary:#1a1a19;--text-secondary:#5f5e5a;--text-muted:#888780;
+  --seal:#e0493f;--tint:#0a84ff;--green:#248a3d;--amber:#c77c00;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --surface-0:#141413;--surface-2:#252523;--border:rgba(255,255,255,.1);
+    --text-primary:#f1efe8;--text-secondary:#b4b2a9;--text-muted:#888780;
+    --seal:#ff5a4f;--tint:#0a84ff;--green:#30d158;--amber:#ffd60a;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;padding:24px 16px 56px;background:var(--surface-0);color:var(--text-primary);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans",sans-serif}
+main{max-width:1320px;margin:0 auto}
+h1{font-size:20px;font-weight:700;margin:0 0 6px}
+h2{font-size:15.5px;font-weight:600;margin:34px 0 10px}
+.meta{font-size:13px;color:var(--text-secondary);margin:0 0 16px;line-height:1.65}
+.card{background:var(--surface-2);border:0.5px solid var(--border);border-radius:16px;padding:16px 18px;margin-bottom:12px}
+.card p,.card li{font-size:13px;color:var(--text-secondary);line-height:1.72;margin:0}
+.card ul{margin:0;padding-left:20px}
+.card b{color:var(--text-primary);font-weight:600}
+.card code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:rgba(128,128,128,.14);padding:1px 5px;border-radius:4px;color:var(--text-primary)}
+.phones{display:flex;gap:24px;flex-wrap:wrap;margin-top:14px;align-items:flex-start}
+.shot{display:flex;flex-direction:column;align-items:center}
+.label{font-size:13px;font-weight:600;margin-bottom:10px;align-self:flex-start;display:flex;align-items:center;gap:6px}
+.label .tag-rec{color:var(--seal);font-weight:600}
+.label .tag-sub{color:var(--text-muted);font-weight:500}
+.caption{font-size:12px;color:var(--text-muted);margin-top:12px;line-height:1.65}
+.caption b{color:var(--text-secondary);font-weight:600}
+
+/* ===== Portrait Phone (375x812 scaled cleanly to 300x650 so 4 fit comfortably) ===== */
+.phone-p{
+  position:relative;width:300px;height:650px;border-radius:40px;background:#000;color:#fff;
+  overflow:hidden;box-shadow:0 0 0 7px #1d1d1f,0 12px 32px rgba(0,0,0,.28);
+  display:flex;flex-direction:column;font-size:13px;user-select:none;
+}
+.shot-p .caption{width:300px}
+
+/* ===== Landscape Phone (19.5:9, 608x280) ===== */
+.phone-l{
+  position:relative;width:608px;max-width:100%;height:280px;border-radius:36px;background:#000;color:#fff;
+  overflow:hidden;box-shadow:0 0 0 7px #1d1d1f,0 12px 32px rgba(0,0,0,.28);
+  display:flex;flex-direction:column;font-size:13px;user-select:none;
+}
+.shot-l .caption{width:608px;max-width:100%}
+
+/* iOS status bar & home indicator */
+.st{height:38px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;font-weight:600;color:rgba(255,255,255,.92);position:relative;z-index:4;flex:none}
+.island{width:84px;height:22px;border-radius:11px;background:#0a0a0c;border:0.5px solid rgba(255,255,255,.08)}
+.home-ind{position:absolute;bottom:7px;left:50%;transform:translateX(-50%);width:108px;height:4px;border-radius:2px;background:rgba(255,255,255,.38);z-index:6}
+.home-ind.l{width:140px;bottom:6px}
+
+/* Liquid Glass controls */
+.gb{
+  width:36px;height:36px;border-radius:50%;
+  background:rgba(255,255,255,.14);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:0.5px solid rgba(255,255,255,.18);
+  display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:17px;flex:none;
+}
+.gb.sm{width:32px;height:32px;font-size:15px}
+.gb.lg{width:54px;height:54px;font-size:24px;background:rgba(255,255,255,.18)}
+.gb.md{width:44px;height:44px;font-size:20px}
+.gb.pill{width:auto;padding:0 12px;border-radius:99px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.gb.pill.sm{height:32px;padding:0 10px;font-size:11.5px}
+.gb.active{background:rgba(255,255,255,.28);border-color:rgba(255,255,255,.35)}
+
+/* Top bar */
+.topbar{display:flex;align-items:center;gap:8px;padding:4px 14px 6px;position:relative;z-index:4;flex:none}
+.topbar .ttl{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.topbar .sub-ttl{font-size:11px;color:rgba(255,255,255,.55);font-weight:400;margin-left:6px}
+
+/* Video frame (16:9 cinema placeholder, dark warm lighting, no real content) */
+.stage{flex:1;display:flex;align-items:center;justify-content:center;position:relative;min-height:0}
+.frame169{
+  width:100%;aspect-ratio:16/9;position:relative;overflow:hidden;
+  background:
+    radial-gradient(ellipse 60% 70% at 62% 45%, rgba(235,175,130,.38), transparent 65%),
+    radial-gradient(ellipse 50% 60% at 28% 55%, rgba(92,126,178,.32), transparent 65%),
+    linear-gradient(155deg,#1d2029 0%,#2d2424 52%,#14161c 100%);
+}
+.frame169::after{
+  content:"";position:absolute;inset:0;
+  background:radial-gradient(circle at 50% 50%,transparent 55%,rgba(0,0,0,.35) 100%);
+}
+.frame-mark{
+  position:absolute;left:12px;bottom:10px;font-size:10px;color:rgba(255,255,255,.45);
+  letter-spacing:.4px;z-index:2;font-variant-numeric:tabular-nums;
+}
+.clean-pill{
+  position:absolute;right:10px;top:10px;font-size:10px;font-weight:600;
+  padding:2px 7px;border-radius:99px;background:rgba(48,209,88,.22);border:0.5px solid rgba(48,209,88,.55);color:#7ef29a;z-index:2;
+}
+/* Landscape full video background */
+.frame-full{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 48% 72% at 58% 44%, rgba(235,175,130,.36), transparent 64%),
+    radial-gradient(ellipse 46% 65% at 26% 58%, rgba(92,126,178,.32), transparent 66%),
+    linear-gradient(155deg,#1d2029 0%,#2b2324 52%,#14161c 100%);
+}
+.frame-full .pillar-l,.frame-full .pillar-r{position:absolute;top:0;bottom:0;width:54px;background:#000}
+.frame-full .pillar-l{left:0}
+.frame-full .pillar-r{right:0}
+.grad-top{position:absolute;top:0;left:0;right:0;height:68px;background:linear-gradient(to bottom,rgba(0,0,0,.72),transparent);pointer-events:none;z-index:2}
+.grad-bot{position:absolute;bottom:0;left:0;right:0;height:110px;background:linear-gradient(to top,rgba(0,0,0,.84),transparent);pointer-events:none;z-index:2}
+
+/* Scrubber */
+.scrub-wrap{padding:0 16px}
+.track{position:relative;height:6px;border-radius:99px;background:rgba(255,255,255,.18)}
+.track.tall{height:10px;background:rgba(255,255,255,.22)}
+.track.thin{height:3px;background:rgba(255,255,255,.18)}
+.buf{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:rgba(255,255,255,.22)}
+.fill{position:absolute;left:0;top:0;bottom:0;border-radius:99px;background:rgba(255,255,255,.88)}
+.fill.accent{background:#fff}
+.knob{position:absolute;top:50%;transform:translate(-50%,-50%);width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.55)}
+.times{display:flex;justify-content:space-between;margin-top:6px;font-size:11px;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.78)}
+.times .dim{color:rgba(255,255,255,.52)}
+
+/* Portrait bottom thumb zone */
+.p-bottom{padding:10px 0 26px;flex:none;position:relative;z-index:4;display:flex;flex-direction:column;gap:14px}
+.p-transport{display:flex;align-items:center;justify-content:center;gap:34px;padding:2px 0}
+.p-tools{display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+.p-tools .grp{display:flex;align-items:center;gap:10px}
+
+/* Floating Time HUD (above finger, clear of video) */
+.hud-time{
+  position:absolute;left:50%;transform:translateX(-50%);z-index:6;
+  background:rgba(28,28,30,.86);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border:0.5px solid rgba(255,255,255,.2);border-radius:16px;
+  padding:8px 16px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.45);
+  white-space:nowrap;
+}
+.hud-time .big{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.2px}
+.hud-time .big span{color:rgba(255,255,255,.45);font-weight:500;font-size:13px}
+.hud-time .sub{font-size:11px;margin-top:2px;color:rgba(255,255,255,.72);display:flex;align-items:center;justify-content:center;gap:6px;font-variant-numeric:tabular-nums}
+.hud-time .delta{color:#64d2ff;font-weight:600}
+.hud-time .fine{color:#ffd60a;font-weight:600}
+.hud-time.cancel{background:rgba(58,28,28,.88);border-color:rgba(255,90,79,.45)}
+.hud-time.cancel .big{font-size:14px;color:#ff8a80}
+
+/* Speed pill (long press 2x) */
+.hud-speed{
+  position:absolute;top:52px;left:50%;transform:translateX(-50%);z-index:6;
+  background:rgba(28,28,30,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border:0.5px solid rgba(255,255,255,.2);border-radius:99px;
+  padding:6px 14px;display:inline-flex;align-items:center;gap:7px;
+  font-size:12.5px;font-weight:600;color:#fff;white-space:nowrap;
+  box-shadow:0 6px 20px rgba(0,0,0,.4);
+}
+.hud-speed .chev{color:#ffd60a;display:inline-flex;letter-spacing:-3px;font-size:14px}
+.hud-speed .hint{font-size:10.5px;color:rgba(255,255,255,.55);font-weight:400;margin-left:2px}
+
+/* Finger illustration for scrub / gesture */
+.finger{
+  position:absolute;width:30px;height:30px;border-radius:50%;
+  background:rgba(255,255,255,.22);border:1.5px solid rgba(255,255,255,.78);
+  box-shadow:0 0 0 6px rgba(255,255,255,.08);z-index:7;pointer-events:none;
+}
+.finger-arrow{
+  position:absolute;color:rgba(255,255,255,.65);font-size:11px;display:flex;align-items:center;gap:4px;white-space:nowrap;z-index:7;
+}
+.faded{opacity:.18}
+.mark-ring{outline:1.5px dashed var(--seal);outline-offset:3px;border-radius:14px}
+
+/* Landscape controls */
+.l-top{position:relative;z-index:4;display:flex;align-items:center;gap:10px;padding:12px 26px 0}
+.l-top .ttl{font-size:14px;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.l-bot{position:relative;z-index:4;margin-top:auto;padding:0 26px 16px;display:flex;flex-direction:column;gap:8px}
+.l-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.l-row .grp{display:flex;align-items:center;gap:8px}
+.l-time{font-size:12px;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.88);margin-left:6px}
+.l-time span{color:rgba(255,255,255,.48)}
+
+/* Gesture zone map */
+.zone-box{position:absolute;inset:0;z-index:5;padding:42px 14px 26px;display:flex;flex-direction:column;gap:8px}
+.z-area{border:1px dashed rgba(255,255,255,.28);border-radius:12px;padding:8px 10px;font-size:11px;color:rgba(255,255,255,.85);background:rgba(255,255,255,.04);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:3px}
+.z-area b{color:#fff;font-size:11.5px}
+.z-area.blue{border-color:rgba(100,210,255,.55);background:rgba(100,210,255,.09)}
+.z-area.amber{border-color:rgba(255,214,10,.55);background:rgba(255,214,10,.08)}
+.z-area.green{border-color:rgba(48,209,88,.55);background:rgba(48,209,88,.08)}
+
+/* Comparison table & grids */
+.cmp{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+.cmp th,.cmp td{padding:9px 10px;text-align:left;border-bottom:0.5px solid var(--border);vertical-align:top;line-height:1.6}
+.cmp th{color:var(--text-primary);font-weight:600;background:rgba(128,128,128,.06);white-space:nowrap}
+.cmp td{color:var(--text-secondary)}
+.badge{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;margin-left:4px}
+.badge.rec{background:rgba(224,73,63,.14);color:var(--seal)}
+.badge.must{background:rgba(224,73,63,.14);color:var(--seal)}
+.badge.opt{background:rgba(10,132,255,.14);color:var(--tint)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:10px}
+.box{background:var(--surface-2);border:0.5px solid var(--border);border-radius:14px;padding:14px 16px}
+.box h3{font-size:13.5px;margin:0 0 6px;font-weight:600;display:flex;align-items:center;gap:6px}
+.box p{font-size:12.5px;color:var(--text-secondary);line-height:1.68;margin:0}
+</style>
+</head>
+<body>
+<main>
+<h1>视频播放器重设计（竖屏优先 · 横竖屏全状态）</h1>
+<p class="meta">2026-12-05 定稿（5A 松手跳转 · 长按默认 2.0x 左右滑 1.0x–3.0x / 0.1x 精度 · 不加可选项）· 针对竖屏高频使用 + 横屏全屏观看重构控制层与手势体系，逐一解决 5 个痛点并修复横屏旋转 Bug 与缓冲提示。示例画面均为虚构色块。</p>
+
+<div class="card">
+  <ul>
+    <li><b>核心改动一句话</b>：<b>把播放 / 快退 / 快进彻底移出画面正中央</b>——竖屏落进下方拇指黑边区，横屏收进底栏左端，画面永久零遮挡；拖动进度条或左右横滑时，其余控件淡出、在手指上方高处弹出大号时间胶囊；新增<b>长按 2x 倍速</b>、<b>竖屏横滑微调 + 上滑取消</b>、<b>进度条上滑精细变速</b>，并修复横屏切换无响应 Bug。</li>
+  </ul>
+</div>
+
+<!-- ==================== 一、竖屏全状态 ==================== -->
+<h2>一、竖屏播放页：四个核心状态（痛点 1 · 2 · 4 · 5）</h2>
+<div class="phones">
+
+  <!-- 竖屏 1: 常规控制态 -->
+  <div class="shot shot-p">
+    <div class="label">1 · 竖屏常规态<span class="tag-rec">中央零遮挡</span></div>
+    <div class="phone-p">
+      <div class="st"><span>17:30</span><div class="island"></div><span>5G 100%</span></div>
+      <div class="topbar">
+        <span class="gb"><i class="ti ti-chevron-down"></i></span>
+        <span class="ttl">ABCD-123</span>
+        <span class="gb"><i class="ti ti-cast"></i></span>
+        <span class="gb"><i class="ti ti-dots"></i></span>
+      </div>
+      <div class="stage">
+        <div class="frame169">
+          <span class="clean-pill">画面 100% 无遮挡</span>
+          <span class="frame-mark">16:9 原比例居中</span>
+        </div>
+      </div>
+      <div class="p-bottom">
+        <div class="scrub-wrap">
+          <div class="track">
+            <div class="buf" style="width:42%"></div>
+            <div class="fill" style="width:18%"></div>
+          </div>
+          <div class="times"><span>12:30</span><span class="dim">2:11:02</span></div>
+        </div>
+        <div class="p-transport mark-ring" style="margin:0 16px">
+          <span class="gb md"><i class="ti ti-rewind-backward-10"></i></span>
+          <span class="gb lg"><i class="ti ti-player-pause-filled"></i></span>
+          <span class="gb md"><i class="ti ti-rewind-forward-10"></i></span>
+        </div>
+        <div class="p-tools">
+          <div class="grp">
+            <span class="gb"><i class="ti ti-moon-stars"></i></span>
+            <span class="gb pill">1x</span>
+          </div>
+          <div class="grp">
+            <span class="gb"><i class="ti ti-lock-open"></i></span>
+            <span class="gb"><i class="ti ti-screen-share"></i></span>
+          </div>
+        </div>
+      </div>
+      <div class="home-ind"></div>
+    </div>
+    <div class="caption">
+      <b>解决痛点 1</b>：播放 / 快退 / 快进移到进度条下方的黑边黄金拇指区，单手大拇指轻松点按，<b>视频画面中央彻底清空</b>（仅首次加载或网络缓冲时出现轻巧加载圈）。右侧时间改为总时长（轻点可切换剩余时间）。
+    </div>
+  </div>
+
+  <!-- 竖屏 2: 拖动进度条 + 精调态 -->
+  <div class="shot shot-p">
+    <div class="label">2 · 拖动进度条态<span class="tag-rec">浮层时间不挡手</span></div>
+    <div class="phone-p">
+      <div class="st" style="opacity:.35"><span>17:30</span><div class="island"></div><span>5G 100%</span></div>
+      <div class="topbar faded">
+        <span class="gb"><i class="ti ti-chevron-down"></i></span>
+        <span class="ttl">ABCD-123</span>
+        <span class="gb"><i class="ti ti-cast"></i></span>
+        <span class="gb"><i class="ti ti-dots"></i></span>
+      </div>
+      <div class="stage">
+        <div class="frame169">
+          <span class="frame-mark">拖动时其他控件淡出，画面完全可见</span>
+        </div>
+      </div>
+      <!-- 浮在视频下方黑边、手指上方高处 -->
+      <div class="hud-time mark-ring" style="bottom:206px">
+        <div class="big">01:12:34 <span>/ 02:11:02</span></div>
+        <div class="sub"><span class="delta">+59:04</span><span>·</span><span class="fine">↑ 精细调节（1/4 速）</span></div>
+      </div>
+      <div class="p-bottom">
+        <div class="scrub-wrap">
+          <div class="track tall">
+            <div class="buf" style="width:68%"></div>
+            <div class="fill accent" style="width:55%"></div>
+            <div class="knob" style="left:55%"></div>
+          </div>
+          <div class="times" style="opacity:.4"><span>01:12:34</span><span>02:11:02</span></div>
+        </div>
+        <div class="p-transport faded">
+          <span class="gb md"><i class="ti ti-rewind-backward-10"></i></span>
+          <span class="gb lg"><i class="ti ti-player-pause-filled"></i></span>
+          <span class="gb md"><i class="ti ti-rewind-forward-10"></i></span>
+        </div>
+        <div class="p-tools faded">
+          <div class="grp"><span class="gb"><i class="ti ti-moon-stars"></i></span><span class="gb pill">1x</span></div>
+          <div class="grp"><span class="gb"><i class="ti ti-lock-open"></i></span><span class="gb"><i class="ti ti-screen-share"></i></span></div>
+        </div>
+      </div>
+      <div class="finger" style="left:55%;bottom:152px;transform:translateX(-50%)"></div>
+      <div class="home-ind"></div>
+    </div>
+    <div class="caption">
+      <b>解决痛点 2</b>：按住进度条后，顶栏与下方按钮自动淡出，<b>大号等宽时间胶囊固定浮在手指上方黑边区</b>，既不压视频也不被大拇指挡住。针对 2 小时超长视频，<b>按住手指往上滑离进度条即自动减速精调</b>（半速 / 1/4 速），几秒也能拖准。
+    </div>
+  </div>
+
+  <!-- 竖屏 3: 横滑微调进度 + 上滑取消 -->
+  <div class="shot shot-p">
+    <div class="label">3 · 竖屏横滑微调<span class="tag-sub">黑边区也能滑</span></div>
+    <div class="phone-p">
+      <div class="st" style="opacity:0"><span>17:30</span><div class="island"></div><span>5G</span></div>
+      <div class="stage">
+        <div class="frame169">
+          <span class="frame-mark">无控制栏打扰，纯享画面</span>
+        </div>
+      </div>
+      <!-- 下黑边浮层时间 -->
+      <div class="hud-time" style="bottom:178px">
+        <div class="big">13:02 <span>/ 2:11:02</span></div>
+        <div class="sub"><span class="delta">+00:32</span><span>·</span><span>上滑取消跳转</span></div>
+      </div>
+      <!-- 反悔示意图（小胶囊示意） -->
+      <div class="hud-time cancel" style="bottom:112px;padding:5px 12px;opacity:.88">
+        <div class="big" style="font-size:11.5px">↑ 松手取消跳转（上滑超 60pt 时）</div>
+      </div>
+      <div class="finger" style="left:60%;bottom:62px;transform:translateX(-50%)"></div>
+      <div class="finger-arrow" style="left:50%;bottom:42px;transform:translateX(-50%)">
+        <i class="ti ti-arrow-left"></i><span>全屏宽度 ≈ 90 秒微调</span><i class="ti ti-arrow-right"></i>
+      </div>
+      <!-- 底部极简联动细进度条 -->
+      <div style="position:absolute;left:16px;right:16px;bottom:20px;z-index:5">
+        <div class="track thin"><div class="fill accent" style="width:21%"></div></div>
+      </div>
+      <div class="home-ind"></div>
+    </div>
+    <div class="caption">
+      <b>解决痛点 5（竖屏开启横滑）</b>：即使控制栏已隐藏，在<b>画面或下方大片黑边区</b>直接左右滑即可微调进度（不挡画面、不影响下滑收起播放器），底部同步浮出 3pt 细进度条。滑多了不想跳？<b>手指顺势上滑即可取消</b>。
+    </div>
+  </div>
+
+  <!-- 竖屏 4: 长按 2x 倍速 -->
+  <div class="shot shot-p">
+    <div class="label">4 · 长按倍速播放<span class="tag-rec">松手恢复原速</span></div>
+    <div class="phone-p">
+      <div class="st" style="opacity:0"><span>17:30</span><div class="island"></div><span>5G</span></div>
+      <div class="hud-speed mark-ring">
+        <span class="chev"><i class="ti ti-player-track-next-filled"></i></span>
+        <span>2x 倍速播放中</span>
+      </div>
+      <div class="stage">
+        <div class="frame169">
+          <span class="frame-mark">播放中长按画面或黑边 0.35s 触发</span>
+        </div>
+      </div>
+      <div class="finger" style="left:72%;bottom:110px;transform:translateX(-50%)"></div>
+      <div class="finger-arrow" style="left:72%;bottom:84px;transform:translateX(-50%)">长按保持 · 松手回原速</div>
+      <div class="home-ind"></div>
+    </div>
+    <div class="caption">
+      <b>解决痛点 4</b>：播放中长按空白处（画面或下方黑边区都行）0.35s 轻震触发 <b>2x 倍速</b>，顶部居中弹毛玻璃状态胶囊，不挡画面、不唤出控制栏；松手立刻回到长按前的倍速（如原 1.25x 则回 1.25x）。锁屏或暂停状态不触发。
+    </div>
+  </div>
+
+</div>
+
+<!-- ==================== 二、横屏全状态 ==================== -->
+<h2>二、横屏播放页：同样中央零遮挡（痛点 1 · 2 · 3 · 4）</h2>
+<div class="phones">
+
+  <!-- 横屏 1: 常规控制态 -->
+  <div class="shot shot-l">
+    <div class="label">横屏常规态<span class="tag-rec">控制全收底栏，画面无遮挡</span></div>
+    <div class="phone-l">
+      <div class="frame-full"><div class="pillar-l"></div><div class="pillar-r"></div></div>
+      <div class="grad-top"></div>
+      <div class="grad-bot"></div>
+      <div class="l-top">
+        <span class="gb sm"><i class="ti ti-chevron-down"></i></span>
+        <span class="ttl">ABCD-123 · 示例视频标题单行展示</span>
+        <span class="gb sm"><i class="ti ti-cast"></i></span>
+        <span class="gb sm"><i class="ti ti-dots"></i></span>
+      </div>
+      <!-- 中间完全清空 -->
+      <div style="flex:1;display:flex;align-items:center;justify-content:center;position:relative;z-index:3">
+        <span class="clean-pill" style="position:static">横屏正中央彻底清空（仅缓冲时显示轻小菊花）</span>
+      </div>
+      <div class="l-bot">
+        <div class="track">
+          <div class="buf" style="width:45%"></div>
+          <div class="fill" style="width:24%"></div>
+        </div>
+        <div class="l-row mark-ring" style="padding:2px 4px">
+          <div class="grp">
+            <span class="gb sm"><i class="ti ti-player-pause-filled"></i></span>
+            <span class="gb sm"><i class="ti ti-rewind-backward-10"></i></span>
+            <span class="gb sm"><i class="ti ti-rewind-forward-10"></i></span>
+            <span class="l-time">12:30 <span>/ 2:11:02</span></span>
+          </div>
+          <div class="grp">
+            <span class="gb pill sm">1x</span>
+            <span class="gb sm"><i class="ti ti-moon-stars"></i></span>
+            <span class="gb sm"><i class="ti ti-lock-open"></i></span>
+            <span class="gb sm"><i class="ti ti-rotate-2"></i></span>
+          </div>
+        </div>
+      </div>
+      <div class="home-ind l"></div>
+    </div>
+    <div class="caption">
+      <b>解决痛点 1 + 3</b>：横屏取消中央大球，全宽进度条独占底栏第一行，播放 / 快退 / 快进 + 时间在左下，倍速 / 睡眠 / 锁屏 / 切回竖屏在右下。修复多窗口与 <code>fullScreenCover</code> 方向刷新 Bug 后，点右下按钮随时在横竖屏间顺滑切换（即便手机开了系统竖屏锁定）。
+    </div>
+  </div>
+
+  <!-- 横屏 2: 拖动进度条 / 长按倍速 -->
+  <div class="shot shot-l">
+    <div class="label">横屏拖动进度条态<span class="tag-sub">浮层时间居中，其余全隐</span></div>
+    <div class="phone-l">
+      <div class="frame-full"><div class="pillar-l"></div><div class="pillar-r"></div></div>
+      <div class="grad-bot" style="height:80px"></div>
+      <div class="hud-speed" style="top:14px;opacity:.45">
+        <span class="chev"><i class="ti ti-player-track-next-filled"></i></span>
+        <span>长按空白处同样触发 2x 倍速（此处示意位置）</span>
+      </div>
+      <div class="hud-time" style="bottom:68px">
+        <div class="big">01:12:34 <span>/ 02:11:02</span></div>
+        <div class="sub"><span class="delta">+59:04</span><span>·</span><span class="fine">↑ 上滑精细调节</span></div>
+      </div>
+      <div class="l-bot" style="padding-bottom:20px">
+        <div class="track tall">
+          <div class="buf" style="width:68%"></div>
+          <div class="fill accent" style="width:55%"></div>
+          <div class="knob" style="left:55%"></div>
+        </div>
+      </div>
+      <div class="finger" style="left:55%;bottom:12px;transform:translateX(-50%)"></div>
+      <div class="home-ind l"></div>
+    </div>
+    <div class="caption">
+      横屏拖动进度条或左右横滑时，顶栏和底部按钮一并淡出，大号时间胶囊浮在进度条正上方（远离手指），视野干净。双指捏合可切换「适应屏幕 / 铺满屏幕」（裁掉左右黑边）。
+    </div>
+  </div>
+
+</div>
+
+<!-- ==================== 三、痛点 5 深度方案对比 ==================== -->
+<h2>三、痛点 5 深度决策：左右滑动 / 拖动进度条时「画面跟着动」还是「松手才跳」？</h2>
+<div class="card">
+  <p>先明确<b>两个手势的分工</b>，两者配合使用最顺手：<b>拖动底部进度条</b>负责全局大跳转（0% → 100%，2 小时片子直达任意段落，配合上滑精细变速）；<b>画面 / 黑边区左右横滑</b>负责精细微调（全屏宽度 ≈ 90 秒，倒回十几秒或跳过一分钟过场最舒服）。</p>
+  <table class="cmp">
+    <thead>
+      <tr><th>策略</th><th>本地视频</th><th>远程视频（115 / 百度 / GDrive / WebDAV）</th><th>体验与技术评估</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><b>5A · 统一松手才跳</b><span class="badge opt">最稳</span></td>
+        <td>只变时间与进度条，松手一次 seek</td>
+        <td>只变时间与进度条，松手一次 seek</td>
+        <td>本地远程手感完全一致；零网络多余请求、零 115 风控、绝不卡帧；配合「上滑取消跳转」很利落。缺点是本地大跨度拖进度时不能一边拖一边看画面找镜头。</td>
+      </tr>
+      <tr>
+        <td><b>5B · 按来源区分（推荐）</b><span class="badge rec">推荐</span></td>
+        <td>拖动时每 <code>200ms</code> 节流做 <b>mdk 关键帧快速 seek</b>，<b>画面实时跟着动</b>；松手做最终定位</td>
+        <td>只变时间与进度条，<b>松手才 seek</b>（避免连发 HTTP Range 导致卡顿或 115 风控）</td>
+        <td><b>兼顾两头</b>：本地文件磁盘随机读只需几毫秒，用 <code>MDK_SeekFlag_KeyFrame</code> 只解 I 帧不卡顿，找画面极其爽；远程 10–30GB 大文件每次 seek 需重建 HTTP Range 缓冲 0.5–2.5s，松手跳最流畅安全。</td>
+      </tr>
+      <tr>
+        <td><b>5C · 全部实时画面预览</b></td>
+        <td>关键帧实时预览</td>
+        <td>拖动时频繁发远程 seek 请求</td>
+        <td><b>不推荐</b>：实测 115 / 百度大文件连续 seek 会导致请求排队卡死数秒、缓冲圈转个不停，甚至触发网盘限流风控。</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ==================== 四、手势防冲突地图 + 挖出的隐藏痛点 ==================== -->
+<h2>四、竖屏手势防冲突分区 &amp; 帮你排查出的其他痛点</h2>
+<div class="phones" style="align-items:stretch">
+
+  <!-- 竖屏手势分区示意 -->
+  <div class="shot shot-p">
+    <div class="label">竖屏手势防冲突地图<span class="tag-sub">横滑 / 下拉 / 长按互不打架</span></div>
+    <div class="phone-p">
+      <div class="st"><span>17:30</span><div class="island"></div><span>5G</span></div>
+      <div class="zone-box">
+        <div class="z-area" style="height:44px"><b>顶栏区</b><span>点 ⌄ 收起 · 标题 · AirPlay · 更多</span></div>
+        <div class="z-area blue" style="flex:1">
+          <b>上黑边 + 视频画面 + 下黑边（主手势区）</b>
+          <span>• 单击：显隐控制栏</span>
+          <span>• 左/右半屏双击：快退 / 快进（连点累加）</span>
+          <span>• <b>左右滑</b>（|dx|&gt;|dy| 锁定）：微调进度，上滑取消</span>
+          <span>• <b>向下滑</b>（|dy|&gt;|dx| 放行）：收起到迷你播放栏</span>
+          <span>• <b>长按 0.35s</b>：2x 倍速（锁定不误触横滑）</span>
+          <span style="opacity:.65">左右屏幕边缘 24pt 留空，防系统边缘手势冲突</span>
+        </div>
+        <div class="z-area amber" style="height:56px">
+          <b>进度条热区</b>
+          <span>点按或拖动全局跳转 · 手指上滑进入精细减速</span>
+        </div>
+        <div class="z-area green" style="height:98px">
+          <b>底部拇指操作区</b>
+          <span>快退 · 播放/暂停 · 快进</span>
+          <span>睡眠定时 · 倍速 · 锁屏 · 切换横屏</span>
+        </div>
+      </div>
+      <div class="home-ind"></div>
+    </div>
+    <div class="caption">竖屏下黑边大片空白既是舒适的「横滑/长按」手势垫，也是单手拇指控制区，完全不用把手伸到视频画面上。</div>
+  </div>
+
+  <!-- 隐藏痛点与解决方案清单 -->
+  <div style="flex:1;min-width:300px">
+    <div class="grid2" style="margin-top:0">
+      <div class="box">
+        <h3>1. 横屏按钮点不动（已查到真凶）<span class="badge must">必修</span></h3>
+        <p>现有 <code>AppDelegate.allow</code> 只对 <code>keyWindow?.rootViewController</code> 调了 <code>setNeedsUpdateOfSupportedInterfaceOrientations()</code>，但视频页是 <code>.fullScreenCover</code> 弹出的 <code>presentedViewController</code>，且全局还叠了一层 <code>NoticeWindow</code>（独立 <code>UIWindow</code>），导致系统仍判定支持方向只有竖屏、直接拒绝旋转。修复：遍历当前 scene 下所有窗口及顶层 <code>presentedViewController</code> 同步刷新支持方向，并记录旋转错误日志。</p>
+      </div>
+      <div class="box">
+        <h3>2. 拖动后远程缓冲毫无提示<span class="badge must">必修</span></h3>
+        <p>现在只有首次打开（<code>video.isLoading</code>）才转圈；播 115 / 网盘视频拖完进度条后需要重新缓冲 1–3 秒，期间画面静止、没有任何提示，很容易以为卡死。修复：监听 <code>mdk</code> 的 <code>.buffering</code> / <code>.stalled</code> 状态，超过 300ms 未出帧时在画面中央轻显小加载圈。</p>
+      </div>
+      <div class="box">
+        <h3>3. 2 小时视频连点快进/快退<span class="badge rec">推荐</span></h3>
+        <p>现在快进 5 秒对 2 小时视频太碎，每次连点也只闪一下「5 秒」。改为<b>连续双击累加显示</b>（<code>+5 秒 → +10 秒 → +15 秒</code>），手感接近 YouTube / B 站；另外可选给视频单独配快进步长（比如默认 10s 或 15s，和听音频的 5s 分开）。</p>
+      </div>
+      <div class="box">
+        <h3>4. 锁屏态防误触 + 画面不挡<span class="badge rec">推荐</span></h3>
+        <p>躺着看开启锁屏后，禁用全部手势（横滑、双击、长按倍速、下拉收起），轻点屏幕只在底部（竖屏）或左/右侧缘（横屏）浮出一颗「已锁定 · 点此解锁」玻璃按钮，2 秒后自动隐藏。</p>
+      </div>
+      <div class="box">
+        <h3>5. 画面比例铺满 / 适应切换<span class="badge opt">可选</span></h3>
+        <p>横屏看 16:9 视频时 iPhone 两侧有黑边；支持<b>双指捏合</b>在「适应屏幕（完整）」与「铺满屏幕（去黑边）」之间切换，并弹一行轻提示，不占按钮位。</p>
+      </div>
+      <div class="box">
+        <h3>6. 横屏左右侧上下滑调亮度 / 音量<span class="badge opt">可选</span></h3>
+        <p><b>仅在横屏生效</b>（竖屏上下滑必须留给下滑收起播放器）：左半屏上下滑调屏幕亮度，右半屏上下滑调媒体音量，顶部出轻巧胶囊条。看你日常用不用，不需要就不加，保持简洁。</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+</main>
+</body>
+</html>

@@ -74,7 +74,7 @@
 
 ## 5. 界面方案
 
-示意图在 `design/`，浏览器直接打开：[主页](design/home.html) · [发现](design/discover.html) · [心愿单](design/wishlist.html)（采用方案 A） · [媒体库](design/library-layouts.html) · [作品详情](design/work-detail.html) · [曲目翻页](design/track-pager.html) · [资源页](design/work-files.html) · [浏览](design/browse.html) · [收藏](design/favorites.html) · [设置](design/settings.html)（[整改](design/settings-cleanup.html)） · [迷你播放栏](design/mini-player.html) · [搜索](design/search.html) · [视频](design/video.html) · [离线下载进度](design/offline-progress.html)（采用全局 B、作品页 A） · [FANZA 作品详情](design/fanza-detail.html)（N15 已实现，评价无剧透折叠；播放区与出演按 [调整稿](design/fanza-detail-restyle.html) A + D）。
+示意图在 `design/`，浏览器直接打开：[主页](design/home.html) · [发现](design/discover.html) · [心愿单](design/wishlist.html)（采用方案 A） · [媒体库](design/library-layouts.html) · [作品详情](design/work-detail.html) · [曲目翻页](design/track-pager.html) · [资源页](design/work-files.html) · [浏览](design/browse.html) · [收藏](design/favorites.html) · [设置](design/settings.html)（[整改](design/settings-cleanup.html)） · [迷你播放栏](design/mini-player.html) · [搜索](design/search.html) · [视频](design/video.html)（[播放页重设计](design/video-player.html)） · [离线下载进度](design/offline-progress.html)（采用全局 B、作品页 A） · [FANZA 作品详情](design/fanza-detail.html)（N15 已实现，评价无剧透折叠；播放区与出演按 [调整稿](design/fanza-detail-restyle.html) A + D）。
 
 整体对标 Apple Music / iOS 26 原生组件：去卡片底色与阴影，封面直接放背景上（DLsite 原图 4:3），长按用系统 `contextMenu`。示意图之外的规则：
 

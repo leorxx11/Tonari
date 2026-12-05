@@ -1,4 +1,5 @@
 import Intents
+import TonariCore
 import UIKit
 
 /// Portrait everywhere except the video player, which may turn sideways;
@@ -24,13 +25,32 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         OfflineDownloads.backgroundCompletion = completionHandler
     }
 
-    /// Changes what the app may rotate to and turns to `preferred` now.
-    static func allow(_ orientations: UIInterfaceOrientationMask, turningTo preferred: UIInterfaceOrientationMask) {
+    /// Active foreground window scene, preferring the foreground-active one
+    /// when multiple scenes exist (e.g. AirPlay / PiP).
+    static var activeWindowScene: UIWindowScene? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+    }
+
+    /// Changes what the app may rotate to and optionally turns to `preferred`
+    /// now. Notifies every window and presented view controller in the scene
+    /// (including `NoticeWindow` and full-screen covers), otherwise UIKit
+    /// keeps the cached portrait mask on the topmost window and rejects rotation.
+    static func allow(_ orientations: UIInterfaceOrientationMask, turningTo preferred: UIInterfaceOrientationMask? = nil) {
         self.orientations = orientations
-        // The video player's onDisappear also runs while the app is torn
-        // down, after its scene has gone; there's nothing left to turn then.
-        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
-        scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: preferred))
+        guard let scene = activeWindowScene else { return }
+        for window in scene.windows {
+            var controller = window.rootViewController
+            while let current = controller {
+                current.setNeedsUpdateOfSupportedInterfaceOrientations()
+                controller = current.presentedViewController
+            }
+        }
+        guard let preferred else { return }
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: preferred)) { error in
+            DiagnosticLog.shared.write("video", "rotate_failed", [
+                "preferred": preferred.rawValue, "allowed": orientations.rawValue, "error": "\(error)",
+            ])
+        }
     }
 }
