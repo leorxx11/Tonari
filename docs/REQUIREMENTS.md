@@ -22,7 +22,7 @@ iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单
 - **网络 / 解析**：URLSession；HTML 用 SwiftSoup；WebDAV 自写 PROPFIND
 - **凭据**：Keychain（115 Cookie、Google refresh token、百度 token、WebDAV 密码、LLM API Key）
 - **工程**：纯逻辑放 SPM 包 `TonariCore`，可在 macOS 上 `swift test`
-- **服务端**（待实现）：Go，同仓库 `server/`，负责站点检索与解析，见 [SERVER.md](SERVER.md)
+- **服务端**：Go（只用标准库），同仓库 `server/`，负责站点检索与解析；已上线 FANZA 接口，App 端待接入（N15），见 [SERVER.md](SERVER.md)
 
 ### 2.3 不做
 
@@ -140,7 +140,7 @@ App Intents：继续收听、播放作品、随机播放、睡眠定时、打开
 | 数据库 | GRDB，沿用 Flutter 版 Drift schema |
 | 音频 / 视频 | AVPlayer / mdk-sdk |
 | 云存储 | WebDAV 直连 + 115 Cookie 登录直连 + Google Drive API（只读）+ 百度网盘开放平台；115 OpenAPI、Alist 中间层、本地流播代理都已放弃 |
-| 服务端 / 同步 | 自己维护的服务端负责站点检索与解析，App 只请求它的接口，站点改版不用发 App（待实现，见 [SERVER.md](SERVER.md)）；不做账号系统与云同步 |
+| 服务端 / 同步 | 自己维护的服务端负责站点检索与解析，App 只请求它的接口，站点改版不用发 App（已上线 FANZA 接口，App 端待接入，见 [SERVER.md](SERVER.md)）；不做账号系统与云同步 |
 | LLM 协议 | OpenAI 兼容 |
 | 分发 | Releases 发布未签名 ipa，自行签名侧载，不上架 |
 | 文件导入 | 文件 App 选择，不做 Share Extension |
