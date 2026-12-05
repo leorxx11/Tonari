@@ -2,7 +2,7 @@
 /// (schema 17), so a database restored from a Flutter backup and one created
 /// here are interchangeable; native-only changes follow as migrations.
 enum Schema {
-    static let version = 21
+    static let version = 22
     /// The Flutter build's last schema, the oldest a backup may carry.
     static let flutterVersion = 17
 
@@ -67,6 +67,13 @@ enum Schema {
         ALTER TABLE "imported_folders" ADD COLUMN "catalog" TEXT NOT NULL DEFAULT 'dlsite';
         ALTER TABLE "works" ADD COLUMN "fanza_content_id" TEXT NULL;
         ALTER TABLE "works" ADD COLUMN "fanza_detail" TEXT NULL
+        """#,
+        // Existing enriched works start at baseline parser version 1 so only
+        // future parser bumps queue upgrades.
+        #"""
+        ALTER TABLE "works" ADD COLUMN "metadata_version" INTEGER NOT NULL DEFAULT 0;
+        UPDATE "works" SET "metadata_version" = 1 WHERE "scraped_at" IS NOT NULL;
+        ALTER TABLE "imported_folders" ADD COLUMN "last_scanned_at" INTEGER NULL
         """#,
     ]
 }

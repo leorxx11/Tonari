@@ -10,15 +10,13 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(EnrichmentQueue.self) private var enrichment
     @Environment(\.appDatabase) private var database
-    @State private var confirmingStats = false
     @State private var unread = 0
+    @State private var outdated = 0
     @State private var library = LibrarySummary(works: 0, durationMs: 0, monthListenedMs: 0)
     @AppStorage(Appearance.preferenceKey) private var appearance = Appearance.system
     @AppStorage(PrivacyShield.preferenceKey) private var blur = true
-    @AppStorage(Self.statsRefreshedKey) private var statsRefreshedAt = 0.0
+    @AppStorage(LibraryUpdate.statsRefreshedKey) private var statsRefreshedAt = 0.0
     @AppStorage(BackupExport.lastExportedKey) private var lastBackupAt = 0.0
-
-    private static let statsRefreshedKey = "dlsite.statsRefreshedAt"
 
     var body: some View {
         @Bindable var model = model
@@ -83,16 +81,8 @@ struct SettingsView: View {
                 }
                 Section("媒体库") {
                     row("媒体来源", systemImage: "folder", value: nil, route: .mediaSources)
+                    row("资料更新", systemImage: "arrow.triangle.2.circlepath", value: updateSummary, route: .libraryUpdate)
                     row("已移除作品", systemImage: "trash", value: nil, route: .removedWorks)
-                    Button { confirmingStats = true } label: {
-                        LabeledContent {
-                            Text(statsRefreshedAt > 0 ? Date(timeIntervalSince1970: statsRefreshedAt).formatted(.relative(presentation: .named)) : "从未")
-                        } label: {
-                            Label { Text("更新统计数据") } icon: { SettingsIcon(systemImage: "chart.bar") }
-                        }
-                    }
-                    .tint(.primary)
-                    .disabled(model.tasks.isBusy)
                 }
                 Section("数据") {
                     row(
@@ -116,21 +106,26 @@ struct SettingsView: View {
             }
             .appDestinations()
             .safeAreaInset(edge: .bottom) { TaskBanner() }
-            .alert("更新统计数据", isPresented: $confirmingStats) {
-                Button("取消", role: .cancel) {}
-                Button("开始更新", action: refreshAllStats)
-            } message: {
-                Text("将逐个请求全部作品的售出、评分、收藏、价格和排名（DLsite 作品直连 DLsite，FANZA 作品经服务器），作品多时需要一些时间。确定开始吗？")
-            }
             .task {
                 await database.observe({ db in
-                    (try AppEvents.unreadCount(db), try LibrarySummary.fetch(db))
+                    (
+                        try AppEvents.unreadCount(db),
+                        try LibrarySummary.fetch(db),
+                        try LibraryUpdate.outdatedWorkIds(db).count
+                    )
                 }) {
                     unread = $0.0
                     library = $0.1
+                    outdated = $0.2
                 }
             }
         }
+    }
+
+    private var updateSummary: String? {
+        if enrichment.isUpgrading { return "更新中 \(enrichment.upgradeDone)/\(enrichment.upgradeTotal)" }
+        if outdated > 0 { return "待更新 \(outdated)" }
+        return statsRefreshedAt > 0 ? Date(timeIntervalSince1970: statsRefreshedAt).formatted(.relative(presentation: .named)) : nil
     }
 
     private func row(_ title: String, systemImage: String, value: String?, route: Route) -> some View {
@@ -149,20 +144,6 @@ struct SettingsView: View {
             Text(label).font(.caption).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
-    }
-
-    private func refreshAllStats() {
-        let tasks = model.tasks
-        let service = enrichment.service
-        Task {
-            await tasks.run("更新统计数据", detail: "准备中") {
-                let failed = await service.refreshAllStats { done, total in
-                    Task { @MainActor in tasks.report("正在更新 \(done)/\(total)…") }
-                }
-                statsRefreshedAt = Date.now.timeIntervalSince1970
-                return failed == 0 ? "统计数据已更新" : "更新完成，\(failed) 个作品失败"
-            }
-        }
     }
 }
 

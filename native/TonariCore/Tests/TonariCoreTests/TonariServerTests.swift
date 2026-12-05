@@ -42,7 +42,11 @@ struct TonariServerTests {
     }
 
     @Test func decodesWork() async throws {
-        let work = try await ServerSamples.server(["/v1/fanza/works/ssis00001": ("fanza/work-ssis00001.json", 200)]).work("ssis00001")
+        let server = ServerSamples.server([
+            "/v1/fanza/works/ssis00001": ("fanza/work-ssis00001.json", 200),
+            "/v1/fanza/works/ssis00001?fresh=1": ("fanza/work-ssis00001.json", 200),
+        ])
+        let work = try await server.work("ssis00001")
         #expect(work.number == "SSIS-001")
         #expect(work.contentType == "2d")
         #expect(work.releaseStatus == nil)
@@ -62,6 +66,25 @@ struct TonariServerTests {
         #expect(work.wishlistCount == 13450)
         #expect(work.rating.distribution == [0, 1, 5, 5, 12])
         #expect(work.releasedAt == ISO8601DateFormatter().date(from: "2021-02-18T15:00:00Z"))
+        #expect(try await server.work("ssis00001", fresh: true).cid == "ssis00001")
+    }
+
+    @Test func decodesBatchStats() async throws {
+        let server = TonariServer(baseURL: URL(string: "https://tonari.test")!, token: "t") { request in
+            #expect(request.httpMethod == "POST")
+            #expect(request.url!.path() == "/v1/fanza/stats/batch")
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer t")
+            #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
+            let body = try JSONDecoder().decode([String: [String]].self, from: request.httpBody!)
+            #expect(body == ["cids": ["ssis00001", "nope00000"]])
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (try ServerSamples.data("fanza/stats-batch.json"), response)
+        }
+        let items = try await server.batchStats(["ssis00001", "nope00000"])
+        #expect(items.count == 1)
+        #expect(items[0].cid == "ssis00001")
+        #expect(items[0].wishlistCount == 13450)
+        #expect(items[0].rating == .init(average: 4.22, total: 23, withCommentTotal: 19, distribution: [0, 1, 5, 5, 12]))
     }
 
     @Test func decodesReviewsAndSample() async throws {

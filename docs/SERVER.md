@@ -47,7 +47,8 @@ S1 的 FANZA 接口：
 | 接口 | 说明 |
 |---|---|
 | `GET /v1/fanza/match?number=SSIS-001` | 番号匹配，返回 `candidates`：全部命中的作品（cid、品番、标题、正封、配信开始日、女优名），配信开始日新的在前；空数组表示没有数字版。番号不分大小写，格式不对返回 400 |
-| `GET /v1/fanza/works/{cid}` | 作品详情，字段见 FANZA.md 第 4 节；`description` 是纯文本（原文的 `<br>` 转成换行，连续空行压成一行）；`releaseStatus` 为 `preOrder`（配信前）/ `new`（新作）/ null，`contentType` 为 `2d` / `vr`，`rating.distribution` 依次是 1–5 星的人数，`hasSampleMovie` 表示有没有样片 |
+| `GET /v1/fanza/works/{cid}` | 作品详情，字段见 FANZA.md 第 4 节；`description` 是纯文本（原文的 `<br>` 转成换行，连续空行压成一行）；`releaseStatus` 为 `preOrder`（配信前）/ `new`（新作）/ null，`contentType` 为 `2d` / `vr`，`rating.distribution` 依次是 1–5 星的人数，`hasSampleMovie` 表示有没有样片；传 `?fresh=1` 时绕过缓存并回写最新结果 |
+| `POST /v1/fanza/stats/batch` | 批量查统计数据，请求体 `{"cids": [...]}`（1–20 个），一次 GraphQL 别名查询返回 `{"items": [...]}`（每项含 `cid`、`rankWeek`、`rankMonth`、`wishlistCount`、`rating`），下架或不存在的 cid 省略，不缓存 |
 | `GET /v1/fanza/works/{cid}/reviews?sort=&page=` | 评价列表，每页 10 条，`hasMore` 表示还有下一页；`sort` 取 `helpful`（默认）/ `newest` / `rating`，`page` 从 1 开始 |
 | `GET /v1/fanza/works/{cid}/sample` | 样片 mp4 链接 `url`，带签名，每次现取；没有样片时返回 404 |
 
@@ -69,7 +70,7 @@ S2 DLsite 迁移的接口，到时再定。
 
 ## 4. 缓存
 
-内存缓存，按接口设有效期：详情 1 天；列表 1 小时；匹配、搜索、评价 10 分钟；样片链接不缓存。重启即清空，不落盘。元数据由 App 入库保存，服务端缓存只为减少对站点的重复请求。
+内存缓存，按接口设有效期：详情 1 天（传 `?fresh=1` 跳过读缓存并刷新）；列表 1 小时；匹配、搜索、评价 10 分钟；批量统计与样片链接不缓存。重启即清空，不落盘。元数据由 App 入库保存，服务端缓存只为减少对站点的重复请求。
 
 ## 5. 部署
 

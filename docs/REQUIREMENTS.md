@@ -48,7 +48,8 @@ iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单
 
 ### 3.2 元数据
 
-- 入库后在后台逐部补全，每部作品每次启动最多尝试两次；详情页可手动刷新元数据、图片或统计数据，设置里可一次更新全库统计数据；DLsite / FANZA 作品墙 ⋯ 里可一次刷新这面墙全部作品的资料，图片地址变了的作品会重新下载图片。DLsite 作品由 App 直连 DLsite，FANZA 作品走服务器。
+- 入库后在后台逐部补全，每部作品每次启动最多尝试两次；单作品详情页 ⋯ 提供「刷新资料」（同时更新元数据与统计，图片地址变了自动重下图片并刷新缩略图缓存，标题或简介变了清除对应译文；FANZA 请求带 `?fresh=1` 绕过服务端 24 小时缓存）和「强制重下图片」。
+- **资料更新**（设置 → 媒体库 → 资料更新，亦可从 DLsite / FANZA 作品墙 ⋯ 进入）：统一管理待补全作品、解析版本升级队列（`works.metadata_version` 记录解析版本，规则升级时启动仅在消息里提示不静默抓取，升级与按目录全量刷新共用一套可随时暂停/跨启动续传的队列）以及全库批量统计更新（DLsite `product/info/ajax` 每批 30 部，FANZA `POST /v1/fanza/stats/batch` 每批 20 部；距上次统计更新满 15 天时启动写一条消息提醒）。DLsite 作品由 App 直连 DLsite，FANZA 作品走服务器。
 - **DLsite 数据来源**：作品页 HTML `https://www.dlsite.com/maniax/work/=/product_id/{RJ}.html`（带 Cookie `adultchecked=1; locale=zh-cn`，解析中文页的作品信息表），加 `product/info/ajax?product_id={RJ}`（评分、销量、价格）。
 - **图片**：封面与样品图缓存到 `Documents/images/<RJ>/`，下载时带 `Referer: https://www.dlsite.com/`。主图地址是 `https://img.dlsite.jp/modpub/images2/work/doujin/{bucket}/{RJ}_img_main.jpg`，`bucket` 为 RJ 数字部分向上取整到千位，例如 RJ01560714 → RJ01561000。
 - 抓取失败不影响播放。

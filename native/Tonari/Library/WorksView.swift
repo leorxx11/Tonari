@@ -17,7 +17,6 @@ struct WorksView: View {
     @State private var remoteIds: Set<String> = []
     @State private var pickingFolder = false
     @State private var importCatalog = Catalog.dlsite
-    @State private var confirmingRefresh = false
 
     var body: some View {
         WorkCollectionView(works: works, trackCounts: trackCounts, remoteIds: remoteIds, posters: catalog == .fanza)
@@ -30,12 +29,6 @@ struct WorksView: View {
                 Task { await model.importLocalFolder(url, catalog: importCatalog, database: database, enrichment: enrichment) }
             }
             .safeAreaInset(edge: .bottom) { TaskBanner() }
-            .alert("刷新全部作品的资料", isPresented: $confirmingRefresh) {
-                Button("取消", role: .cancel) {}
-                Button("开始刷新") { refreshAll(catalog!) }
-            } message: {
-                Text("将逐个重新获取这面墙上 \(works.count) 部作品的资料（\(catalog == .fanza ? "经服务器" : "直连 DLsite")），图片地址变了的会重新下载图片；简介或标题变了的译文会清掉。作品多时需要一些时间，确定开始吗？")
-            }
             .task(id: QueryKey(sort: sort, source: model.source)) {
                 let request = WorkQueries.library(sort: sort, source: model.source, catalog: catalog)
                 await database.observe({ try request.fetchAll($0) }) { works = $0 }
@@ -151,8 +144,7 @@ struct WorksView: View {
                     }
                 }
                 if catalog != nil {
-                    Button("刷新全部作品的资料", systemImage: "arrow.triangle.2.circlepath") { confirmingRefresh = true }
-                        .disabled(works.isEmpty || model.tasks.isBusy)
+                    Button("资料更新…", systemImage: "arrow.triangle.2.circlepath") { model.push(.libraryUpdate) }
                 }
                 Section("排序") {
                     ForEach(WorkSortField.fields(for: catalog), id: \.self) { field in
@@ -185,19 +177,6 @@ struct WorksView: View {
 
     private func pickRandom() {
         model.openRandomWork(in: catalog, database: database)
-    }
-
-    private func refreshAll(_ catalog: Catalog) {
-        let tasks = model.tasks
-        let service = enrichment.service
-        Task {
-            await tasks.run("刷新\(catalog.label)作品资料", detail: "准备中") {
-                let failed = await service.refreshAllMetadata(of: catalog) { done, total in
-                    Task { @MainActor in tasks.report("正在刷新 \(done)/\(total)…") }
-                }
-                return failed == 0 ? "\(catalog.label) 作品的资料已刷新" : "刷新完成，\(failed) 个作品失败"
-            }
-        }
     }
 }
 

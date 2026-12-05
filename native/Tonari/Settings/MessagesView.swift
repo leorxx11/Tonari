@@ -95,6 +95,10 @@ struct MessagesView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.small)
             }
+        case .libraryUpdate:
+            Button("打开资料更新") { model.push(.libraryUpdate) }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
         }
     }
 }

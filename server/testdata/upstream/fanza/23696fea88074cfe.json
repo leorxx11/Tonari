@@ -1,0 +1,39 @@
+{
+  "data": {
+    "c0": {
+      "id": "ssis00001",
+      "monthlyRanking": null,
+      "weeklyRanking": null,
+      "wishlistCount": 13450
+    },
+    "c1": null,
+    "r0": {
+      "average": 4.22,
+      "distributions": [
+        {
+          "rating": 1,
+          "total": 0
+        },
+        {
+          "rating": 2,
+          "total": 1
+        },
+        {
+          "rating": 3,
+          "total": 5
+        },
+        {
+          "rating": 4,
+          "total": 5
+        },
+        {
+          "rating": 5,
+          "total": 12
+        }
+      ],
+      "total": 23,
+      "withCommentTotal": 19
+    },
+    "r1": null
+  }
+}

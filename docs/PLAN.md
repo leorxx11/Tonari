@@ -59,7 +59,7 @@
 - **115**：`P115Client` actor 串行、请求间隔 ≥1.2s、手动跟随重定向合并 Cookie；子文件夹不列内容摘要、预览文件点开才下载，避免触发风控。音频直链按曲解析，过期前 2 分钟重取，播放中失败或过期卡住重取一次。
 - **播放**：单个 `AVPlayer` 逐首加载；Combine `.values` 会丢 KVO 变化导致加载卡死，改用缓冲的 `AsyncStream`。音视频互斥由 `NowPlaying` 协调。
 - **画中画字幕**：逐句绘制成帧送入 `AVSampleBufferDisplayLayer`；AVKit 创建控制器时就查询播放状态，要先备好状态。
-- **数据库**：GRDB 查询条件里的 Date 按文本绑定，与 Unix 秒列比较要传秒数。原生新增改动走 `Schema.migrations`（18 `wanted_works`、19 PDF 归为 `document`、20 `offline_works`、21 FANZA）。日期列存本地零点，显示时要按本地时区取日期：`.iso8601` 格式默认 UTC，东八区会早一天（N15 修正）。
+- **数据库**：GRDB 查询条件里的 Date 按文本绑定，与 Unix 秒列比较要传秒数。原生新增改动走 `Schema.migrations`（18 `wanted_works`、19 PDF 归为 `document`、20 `offline_works`、21 FANZA、22 `works.metadata_version` 与 `imported_folders.last_scanned_at`）。日期列存本地零点，显示时要按本地时区取日期：`.iso8601` 格式默认 UTC，东八区会早一天（N15 修正）。
 - **备份**：与 Flutter 版同格式；prefs 只带字符串 / 数字 / 布尔 / 字符串列表，复杂值存 JSON 字符串。
 - **SwiftSoup**：要自己做 HTML5 换行规范化；只改文本节点时仍输出原文，翻译简介要替换节点。
 - **SwiftUI**：同一视图只认一个 `fileImporter`，统一导入入口按类型切换一个选择器。

@@ -114,6 +114,22 @@ public enum DLsiteParser {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let node = root[productId] as? [String: Any]
         else { return DLsiteStats() }
+        return parseStatsNode(node)
+    }
+
+    /// Parses a multi-work `product/info/ajax` response into non-empty stats keyed by product id.
+    public static func parseAjaxBatch(_ data: Data) -> [String: DLsiteStats] {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+        var result: [String: DLsiteStats] = [:]
+        for (id, value) in root {
+            guard let node = value as? [String: Any] else { continue }
+            let stats = parseStatsNode(node)
+            if !stats.isEmpty { result[id] = stats }
+        }
+        return result
+    }
+
+    private static func parseStatsNode(_ node: [String: Any]) -> DLsiteStats {
         var stats = DLsiteStats()
         // dl_count_total sums language editions and is 0 for single-edition
         // works, where dl_count carries the real figure.

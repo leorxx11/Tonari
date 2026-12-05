@@ -20,6 +20,7 @@ public struct ImportedFolder: DriftRecord, Identifiable, Hashable {
     public var catalog: Catalog
     public var createdAt: Date
     public var updatedAt: Date
+    public var lastScannedAt: Date? = nil
 }
 
 public struct WebdavServer: DriftRecord, Identifiable, Hashable {

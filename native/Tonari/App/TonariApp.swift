@@ -47,6 +47,8 @@ struct TonariApp: App {
             // the view, mid-way through a database read.
             Task { [database] in
                 try! database.remindBackupIfDue(defaults: .standard)
+                try! database.remindStatsRefreshIfDue(defaults: .standard)
+                try! database.notifyMetadataUpgradeIfNeeded(defaults: .standard)
                 async let lists: Void = model.discover.refreshStale()
                 await LocalImport(database: database).rescanFlaggedLocalWorks()
                 await enrichment.runPending()

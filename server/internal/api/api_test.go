@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/leorxx11/Tonari/server/internal/fanza"
@@ -43,30 +44,37 @@ func TestGolden(t *testing.T) {
 	h := New(testToken, &fanza.Client{HTTP: &http.Client{Transport: replay{}}, Endpoint: "https://api.video.dmm.co.jp/graphql"})
 	cases := []struct {
 		golden string
+		method string
 		path   string
+		body   string
 		token  string
 		status int
 	}{
-		{"fanza/match-SSIS-001.json", "/v1/fanza/match?number=SSIS-001", testToken, 200},
-		{"fanza/match-START-190.json", "/v1/fanza/match?number=start-190", testToken, 200},
-		{"fanza/match-MIDV-001.json", "/v1/fanza/match?number=MIDV-001", testToken, 200},
-		{"fanza/match-ABP-001.json", "/v1/fanza/match?number=ABP-001", testToken, 200},
-		{"fanza/work-ssis00001.json", "/v1/fanza/works/ssis00001", testToken, 200},
-		{"fanza/reviews-ssis00001.json", "/v1/fanza/works/ssis00001/reviews?sort=newest&page=1", testToken, 200},
-		{"fanza/sample-ssis00001.json", "/v1/fanza/works/ssis00001/sample", testToken, 200},
-		{"fanza/ranking-daily.json", "/v1/fanza/ranking?term=daily", testToken, 200},
-		{"fanza/new.json", "/v1/fanza/new", testToken, 200},
-		{"fanza/sale.json", "/v1/fanza/sale?page=2", testToken, 200},
-		{"fanza/search-4K.json", "/v1/fanza/search?q=4K&sort=newest", testToken, 200},
-		{"fanza/actress-works.json", "/v1/fanza/actresses/1006229/works", testToken, 200},
-		{"errors/bad-term.json", "/v1/fanza/ranking?term=yearly", testToken, 400},
-		{"errors/not-found.json", "/v1/fanza/works/nope00000", testToken, 404},
-		{"errors/bad-request.json", "/v1/fanza/match?number=SSIS001", testToken, 400},
-		{"errors/unauthorized.json", "/v1/fanza/works/ssis00001", "wrong", 401},
+		{"fanza/match-SSIS-001.json", http.MethodGet, "/v1/fanza/match?number=SSIS-001", "", testToken, 200},
+		{"fanza/match-START-190.json", http.MethodGet, "/v1/fanza/match?number=start-190", "", testToken, 200},
+		{"fanza/match-MIDV-001.json", http.MethodGet, "/v1/fanza/match?number=MIDV-001", "", testToken, 200},
+		{"fanza/match-ABP-001.json", http.MethodGet, "/v1/fanza/match?number=ABP-001", "", testToken, 200},
+		{"fanza/work-ssis00001.json", http.MethodGet, "/v1/fanza/works/ssis00001", "", testToken, 200},
+		{"fanza/stats-batch.json", http.MethodPost, "/v1/fanza/stats/batch", `{"cids":["ssis00001","nope00000"]}`, testToken, 200},
+		{"fanza/reviews-ssis00001.json", http.MethodGet, "/v1/fanza/works/ssis00001/reviews?sort=newest&page=1", "", testToken, 200},
+		{"fanza/sample-ssis00001.json", http.MethodGet, "/v1/fanza/works/ssis00001/sample", "", testToken, 200},
+		{"fanza/ranking-daily.json", http.MethodGet, "/v1/fanza/ranking?term=daily", "", testToken, 200},
+		{"fanza/new.json", http.MethodGet, "/v1/fanza/new", "", testToken, 200},
+		{"fanza/sale.json", http.MethodGet, "/v1/fanza/sale?page=2", "", testToken, 200},
+		{"fanza/search-4K.json", http.MethodGet, "/v1/fanza/search?q=4K&sort=newest", "", testToken, 200},
+		{"fanza/actress-works.json", http.MethodGet, "/v1/fanza/actresses/1006229/works", "", testToken, 200},
+		{"errors/bad-term.json", http.MethodGet, "/v1/fanza/ranking?term=yearly", "", testToken, 400},
+		{"errors/not-found.json", http.MethodGet, "/v1/fanza/works/nope00000", "", testToken, 404},
+		{"errors/bad-request.json", http.MethodGet, "/v1/fanza/match?number=SSIS001", "", testToken, 400},
+		{"errors/unauthorized.json", http.MethodGet, "/v1/fanza/works/ssis00001", "", "wrong", 401},
 	}
 	for _, c := range cases {
 		t.Run(c.golden, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, c.path, nil)
+			var body io.Reader
+			if c.body != "" {
+				body = strings.NewReader(c.body)
+			}
+			req := httptest.NewRequest(c.method, c.path, body)
 			req.Header.Set("Authorization", "Bearer "+c.token)
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
@@ -104,6 +112,66 @@ func TestHealthNeedsNoToken(t *testing.T) {
 		t.Fatalf("status %d", rec.Code)
 	}
 }
+
+func TestFreshBypassesAndRefreshesCache(t *testing.T) {
+	calls := 0
+	transport := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		calls++
+		body := fmt.Sprintf(`{"data":{"ppvContent":{"id":"ssis00001","makerContentId":"SSIS-001","title":"v%d","description":"","isExclusiveDelivery":false,"releaseStatus":"","contentType":"TWO_DIMENSION","deliveryStartDate":"2021-02-18T01:00:00Z","duration":1,"actresses":[],"directors":[],"genres":[],"relatedTags":[],"packageImage":{"largeUrl":"","mediumUrl":""},"sampleImages":[],"wishlistCount":%d},"reviewSummary":{"average":0,"total":0,"withCommentTotal":0,"distributions":[]}}}`, calls, calls*10)
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil
+	})
+	h := New(testToken, &fanza.Client{HTTP: &http.Client{Transport: transport}, Endpoint: "https://fanza.test/graphql"})
+	fetch := func(path string) fanza.Work {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.Header.Set("Authorization", "Bearer "+testToken)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != 200 {
+			t.Fatalf("%s: status %d: %s", path, rec.Code, rec.Body)
+		}
+		var work fanza.Work
+		if err := json.Unmarshal(rec.Body.Bytes(), &work); err != nil {
+			t.Fatal(err)
+		}
+		return work
+	}
+
+	if w := fetch("/v1/fanza/works/ssis00001"); w.Title != "v1" || calls != 1 {
+		t.Fatalf("first fetch: %+v, calls %d", w, calls)
+	}
+	if w := fetch("/v1/fanza/works/ssis00001"); w.Title != "v1" || calls != 1 {
+		t.Fatalf("cached fetch: %+v, calls %d", w, calls)
+	}
+	if w := fetch("/v1/fanza/works/ssis00001?fresh=1"); w.Title != "v2" || calls != 2 {
+		t.Fatalf("fresh fetch: %+v, calls %d", w, calls)
+	}
+	if w := fetch("/v1/fanza/works/ssis00001"); w.Title != "v2" || calls != 2 {
+		t.Fatalf("cache should hold refreshed value: %+v, calls %d", w, calls)
+	}
+}
+
+func TestStatsBatchValidation(t *testing.T) {
+	h := New(testToken, fanza.NewClient())
+	tooMany := make([]string, fanza.StatsBatchLimit+1)
+	for i := range tooMany {
+		tooMany[i] = fmt.Sprintf("cid%d", i)
+	}
+	overLimit, _ := json.Marshal(map[string]any{"cids": tooMany})
+	for _, body := range []string{"not-json", `{"cids":[]}`, `{"cids":[""]}`, string(overLimit)} {
+		req := httptest.NewRequest(http.MethodPost, "/v1/fanza/stats/batch", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+testToken)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("body %q: status %d, want 400", body, rec.Code)
+		}
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 // replay answers FANZA requests from files named after a hash of the request body.
 type replay struct{}

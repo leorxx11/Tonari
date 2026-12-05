@@ -30,6 +30,15 @@ public enum Catalog: String, Codable, Sendable, CaseIterable, DatabaseValueConve
         case .fanza: "FANZA"
         }
     }
+
+    /// Bump when this catalog's parser or server schema gains or changes fields,
+    /// so enriched works with a lower `metadata_version` are offered for upgrade.
+    public var metadataVersion: Int {
+        switch self {
+        case .dlsite: 1
+        case .fanza: 1
+        }
+    }
 }
 
 extension QueryInterfaceRequest<Work> {

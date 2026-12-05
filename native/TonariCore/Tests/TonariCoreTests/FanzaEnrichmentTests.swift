@@ -8,10 +8,14 @@ struct FanzaEnrichmentTests {
 
     /// Answers from the server samples; SSIS-001's work stands in for every
     /// cid, so a rematch is told by the cid written back.
-    private func service(_ db: AppDatabase, downloads: MetadataEnrichmentTests.Downloads = .init()) -> MetadataEnrichment {
+    private func service(
+        _ db: AppDatabase,
+        downloads: MetadataEnrichmentTests.Downloads = .init(),
+        onFanzaWork: (@Sendable (String, Bool) -> Void)? = nil
+    ) -> MetadataEnrichment {
         MetadataEnrichment(database: db, documents: documents, transport: .init(
             page: { _ in fatalError("FANZA works never ask DLsite") },
-            productInfo: { _ in fatalError("FANZA works never ask DLsite") },
+            productInfos: { _ in fatalError("FANZA works never ask DLsite") },
             download: { url, target in
                 downloads.record(url)
                 try Data("img".utf8).write(to: target)
@@ -19,10 +23,17 @@ struct FanzaEnrichmentTests {
             fanzaMatch: { number in
                 try TonariServer.decoder.decode(FanzaMatch.self, from: try ServerSamples.data("fanza/match-\(number).json")).candidates
             },
-            fanzaWork: { cid in
+            fanzaWork: { cid, fresh in
+                onFanzaWork?(cid, fresh)
                 let data = try ServerSamples.data("fanza/work-ssis00001.json")
                 let json = String(decoding: data, as: UTF8.self).replacing(#""cid": "ssis00001""#, with: #""cid": "\#(cid)""#)
                 return try TonariServer.decoder.decode(FanzaWork.self, from: Data(json.utf8))
+            },
+            fanzaBatchStats: { cids in
+                let sample = try TonariServer.decoder.decode(FanzaStatsBatch.self, from: try ServerSamples.data("fanza/stats-batch.json")).items[0]
+                return cids.map { cid in
+                    FanzaWorkStats(cid: cid, rankWeek: sample.rankWeek, rankMonth: sample.rankMonth, wishlistCount: sample.wishlistCount, rating: sample.rating)
+                }
             }
         ), pause: .zero)
     }
@@ -63,6 +74,7 @@ struct FanzaEnrichmentTests {
         #expect(detail.label?.name == "S1 NO.1 STYLE")
         #expect(detail.actresses.map(\.ruby) == ["nameRuby 1", "nameRuby 2"])
         #expect(detail.ratingDistribution == [0, 1, 5, 5, 12])
+        #expect(work.metadataVersion == Catalog.fanza.metadataVersion)
         #expect(!MetadataEnrichment.needsEnrichment(work, documents: documents))
     }
 
@@ -143,6 +155,56 @@ struct FanzaEnrichmentTests {
         let work = try await work("SSIS-001", db)
         #expect(work.title == "旧")
         #expect(work.wishlistCount == 13450)
+    }
+
+    @Test func refreshMetadataForwardsFreshFlag() async throws {
+        let db = try AppDatabase.inMemory()
+        try await importShell("SSIS-001", db)
+        final class Recorder: @unchecked Sendable {
+            private let lock = NSLock()
+            private var flags: [Bool] = []
+            func record(_ fresh: Bool) { lock.withLock { flags.append(fresh) } }
+            var all: [Bool] { lock.withLock { flags } }
+        }
+        let recorder = Recorder()
+        let enrichment = service(db) { _, fresh in recorder.record(fresh) }
+        try await enrichment.enrich("SSIS-001")
+        try await enrichment.refreshMetadata("SSIS-001", fresh: true)
+        #expect(recorder.all == [false, true])
+    }
+
+    @Test func refreshAllStatsBatchesFanzaWorks() async throws {
+        let db = try AppDatabase.inMemory()
+        try await importShell("SSIS-001", db)
+        try await importShell("MIDV-001", db)
+        let enrichment = service(db)
+        try await enrichment.enrich("SSIS-001")
+        try await enrichment.enrich("MIDV-001")
+        try await db.writer.write { try $0.execute(sql: "UPDATE works SET wishlist_count = 1") }
+
+        let result = await enrichment.refreshAllStats { _, _ in }
+        #expect(result == .init(total: 2, updated: 2, failed: 0))
+        #expect(try await work("SSIS-001", db).wishlistCount == 13450)
+        #expect(try await work("MIDV-001", db).wishlistCount == 13450)
+    }
+
+    @Test func refreshOutdatedResumesOnlyRemainingWorks() async throws {
+        let db = try AppDatabase.inMemory()
+        try await importShell("SSIS-001", db)
+        try await importShell("MIDV-001", db)
+        let enrichment = service(db)
+        try await enrichment.enrich("SSIS-001")
+        try await enrichment.enrich("MIDV-001")
+        #expect(try db.markForMetadataRefresh(catalog: .fanza) == 2)
+
+        // Simulate one work completing before pause/restart.
+        try await enrichment.refreshMetadata("MIDV-001")
+        let remaining = try await db.reader.read { try LibraryUpdate.outdatedWorkIds($0, catalog: .fanza) }
+        #expect(remaining == ["SSIS-001"])
+
+        let result = await enrichment.refreshOutdated(of: .fanza) { _, _, _ in }
+        #expect(result == .init(updated: 1, failedIds: [], cancelled: false))
+        #expect(try await db.reader.read { try LibraryUpdate.outdatedWorkIds($0, catalog: .fanza) }.isEmpty)
     }
 
     @Test func descriptionTextBecomesHTML() throws {

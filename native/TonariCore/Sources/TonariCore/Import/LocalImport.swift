@@ -52,6 +52,7 @@ public struct LocalImport: Sendable {
                 throw Failure("「\(folder.displayName)」无法读取，请从媒体库重新导入这个文件夹以重新授权（\(error)）")
             }
             let summary = try database.applyScanResult(scan, sourceFolderId: folder.id, skipExisting: skipExisting)
+            try database.markFolderScanned(folder.id)
             await probeDurations(of: summary.workIds)
             return summary
         }

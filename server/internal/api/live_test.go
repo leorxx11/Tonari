@@ -36,7 +36,7 @@ func TestLive(t *testing.T) {
 	}
 
 	var work fanza.Work
-	get("/v1/fanza/works/ssis00001", &work)
+	get("/v1/fanza/works/ssis00001?fresh=1", &work)
 	checks := map[string]bool{
 		"number":         work.Number == "SSIS-001",
 		"title":          work.Title != "",
@@ -98,6 +98,21 @@ func TestLive(t *testing.T) {
 		if len(list.Items) == 0 || numbered*2 < len(list.Items) || list.Items[0].FrontCoverURL == "" || list.Items[0].Price == nil || !check(list) {
 			t.Errorf("%s: %d items, %d with a number, first %+v", path, len(list.Items), numbered, list.Items)
 		}
+	}
+
+	var stats struct{ Items []fanza.WorkStats }
+	req := httptest.NewRequest(http.MethodPost, "/v1/fanza/stats/batch", strings.NewReader(`{"cids":["ssis00001","nope00000"]}`))
+	req.Header.Set("Authorization", "Bearer "+testToken)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("stats/batch: status %d: %s", rec.Code, rec.Body)
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &stats); err != nil {
+		t.Fatalf("stats/batch: %v", err)
+	}
+	if len(stats.Items) != 1 || stats.Items[0].CID != "ssis00001" || stats.Items[0].WishlistCount == 0 || stats.Items[0].Rating.Total == 0 {
+		t.Errorf("stats/batch: %+v", stats.Items)
 	}
 
 	var sample struct{ URL string }

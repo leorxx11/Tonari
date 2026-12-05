@@ -27,6 +27,8 @@ public enum AppEvents {
         case crashReports
         /// Pick up the paused offline downloads.
         case resumeDownloads
+        /// Open the library metadata and stats update page.
+        case libraryUpdate
     }
 
     public static func all(_ db: Database) throws -> [AppEvent] {

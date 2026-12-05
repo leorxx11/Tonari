@@ -61,7 +61,9 @@ public struct RemoteImport: Sendable {
         if scan.works.isEmpty, let error = scan.errors.first, scan.skippedExisting == 0 {
             throw LocalImport.Failure("扫描失败：\(error)")
         }
-        return imported(scan, try database.applyScanResult(scan, sourceFolderId: folderId, includesSubtitles: false))
+        let summary = try database.applyScanResult(scan, sourceFolderId: folderId, includesSubtitles: false)
+        try database.markFolderScanned(folderId)
+        return imported(scan, summary)
     }
 
     /// Rescans one work's own folder, reviving it if removed.

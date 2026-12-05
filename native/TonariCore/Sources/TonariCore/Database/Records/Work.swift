@@ -78,4 +78,7 @@ public struct Work: DriftRecord, Identifiable, Hashable {
     /// rematch don't search again.
     public var fanzaContentId: String?
     public var fanzaDetail: FanzaDetail?
+    /// Parser schema version when metadata was last written; 0 means unenriched
+    /// or queued for a full refresh.
+    public var metadataVersion: Int = 0
 }

@@ -2,6 +2,7 @@ package fanza
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
@@ -10,8 +11,9 @@ import (
 )
 
 const (
-	searchLimit    = 30
-	reviewPageSize = 10
+	searchLimit     = 30
+	reviewPageSize  = 10
+	StatsBatchLimit = 20
 )
 
 type Named struct {
@@ -74,6 +76,33 @@ type Rating struct {
 	WithCommentTotal int     `json:"withCommentTotal"`
 	// Distribution[0] counts one-star ratings, Distribution[4] five-star ones.
 	Distribution [5]int `json:"distribution"`
+}
+
+type WorkStats struct {
+	CID           string `json:"cid"`
+	RankWeek      *int   `json:"rankWeek"`
+	RankMonth     *int   `json:"rankMonth"`
+	WishlistCount int    `json:"wishlistCount"`
+	Rating        Rating `json:"rating"`
+}
+
+type reviewSummaryData struct {
+	Average          float64
+	Total            int
+	WithCommentTotal int
+	Distributions    []struct{ Rating, Total int }
+}
+
+func (r reviewSummaryData) rating() Rating {
+	out := Rating{
+		Average:          r.Average,
+		Total:            r.Total,
+		WithCommentTotal: r.WithCommentTotal,
+	}
+	for _, d := range r.Distributions {
+		out.Distribution[d.Rating-1] = d.Total
+	}
+	return out
 }
 
 type Review struct {
@@ -207,12 +236,7 @@ func (c *Client) Work(ctx context.Context, cid string) (*Work, error) {
 			MonthlyRanking *int
 			WishlistCount  int
 		}
-		ReviewSummary struct {
-			Average          float64
-			Total            int
-			WithCommentTotal int
-			Distributions    []struct{ Rating, Total int }
-		}
+		ReviewSummary reviewSummaryData
 	}
 	if err := c.query(ctx, workQuery, map[string]any{"id": cid}, &data); err != nil {
 		return nil, err
@@ -244,11 +268,7 @@ func (c *Client) Work(ctx context.Context, cid string) (*Work, error) {
 		RankWeek:        p.WeeklyRanking,
 		RankMonth:       p.MonthlyRanking,
 		WishlistCount:   p.WishlistCount,
-		Rating: Rating{
-			Average:          data.ReviewSummary.Average,
-			Total:            data.ReviewSummary.Total,
-			WithCommentTotal: data.ReviewSummary.WithCommentTotal,
-		},
+		Rating:          data.ReviewSummary.rating(),
 	}
 	if status, ok := releaseStatuses[p.ReleaseStatus]; ok {
 		w.ReleaseStatus = &status
@@ -270,10 +290,50 @@ func (c *Client) Work(ctx context.Context, cid string) (*Work, error) {
 	for i, s := range p.SampleImages {
 		w.SampleImages[i] = SampleImage{URL: s.LargeImageURL, ThumbnailURL: s.ImageURL}
 	}
-	for _, d := range data.ReviewSummary.Distributions {
-		w.Rating.Distribution[d.Rating-1] = d.Total
-	}
 	return w, nil
+}
+
+// BatchStats fetches rating, wishlist and ranking for up to StatsBatchLimit
+// works in one request; missing or delisted works are omitted.
+func (c *Client) BatchStats(ctx context.Context, cids []string) ([]WorkStats, error) {
+	items := []WorkStats{}
+	if len(cids) == 0 {
+		return items, nil
+	}
+	query, variables := statsQuery(cids)
+	var batch map[string]json.RawMessage
+	if err := c.query(ctx, query, variables, &batch); err != nil {
+		return nil, err
+	}
+	for i := range cids {
+		var content *struct {
+			ID             string
+			WeeklyRanking  *int
+			MonthlyRanking *int
+			WishlistCount  int
+		}
+		var review *reviewSummaryData
+		if err := json.Unmarshal(batch[fmt.Sprintf("c%d", i)], &content); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(batch[fmt.Sprintf("r%d", i)], &review); err != nil {
+			return nil, err
+		}
+		if content == nil {
+			continue
+		}
+		item := WorkStats{
+			CID:           content.ID,
+			RankWeek:      content.WeeklyRanking,
+			RankMonth:     content.MonthlyRanking,
+			WishlistCount: content.WishlistCount,
+		}
+		if review != nil {
+			item.Rating = review.rating()
+		}
+		items = append(items, item)
+	}
+	return items, nil
 }
 
 // Reviews returns one page of reviews; page starts at 1. sort must pass ValidReviewSort.

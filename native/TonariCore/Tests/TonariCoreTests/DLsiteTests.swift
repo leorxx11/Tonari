@@ -93,6 +93,9 @@ struct DLsiteParserTests {
         #expect(discounted.discountRate == 50)
         #expect(parse(#"{"RJ01465837":{"dl_count":4714,"dl_count_total":0}}"#, "RJ01465837").dlCount == 4714)
         #expect(parse(#"{"RJ01560714":{"dl_count":42}}"#).dlCount == 42)
+        let batch = DLsiteParser.parseAjaxBatch(Data(#"{"RJ01":{"dl_count":10},"RJ02":{"price":500,"official_price":1000},"RJ03":{}}"#.utf8))
+        #expect(batch.keys.sorted() == ["RJ01", "RJ02"])
+        #expect(batch["RJ01"]?.dlCount == 10 && batch["RJ02"]?.discountRate == 50)
     }
 
     @Test func mergePrefersOriginalCatalogAndTranslatedText() {
@@ -121,19 +124,24 @@ struct DLsiteParserTests {
 struct MetadataEnrichmentTests {
     let documents = URL.temporaryDirectory.appending(path: UUID().uuidString)
 
-    private func service(_ db: AppDatabase, downloads: Downloads) throws -> MetadataEnrichment {
+    private func service(
+        _ db: AppDatabase,
+        downloads: Downloads,
+        onImagesChanged: (@Sendable (String) -> Void)? = nil
+    ) throws -> MetadataEnrichment {
         let html = String(decoding: try fixture("RJ01560714.html"), as: UTF8.self)
         let ajax = try fixture("RJ01560714_ajax.json")
         return MetadataEnrichment(database: db, documents: documents, transport: .init(
             page: { _ in html },
-            productInfo: { _ in ajax },
+            productInfos: { _ in ajax },
             download: { url, target in
                 downloads.record(url)
                 try Data("img".utf8).write(to: target)
             },
             fanzaMatch: { _ in fatalError("RJ works never ask FANZA") },
-            fanzaWork: { _ in fatalError("RJ works never ask FANZA") }
-        ), pause: .zero)
+            fanzaWork: { _, _ in fatalError("RJ works never ask FANZA") },
+            fanzaBatchStats: { _ in fatalError("RJ works never ask FANZA") }
+        ), pause: .zero, onImagesChanged: onImagesChanged)
     }
 
     final class Downloads: @unchecked Sendable {
@@ -175,6 +183,7 @@ struct MetadataEnrichmentTests {
         #expect(work.mainImageLocalPath == "images/RJ01560714/main.jpg")
         #expect(work.sampleImageLocalPaths.count == 5)
         #expect(work.scrapedAt != nil)
+        #expect(work.metadataVersion == Catalog.dlsite.metadataVersion)
         #expect(!MetadataEnrichment.needsEnrichment(work, documents: documents))
 
         let firstCount = downloads.count
@@ -220,5 +229,63 @@ struct MetadataEnrichmentTests {
         let reset = try await db.reader.read { try Work.fetchOne($0, key: "RJ01560714")! }
         #expect(reset.titleZh == nil)
         #expect(reset.descriptionHtmlZh == "译文")
+    }
+
+    @Test func refreshMetadataRedownloadsChangedImagesAndNotifiesCache() async throws {
+        let db = try AppDatabase.inMemory()
+        try await db.writer.write { try Work.shell("RJ01560714", folderPath: "/x", folderId: nil, at: .now).insert($0) }
+        let downloads = Downloads()
+        let invalidated = Downloads()
+        let enrichment = try service(db, downloads: downloads) { id in invalidated.record(URL(string: "evict://\(id)")!) }
+        try await enrichment.enrich("RJ01560714")
+        let afterEnrich = downloads.count
+        #expect(invalidated.count == 1)
+
+        // Same image URLs: no image download, no cache invalidation.
+        try await enrichment.refreshMetadata("RJ01560714")
+        #expect(downloads.count == afterEnrich)
+        #expect(invalidated.count == 1)
+
+        // Changed main image URL: re-downloads images and notifies cache.
+        try await db.writer.write { try $0.execute(sql: "UPDATE works SET main_image_url = 'https://old.jpg'") }
+        try await enrichment.refreshMetadata("RJ01560714")
+        #expect(downloads.count > afterEnrich)
+        #expect(invalidated.count == 2)
+    }
+
+    @Test func refreshAllStatsBatchesDLsiteRequests() async throws {
+        let db = try AppDatabase.inMemory()
+        for id in ["RJ01000001", "RJ01000002", "RJ01000003"] {
+            var work = Fixtures.work(id)
+            work.scrapedAt = .now
+            work.dlCount = 1
+            try await db.writer.write { [work] in try work.insert($0) }
+        }
+        final class Counter: @unchecked Sendable {
+            private let lock = NSLock()
+            private var batches: [[String]] = []
+            func record(_ ids: [String]) { lock.withLock { batches.append(ids) } }
+            var all: [[String]] { lock.withLock { batches } }
+        }
+        let counter = Counter()
+        let service = MetadataEnrichment(database: db, documents: documents, transport: .init(
+            page: { _ in fatalError() },
+            productInfos: { ids in
+                counter.record(ids)
+                return Data(#"{"RJ01000001":{"dl_count":100},"RJ01000002":{"dl_count":200}}"#.utf8)
+            },
+            download: { _, _ in fatalError() },
+            fanzaMatch: { _ in fatalError() },
+            fanzaWork: { _, _ in fatalError() },
+            fanzaBatchStats: { _ in fatalError() }
+        ), pause: .zero)
+
+        let result = await service.refreshAllStats { _, _ in }
+        #expect(counter.all == [["RJ01000001", "RJ01000002", "RJ01000003"]])
+        #expect(result == .init(total: 3, updated: 2, failed: 1))
+        let updated = try await db.reader.read { db in
+            try [Work.fetchOne(db, key: "RJ01000001")!.dlCount, Work.fetchOne(db, key: "RJ01000002")!.dlCount, Work.fetchOne(db, key: "RJ01000003")!.dlCount]
+        }
+        #expect(updated == [100, 200, 1])
     }
 }

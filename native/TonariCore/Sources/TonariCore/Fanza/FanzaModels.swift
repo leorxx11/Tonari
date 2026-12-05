@@ -36,7 +36,7 @@ public struct FanzaWork: Decodable, Sendable {
         public let thumbnailUrl: String
     }
 
-    public struct Rating: Decodable, Sendable {
+    public struct Rating: Decodable, Sendable, Equatable {
         public let average: Double
         public let total: Int
         public let withCommentTotal: Int
@@ -73,6 +73,18 @@ public struct FanzaWork: Decodable, Sendable {
     public let rankMonth: Int?
     public let wishlistCount: Int
     public let rating: Rating
+}
+
+public struct FanzaWorkStats: Decodable, Sendable, Equatable {
+    public let cid: String
+    public let rankWeek: Int?
+    public let rankMonth: Int?
+    public let wishlistCount: Int
+    public let rating: FanzaWork.Rating
+}
+
+struct FanzaStatsBatch: Decodable {
+    let items: [FanzaWorkStats]
 }
 
 public struct FanzaReview: Decodable, Sendable, Identifiable, Hashable {

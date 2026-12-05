@@ -4,8 +4,10 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"strconv"
 	"sync"
 	"time"
@@ -30,6 +32,7 @@ func New(token string, fz *fanza.Client) http.Handler {
 	})
 	mux.Handle("GET /v1/fanza/match", s.serve(10*time.Minute, s.fanzaMatch))
 	mux.Handle("GET /v1/fanza/works/{cid}", s.serve(24*time.Hour, s.fanzaWork))
+	mux.Handle("POST /v1/fanza/stats/batch", s.serve(0, s.fanzaStatsBatch))
 	mux.Handle("GET /v1/fanza/works/{cid}/reviews", s.serve(10*time.Minute, s.fanzaReviews))
 	mux.Handle("GET /v1/fanza/works/{cid}/sample", s.serve(0, s.fanzaSample))
 	mux.Handle("GET /v1/fanza/ranking", s.serve(time.Hour, s.fanzaRanking))
@@ -43,17 +46,20 @@ func New(token string, fz *fanza.Client) http.Handler {
 	return mux
 }
 
-// serve checks the token, then answers from the cache or the handler; ttl 0 disables caching.
+// serve checks the token, then answers from the cache or the handler; ttl 0
+// disables caching, and `fresh=1` skips reading the cache while still refreshing it.
 func (s *server) serve(ttl time.Duration, h handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+s.token)) != 1 {
 			writeError(w, http.StatusUnauthorized, "unauthorized", "missing or wrong token")
 			return
 		}
-		key := r.URL.RequestURI()
-		if body, ok := s.cache.get(key); ok {
-			writeBody(w, http.StatusOK, body)
-			return
+		key, fresh := cacheKey(r.URL)
+		if ttl > 0 && !fresh {
+			if body, ok := s.cache.get(key); ok {
+				writeBody(w, http.StatusOK, body)
+				return
+			}
 		}
 		value, err := h(r)
 		if err != nil {
@@ -80,6 +86,16 @@ func (s *server) serve(ttl time.Duration, h handler) http.Handler {
 	})
 }
 
+func cacheKey(u *url.URL) (string, bool) {
+	q := u.Query()
+	fresh := q.Get("fresh") == "1"
+	q.Del("fresh")
+	if encoded := q.Encode(); encoded != "" {
+		return u.Path + "?" + encoded, fresh
+	}
+	return u.Path, fresh
+}
+
 type badRequest struct{ message string }
 
 func (e badRequest) Error() string { return e.message }
@@ -98,6 +114,28 @@ func (s *server) fanzaMatch(r *http.Request) (any, error) {
 
 func (s *server) fanzaWork(r *http.Request) (any, error) {
 	return s.fanza.Work(r.Context(), r.PathValue("cid"))
+}
+
+func (s *server) fanzaStatsBatch(r *http.Request) (any, error) {
+	var body struct {
+		CIDs []string `json:"cids"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		return nil, badRequest{"body must be JSON with cids"}
+	}
+	if len(body.CIDs) == 0 || len(body.CIDs) > fanza.StatsBatchLimit {
+		return nil, badRequest{fmt.Sprintf("cids must contain 1 to %d items", fanza.StatsBatchLimit)}
+	}
+	for _, cid := range body.CIDs {
+		if cid == "" {
+			return nil, badRequest{"cids must not contain empty strings"}
+		}
+	}
+	items, err := s.fanza.BatchStats(r.Context(), body.CIDs)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"items": items}, nil
 }
 
 func (s *server) fanzaReviews(r *http.Request) (any, error) {

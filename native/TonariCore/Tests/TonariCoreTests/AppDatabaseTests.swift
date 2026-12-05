@@ -12,7 +12,7 @@ struct AppDatabaseTests {
                 try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
             )
         }
-        #expect(version == 21)
+        #expect(version == 22)
         #expect(tables == [
             "app_events", "collection_videos", "collection_works", "collections", "imported_folders",
             "listen_logs", "llm_providers", "offline_works", "play_history_entries", "subtitles", "tracks",
@@ -30,8 +30,35 @@ struct AppDatabaseTests {
         let (version, works, wanted) = try AppDatabase(queue).reader.read { db in
             (try AppDatabase.userVersion(db), try Work.fetchAll(db), try db.tableExists("wanted_works"))
         }
-        #expect(version == 21 && works.map(\.productId) == ["RJ01000001"] && wanted)
-        #expect(works[0].fanzaContentId == nil && works[0].fanzaDetail == nil)
+        #expect(version == 22 && works.map(\.productId) == ["RJ01000001"] && wanted)
+        #expect(works[0].fanzaContentId == nil && works[0].fanzaDetail == nil && works[0].metadataVersion == 0)
+    }
+
+    @Test func migrationSetsBaselineMetadataVersionOnlyOnScrapedWorks() throws {
+        let queue = try DatabaseQueue(configuration: AppDatabase.configuration)
+        try queue.write { db in
+            for sql in Schema.tables { try db.execute(sql: sql) }
+            for sql in Schema.migrations.prefix(4) { try db.execute(sql: sql) }
+            try db.execute(sql: "PRAGMA user_version = 21")
+            try Self.insertFlutterWork("RJ01000001", db)
+            try Self.insertFlutterWork("RJ01000002", db)
+            try db.execute(sql: "UPDATE works SET scraped_at = 1700000000 WHERE product_id = 'RJ01000001'")
+            try db.execute(sql: """
+                INSERT INTO imported_folders (id, display_name, bookmark_base64, type, catalog, created_at, updated_at)
+                VALUES ('f1', 'ASMR', '', 'p115', 'dlsite', 0, 0)
+                """)
+        }
+        let db = try AppDatabase(queue)
+        let (scraped, pending, folder) = try db.reader.read { db in
+            (
+                try Work.fetchOne(db, key: "RJ01000001")!,
+                try Work.fetchOne(db, key: "RJ01000002")!,
+                try ImportedFolder.fetchOne(db, key: "f1")!
+            )
+        }
+        #expect(scraped.metadataVersion == 1)
+        #expect(pending.metadataVersion == 0)
+        #expect(folder.lastScannedAt == nil)
     }
 
     @Test func migrationMarksExistingSourcesAsDLsite() throws {

@@ -496,7 +496,6 @@ struct FanzaRematchSheet: View {
                 try await service.rematch(productId, to: candidate.cid) { completed, total, label in
                     Task { @MainActor in tasks.report("\(label)（\(completed)/\(total)）") }
                 }
-                ThumbnailCache.shared.evict(prefix: "images/\(productId)/")
                 return "已换成 \(candidate.cid)"
             }
         }

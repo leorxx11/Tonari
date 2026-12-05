@@ -126,3 +126,18 @@ func listItemsQuery(ids []string) (string, map[string]any) {
 	}
 	return fmt.Sprintf("query ListItems(%s) {\n%s}\n%s", params.String(), fields.String(), listFragment), variables
 }
+
+// statsQuery fetches the fast-changing numbers of several works in one
+// request, aliased c0, r0, c1, r1, ...
+func statsQuery(ids []string) (string, map[string]any) {
+	var params, fields strings.Builder
+	variables := make(map[string]any, len(ids))
+	for i, id := range ids {
+		name := fmt.Sprintf("c%d", i)
+		variables[name] = id
+		fmt.Fprintf(&params, "$%s: ID! ", name)
+		fmt.Fprintf(&fields, "  %s: ppvContent(id: $%s) { id weeklyRanking: ranking(term: Weekly) monthlyRanking: ranking(term: Monthly) wishlistCount }\n", name, name)
+		fmt.Fprintf(&fields, "  r%d: reviewSummary(contentId: $%s) { average total withCommentTotal distributions { rating total } }\n", i, name)
+	}
+	return fmt.Sprintf("query Stats(%s) {\n%s}", params.String(), fields.String()), variables
+}

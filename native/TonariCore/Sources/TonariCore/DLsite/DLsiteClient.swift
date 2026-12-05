@@ -8,6 +8,7 @@ public struct DLsiteClient: Sendable {
         init(_ message: String) { errorDescription = message }
     }
 
+    public static let productInfoBatchLimit = 30
     static let userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
 
     private let session: URLSession
@@ -25,7 +26,13 @@ public struct DLsiteClient: Sendable {
     }
 
     public func productInfo(_ productId: String) async throws -> Data {
-        try await get("https://www.dlsite.com/maniax/product/info/ajax?product_id=\(productId)", productId)
+        try await productInfos([productId])
+    }
+
+    /// Fetches up to `productInfoBatchLimit` works' stats in one AJAX call.
+    public func productInfos(_ productIds: [String]) async throws -> Data {
+        let list = productIds.joined(separator: ",")
+        return try await get("https://www.dlsite.com/maniax/product/info/ajax?product_id=\(list)", list)
     }
 
     /// Downloads an image into `target`; image hosts expect a DLsite referer.

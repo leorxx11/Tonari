@@ -7,6 +7,7 @@ import Foundation
 public struct TonariServer: Sendable {
     public static let urlKey = "server.url"
     public static let tokenKey = "tonari_server_token"
+    public static let statsBatchLimit = 20
 
     public enum Failure: LocalizedError, Equatable {
         case notConfigured
@@ -60,8 +61,16 @@ public struct TonariServer: Sendable {
         try await get("v1/fanza/match", ["number": number], as: FanzaMatch.self).candidates
     }
 
-    public func work(_ cid: String) async throws -> FanzaWork {
-        try await get("v1/fanza/works/\(cid)", as: FanzaWork.self)
+    /// Passing `fresh: true` bypasses the server's 24h cache for manual refreshes.
+    public func work(_ cid: String, fresh: Bool = false) async throws -> FanzaWork {
+        try await get("v1/fanza/works/\(cid)", fresh ? ["fresh": "1"] : [:], as: FanzaWork.self)
+    }
+
+    /// Rating, wishlist and rankings for up to `statsBatchLimit` works in one request.
+    public func batchStats(_ cids: [String]) async throws -> [FanzaWorkStats] {
+        guard !cids.isEmpty else { return [] }
+        struct Body: Encodable { let cids: [String] }
+        return try await post("v1/fanza/stats/batch", body: Body(cids: cids), as: FanzaStatsBatch.self).items
     }
 
     /// Ten reviews a page; `page` starts at 1.
@@ -84,7 +93,19 @@ public struct TonariServer: Sendable {
         if !query.isEmpty {
             url.append(queryItems: query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) })
         }
-        var request = URLRequest(url: url)
+        return try await send(URLRequest(url: url), as: type)
+    }
+
+    private func post<Body: Encodable, T: Decodable>(_ path: String, body: Body, as type: T.Type) async throws -> T {
+        var request = URLRequest(url: baseURL.appending(path: path))
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(body)
+        return try await send(request, as: type)
+    }
+
+    private func send<T: Decodable>(_ request: URLRequest, as type: T.Type) async throws -> T {
+        var request = request
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let data: Data
         let response: URLResponse

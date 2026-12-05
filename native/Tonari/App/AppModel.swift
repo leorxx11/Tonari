@@ -23,6 +23,7 @@ enum Route: Hashable {
     case playHistory
     case listenStats
     case mediaSources
+    case libraryUpdate
     case removedWorks
     case backup
     case messages
@@ -263,6 +264,7 @@ extension View {
             case .playHistory: PlayHistoryView()
             case .listenStats: ListenStatsView()
             case .mediaSources: MediaSourcesView()
+            case .libraryUpdate: LibraryUpdateView()
             case .removedWorks: RemovedWorksView()
             case .backup: BackupView()
             case .messages: MessagesView()

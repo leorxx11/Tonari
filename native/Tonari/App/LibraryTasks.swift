@@ -158,6 +158,11 @@ struct TaskBanner: View {
     var body: some View {
         if let running = model.tasks.running {
             banner(running.title, running.detail)
+        } else if let current = enrichment.upgradeCurrent {
+            banner(
+                enrichment.upgradePausing ? "正在暂停更新…" : "更新资料 \(enrichment.upgradeDone + 1)/\(enrichment.upgradeTotal)",
+                current
+            )
         } else if let current = enrichment.current {
             banner("补全资料 \(enrichment.done + 1)/\(enrichment.total)", current)
         }

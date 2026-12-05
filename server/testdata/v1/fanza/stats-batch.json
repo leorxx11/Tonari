@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "cid": "ssis00001",
+      "rankWeek": null,
+      "rankMonth": null,
+      "wishlistCount": 13450,
+      "rating": {
+        "average": 4.22,
+        "total": 23,
+        "withCommentTotal": 19,
+        "distribution": [
+          0,
+          1,
+          5,
+          5,
+          12
+        ]
+      }
+    }
+  ]
+}

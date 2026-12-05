@@ -302,14 +302,11 @@ struct FanzaWorkDetailView: View {
                         }
                     }
                     Section("FANZA") {
-                        Button("刷新元数据", systemImage: "arrow.triangle.2.circlepath") {
-                            runRefresh("刷新元数据", done: "元数据已刷新") { try await $0.refreshMetadata(productId, onImage: $1) }
+                        Button("刷新资料", systemImage: "arrow.triangle.2.circlepath") {
+                            runRefresh("刷新资料", done: "资料已刷新") { try await $0.refreshMetadata(productId, fresh: true, onImage: $1) }
                         }
-                        Button("只刷新图片", systemImage: "photo.on.rectangle") {
-                            runRefresh("刷新图片", done: "图片已刷新") { try await $0.refreshImages(productId, onImage: $1) }
-                        }
-                        Button("更新统计数据", systemImage: "chart.bar") {
-                            runRefresh("更新统计数据", done: "统计数据已更新") { service, _ in try await service.refreshStats(productId) }
+                        Button("强制重下图片", systemImage: "photo.on.rectangle") {
+                            runRefresh("重新下载图片", done: "图片已重新下载") { try await $0.refreshImages(productId, onImage: $1) }
                         }
                     }
                     .disabled(model.tasks.isBusy)
@@ -372,7 +369,6 @@ struct FanzaWorkDetailView: View {
                 try await operation(enrichment.service) { completed, total, label in
                     Task { @MainActor in tasks.report("\(label)（\(completed)/\(total)）") }
                 }
-                ThumbnailCache.shared.evict(prefix: "images/\(productId)/")
                 return done
             }
         }
