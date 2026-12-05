@@ -125,7 +125,7 @@ struct VideoLibraryView: View {
                         .tint(.pink)
                     }
                     .swipeActions(edge: .trailing) {
-                        Button("移出", systemImage: "trash", role: .destructive) { removing = item }
+                        Button("移出", systemImage: "trash") { removing = item }.tint(.red)
                     }
             }
             .listStyle(.plain)

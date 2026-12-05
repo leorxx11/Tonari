@@ -221,7 +221,7 @@ struct WorkCollectionView: View {
                     .tint(.pink)
                 }
                 .swipeActions(edge: .trailing) {
-                    Button("移除", systemImage: "trash", role: .destructive) { model.removingWork = work }
+                    Button("移除", systemImage: "trash") { model.removingWork = work }.tint(.red)
                 }
             }
             .listStyle(.plain)

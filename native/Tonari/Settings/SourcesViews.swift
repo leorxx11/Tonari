@@ -119,7 +119,7 @@ struct MediaSourcesView: View {
             Button("删除来源", systemImage: "trash", role: .destructive) { deleting = source }
         }
         .swipeActions(edge: .trailing) {
-            Button("删除", systemImage: "trash", role: .destructive) { deleting = source }
+            Button("删除", systemImage: "trash") { deleting = source }.tint(.red)
         }
     }
 }

@@ -16,7 +16,7 @@ struct WebdavServersView: View {
                 }
             }
             .swipeActions {
-                Button("删除", systemImage: "trash", role: .destructive) { deleting = server }
+                Button("删除", systemImage: "trash") { deleting = server }.tint(.red)
             }
             .contextMenu {
                 Button("删除", systemImage: "trash", role: .destructive) { deleting = server }

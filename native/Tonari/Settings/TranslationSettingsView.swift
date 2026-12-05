@@ -26,7 +26,7 @@ struct TranslationSettingsView: View {
                         }
                     }
                     .swipeActions {
-                        Button("删除", systemImage: "trash", role: .destructive) { deleting = provider }
+                        Button("删除", systemImage: "trash") { deleting = provider }.tint(.red)
                         if !provider.isDefault {
                             Button("设为默认", systemImage: "star") { try! database.setDefaultProvider(provider.id) }
                                 .tint(.yellow)
