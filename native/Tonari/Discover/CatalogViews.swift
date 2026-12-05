@@ -250,21 +250,17 @@ struct RemoteCover: View {
         Color(.secondarySystemBackground)
             .aspectRatio(4 / 3, contentMode: .fit)
             .overlay {
-                if poster {
-                    RemoteImage(url: url) { image in
+                RemoteImage(url: url) { image in
+                    if poster {
                         ZStack {
                             image.resizable().scaledToFill().blur(radius: 12, opaque: true)
                             image.resizable().scaledToFit()
                         }
-                    } placeholder: {
-                        EmptyView()
-                    }
-                } else {
-                    RemoteImage(url: url) { image in
+                    } else {
                         image.resizable().scaledToFill()
-                    } placeholder: {
-                        EmptyView()
                     }
+                } placeholder: {
+                    EmptyView()
                 }
             }
             .clipShape(.rect(cornerRadius: cornerRadius))

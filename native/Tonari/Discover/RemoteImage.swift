@@ -25,11 +25,15 @@ struct RemoteImage<Content: View, Placeholder: View>: View {
     }
 
     var body: some View {
-        Group {
+        // ZStack stays a concrete view even when placeholder is EmptyView;
+        // Group distributes .task over its children, so an outer conditional
+        // view (if / if-let) in an overlay would apply it to zero views.
+        ZStack {
             if let image { content(Image(uiImage: image)) } else { placeholder() }
         }
         .task(id: url) {
             if let cached = RemoteImages.memory.object(forKey: url as NSURL) { return image = cached }
+            image = nil
             guard let loaded = await Self.load(url) else { return }
             let bitmap = loaded.cgImage!
             RemoteImages.memory.setObject(loaded, forKey: url as NSURL, cost: bitmap.bytesPerRow * bitmap.height)
@@ -40,9 +44,11 @@ struct RemoteImage<Content: View, Placeholder: View>: View {
     /// Decoded off the main thread, ready to draw.
     @concurrent
     private static func load(_ url: URL) async -> UIImage? {
+        let request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad)
         do {
-            let (data, response) = try await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad))
+            let (data, response) = try await URLSession.shared.data(for: request)
             guard let image = UIImage(data: data) else {
+                URLCache.shared.removeCachedResponse(for: request)
                 let status = (response as! HTTPURLResponse).statusCode
                 DiagnosticLog.shared.write("discover", "image_unreadable", ["url": url.absoluteString, "status": status, "bytes": data.count])
                 return nil
