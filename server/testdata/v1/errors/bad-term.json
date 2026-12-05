@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "term must be daily, weekly or monthly"
+  }
+}

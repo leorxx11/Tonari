@@ -1,0 +1,466 @@
+{
+  "items": [
+    {
+      "cid": "1fns00283",
+      "number": "FNS-283",
+      "title": "title 1",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1fns00283/1fns00283ps.jpg",
+      "actresses": [
+        "actresses 1"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": false,
+      "deliveryStartAt": "2027-01-06T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 2480,
+        "effective": 2480,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "1fns00282",
+      "number": "FNS-282",
+      "title": "title 2",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1fns00282/1fns00282ps.jpg",
+      "actresses": [
+        "actresses 2"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": false,
+      "deliveryStartAt": "2027-01-06T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 2480,
+        "effective": 2480,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "1fns00281",
+      "number": "FNS-281",
+      "title": "title 13",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1fns00281/1fns00281ps.jpg",
+      "actresses": [
+        "actresses 13"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": false,
+      "deliveryStartAt": "2027-01-06T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 2480,
+        "effective": 2480,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "1fns00280",
+      "number": "FNS-280",
+      "title": "title 14",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1fns00280/1fns00280ps.jpg",
+      "actresses": [
+        "actresses 14"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": false,
+      "deliveryStartAt": "2027-01-06T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 2480,
+        "effective": 2480,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "mrec00018",
+      "number": "MREC-018",
+      "title": "title 15",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/mrec00018/mrec00018ps.jpg",
+      "actresses": [
+        "actresses 15"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": true,
+      "deliveryStartAt": "2027-01-04T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 780,
+        "effective": 780,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "1drpt00130",
+      "number": "DRPT-130",
+      "title": "title 16",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1drpt00130/1drpt00130ps.jpg",
+      "actresses": [
+        "actresses 16"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": false,
+      "deliveryStartAt": "2026-12-31T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 2180,
+        "effective": 2180,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "1dldss00604",
+      "number": "DLDSS-604",
+      "title": "title 17",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1dldss00604/1dldss00604ps.jpg",
+      "actresses": [
+        "actresses 17"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": false,
+      "deliveryStartAt": "2026-12-31T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 2480,
+        "effective": 2480,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "1dldss00600",
+      "number": "DLDSS-600",
+      "title": "title 18",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1dldss00600/1dldss00600ps.jpg",
+      "actresses": [
+        "actresses 18"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": false,
+      "deliveryStartAt": "2026-12-31T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 2480,
+        "effective": 2480,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "1dldss00598",
+      "number": "DLDSS-598",
+      "title": "title 19",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1dldss00598/1dldss00598ps.jpg",
+      "actresses": [
+        "actresses 19"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": false,
+      "deliveryStartAt": "2026-12-31T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 2480,
+        "effective": 2480,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "1dldss00597",
+      "number": "DLDSS-597",
+      "title": "title 20",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1dldss00597/1dldss00597ps.jpg",
+      "actresses": [
+        "actresses 20"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": false,
+      "deliveryStartAt": "2026-12-31T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 2480,
+        "effective": 2480,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "1dldss00596",
+      "number": "DLDSS-596",
+      "title": "title 3",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1dldss00596/1dldss00596ps.jpg",
+      "actresses": [
+        "actresses 3"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": false,
+      "deliveryStartAt": "2026-12-31T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 2480,
+        "effective": 2480,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "1dldss00594",
+      "number": "DLDSS-594",
+      "title": "title 4",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1dldss00594/1dldss00594ps.jpg",
+      "actresses": [
+        "actresses 4"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": false,
+      "deliveryStartAt": "2026-12-31T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 2480,
+        "effective": 2480,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "1dldss00592",
+      "number": "DLDSS-592",
+      "title": "title 5",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1dldss00592/1dldss00592ps.jpg",
+      "actresses": [
+        "actresses 5"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": false,
+      "deliveryStartAt": "2026-12-31T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 2480,
+        "effective": 2480,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "1dldss00585",
+      "number": "DLDSS-585",
+      "title": "title 6",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1dldss00585/1dldss00585ps.jpg",
+      "actresses": [
+        "actresses 6"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": false,
+      "deliveryStartAt": "2026-12-31T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 2480,
+        "effective": 2480,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "1dldss00582",
+      "number": "DLDSS-582",
+      "title": "title 7",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1dldss00582/1dldss00582ps.jpg",
+      "actresses": [
+        "actresses 7"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": false,
+      "deliveryStartAt": "2026-12-31T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 2480,
+        "effective": 2480,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "1dldss00579",
+      "number": "DLDSS-579",
+      "title": "title 8",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1dldss00579/1dldss00579ps.jpg",
+      "actresses": [
+        "actresses 8"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": false,
+      "deliveryStartAt": "2026-12-31T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 2480,
+        "effective": 2480,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "1dldss00576",
+      "number": "DLDSS-576",
+      "title": "title 9",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1dldss00576/1dldss00576ps.jpg",
+      "actresses": [
+        "actresses 9"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": false,
+      "deliveryStartAt": "2026-12-31T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 2480,
+        "effective": 2480,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "sqte00750",
+      "number": "SQTE-750",
+      "title": "title 10",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/sqte00750/sqte00750ps.jpg",
+      "actresses": [
+        "actresses 10"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": true,
+      "deliveryStartAt": "2026-12-30T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 1880,
+        "effective": 1880,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "sqte00749",
+      "number": "SQTE-749",
+      "title": "title 11",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/sqte00749/sqte00749ps.jpg",
+      "actresses": [
+        "actresses 11"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": true,
+      "deliveryStartAt": "2026-12-30T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 1880,
+        "effective": 1880,
+        "saleEndsAt": null
+      },
+      "rank": null
+    },
+    {
+      "cid": "sqte00748",
+      "number": "SQTE-748",
+      "title": "title 12",
+      "frontCoverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/sqte00748/sqte00748ps.jpg",
+      "actresses": [
+        "actresses 12"
+      ],
+      "contentType": "2d",
+      "releaseStatus": "preOrder",
+      "exclusive": true,
+      "deliveryStartAt": "2026-12-30T15:00:00Z",
+      "rating": {
+        "average": 0,
+        "total": 0
+      },
+      "price": {
+        "regular": 1880,
+        "effective": 1880,
+        "saleEndsAt": null
+      },
+      "rank": null
+    }
+  ],
+  "hasMore": true,
+  "total": 31889
+}

@@ -85,3 +85,44 @@ func candidatesQuery(ids []string) (string, map[string]any) {
 	}
 	return fmt.Sprintf("query Candidates(%s) {\n%s}\n%s", params.String(), fields.String(), candidateFragment), variables
 }
+
+const rankingQuery = `query Ranking($limit: Int!, $offset: Int!, $filter: PPVContentRankingFilterInput) {
+  ppvContentRanking(limit: $limit, offset: $offset, filter: $filter) { items { id rank } }
+}`
+
+const listQuery = `query List($limit: Int!, $offset: Int!, $sort: ContentSearchPPVSort!, $queryWord: String, $filter: ContentSearchPPVFilterInput, $excludeUndelivered: Boolean!) {
+  legacySearchPPV(limit: $limit, offset: $offset, floor: AV, sort: $sort, queryWord: $queryWord, filter: $filter, facetLimit: 1, includeExplicit: true, excludeUndelivered: $excludeUndelivered) {
+    result {
+      contents { id }
+      pageInfo { hasNext totalCount }
+    }
+  }
+}`
+
+const listFragment = `fragment ListContent on PPVContent {
+  id
+  makerContentId
+  title
+  contentType
+  releaseStatus
+  isExclusiveDelivery
+  deliveryStartDate
+  packageImage { mediumUrl }
+  actresses { name }
+  pricing { lowestEffectivePriceInclusiveTax lowestRegularPriceInclusiveTax sale { endAt } }
+}`
+
+// listItemsQuery fetches the works of a list page and their rating in one
+// request, aliased c0, r0, c1, r1, ...
+func listItemsQuery(ids []string) (string, map[string]any) {
+	var params, fields strings.Builder
+	variables := make(map[string]any, len(ids))
+	for i, id := range ids {
+		name := fmt.Sprintf("c%d", i)
+		variables[name] = id
+		fmt.Fprintf(&params, "$%s: ID! ", name)
+		fmt.Fprintf(&fields, "  %s: ppvContent(id: $%s) { ...ListContent }\n", name, name)
+		fmt.Fprintf(&fields, "  r%d: reviewSummary(contentId: $%s) { average total }\n", i, name)
+	}
+	return fmt.Sprintf("query ListItems(%s) {\n%s}\n%s", params.String(), fields.String(), listFragment), variables
+}

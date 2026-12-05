@@ -1,0 +1,74 @@
+{
+  "data": {
+    "legacySearchPPV": {
+      "result": {
+        "contents": [
+          {
+            "id": "atkd00411"
+          },
+          {
+            "id": "h_1745hrsm00087"
+          },
+          {
+            "id": "savr01143"
+          },
+          {
+            "id": "atkd00412"
+          },
+          {
+            "id": "bomnvd00025"
+          },
+          {
+            "id": "ofje00709"
+          },
+          {
+            "id": "sivr00379"
+          },
+          {
+            "id": "mida00410"
+          },
+          {
+            "id": "1jera00006"
+          },
+          {
+            "id": "1start00621"
+          },
+          {
+            "id": "savr01213"
+          },
+          {
+            "id": "mida00387"
+          },
+          {
+            "id": "mida00461"
+          },
+          {
+            "id": "lulu00405"
+          },
+          {
+            "id": "1start00622"
+          },
+          {
+            "id": "dss00247"
+          },
+          {
+            "id": "dvmm00320"
+          },
+          {
+            "id": "jufe00602"
+          },
+          {
+            "id": "juju00394"
+          },
+          {
+            "id": "hntd00003"
+          }
+        ],
+        "pageInfo": {
+          "hasNext": true,
+          "totalCount": 34829
+        }
+      }
+    }
+  }
+}

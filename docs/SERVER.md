@@ -1,6 +1,6 @@
 # Tonari 服务端方案
 
-2026-12-05 定；S1（FANZA 接口）2026-12-05 上线，App 端在 N15 接入。站点的检索、抓取与解析放到自己维护的服务器上，App 只请求我们的接口：站点改版时只改服务端、重新部署，不用发 App；服务器在日本，FANZA、MGS 这类只认日本 IP 的站点，手机不用走日本出口（FANZA 样片除外，见第 6 节）。
+2026-12-05 定；S1（FANZA 接口）2026-12-05 上线，App 端在 N15 接入；N16 加了 FANZA 列表接口。站点的检索、抓取与解析放到自己维护的服务器上，App 只请求我们的接口：站点改版时只改服务端、重新部署，不用发 App；服务器在日本，FANZA、MGS 这类只认日本 IP 的站点，手机不用走日本出口（FANZA 样片除外，见第 6 节）。
 
 ## 1. 选型
 
@@ -53,7 +53,19 @@ S1 的 FANZA 接口：
 
 各字段的确切形状以 `testdata/v1/fanza/` 下的样例为准。
 
-N16 发现与 S2 DLsite 迁移的接口，到时再定。
+N16 的 FANZA 列表接口，都返回 `{"items": [...], "hasMore": bool, "total": int | null}`，每页 20 部，`page` 从 1 开始：
+
+| 接口 | 说明 |
+|---|---|
+| `GET /v1/fanza/ranking?term=daily\|weekly\|monthly&page=` | 销量排行，各 100 名，条目带 `rank` |
+| `GET /v1/fanza/new?page=` | 新作，配信日新的在前，不含配信前 |
+| `GET /v1/fanza/sale?page=` | 特价中，人气序 |
+| `GET /v1/fanza/search?q=&sort=&page=` | 关键词搜索；`sort` 取 `popular`（默认）/ `newest` / `rating` / `cheapest`；带 `total` |
+| `GET /v1/fanza/actresses/{id}/works?page=` | 女优作品，人气序；带 `total` |
+
+列表条目：`cid`、`number`（番号，制造商编号不是番号时为 null）、标题、`frontCoverUrl`（正封 ps）、女优名、`contentType`、`releaseStatus`、`exclusive`、`deliveryStartAt`、`rating`（平均分、人数）、`price`（`regular` / `effective` / `saleEndsAt`）、`rank`。FANZA 的列表查询只给 id，服务端每页再批量查一次详情补齐。
+
+S2 DLsite 迁移的接口，到时再定。
 
 ## 4. 缓存
 

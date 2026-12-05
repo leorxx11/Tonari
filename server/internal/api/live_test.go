@@ -67,6 +67,31 @@ func TestLive(t *testing.T) {
 		t.Errorf("reviews: %d, hasMore %v", len(reviews.Reviews), reviews.HasMore)
 	}
 
+	lists := map[string]func(fanza.ListPage) bool{
+		"/v1/fanza/ranking?term=daily":          func(l fanza.ListPage) bool { return *l.Items[0].Rank == 1 },
+		"/v1/fanza/ranking?term=monthly&page=5": func(l fanza.ListPage) bool { return *l.Items[0].Rank == 81 && !l.HasMore },
+		"/v1/fanza/new": func(l fanza.ListPage) bool {
+			return l.Items[0].ReleaseStatus == nil || *l.Items[0].ReleaseStatus != "preOrder"
+		},
+		"/v1/fanza/sale":                      func(l fanza.ListPage) bool { return l.Items[0].Price.SaleEndsAt != nil },
+		"/v1/fanza/search?q=SSIS&sort=newest": func(l fanza.ListPage) bool { return *l.Total > 0 },
+		"/v1/fanza/actresses/1006229/works":   func(l fanza.ListPage) bool { return *l.Total > 0 },
+	}
+	for path, check := range lists {
+		var list fanza.ListPage
+		get(path, &list)
+		// Compilations carry no product code, so only most items need one.
+		numbered := 0
+		for _, item := range list.Items {
+			if item.Number != nil {
+				numbered++
+			}
+		}
+		if len(list.Items) == 0 || numbered*2 < len(list.Items) || list.Items[0].FrontCoverURL == "" || list.Items[0].Price == nil || !check(list) {
+			t.Errorf("%s: %d items, %d with a number, first %+v", path, len(list.Items), numbered, list.Items)
+		}
+	}
+
 	var sample struct{ URL string }
 	get("/v1/fanza/works/ssis00001/sample", &sample)
 	for _, url := range []string{sample.URL, work.CoverURL} {

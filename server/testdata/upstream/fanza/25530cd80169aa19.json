@@ -1,0 +1,1348 @@
+{
+  "data": {
+    "c0": {
+      "actresses": [
+        {
+          "name": "actresses 1"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2023-06-09T01:00:00Z",
+      "id": "ssis00756",
+      "isExclusiveDelivery": true,
+      "makerContentId": "SSIS-756",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00756/ssis00756ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 210,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": {
+          "endAt": "2026-12-07T00:59:59Z"
+        }
+      },
+      "releaseStatus": null,
+      "title": "title 1"
+    },
+    "c1": {
+      "actresses": [
+        {
+          "name": "actresses 2"
+        },
+        {
+          "name": "actresses 3"
+        },
+        {
+          "name": "actresses 4"
+        },
+        {
+          "name": "actresses 5"
+        },
+        {
+          "name": "actresses 6"
+        },
+        {
+          "name": "actresses 7"
+        },
+        {
+          "name": "actresses 8"
+        },
+        {
+          "name": "actresses 9"
+        },
+        {
+          "name": "actresses 10"
+        },
+        {
+          "name": "actresses 11"
+        },
+        {
+          "name": "actresses 12"
+        },
+        {
+          "name": "actresses 13"
+        },
+        {
+          "name": "actresses 14"
+        },
+        {
+          "name": "actresses 15"
+        },
+        {
+          "name": "actresses 16"
+        },
+        {
+          "name": "actresses 17"
+        },
+        {
+          "name": "actresses 18"
+        },
+        {
+          "name": "actresses 19"
+        },
+        {
+          "name": "actresses 20"
+        },
+        {
+          "name": "actresses 21"
+        },
+        {
+          "name": "actresses 22"
+        },
+        {
+          "name": "actresses 23"
+        },
+        {
+          "name": "actresses 24"
+        },
+        {
+          "name": "actresses 25"
+        },
+        {
+          "name": "actresses 26"
+        },
+        {
+          "name": "actresses 27"
+        },
+        {
+          "name": "actresses 28"
+        },
+        {
+          "name": "actresses 29"
+        },
+        {
+          "name": "actresses 30"
+        },
+        {
+          "name": "actresses 31"
+        },
+        {
+          "name": "actresses 32"
+        },
+        {
+          "name": "actresses 33"
+        },
+        {
+          "name": "actresses 34"
+        },
+        {
+          "name": "actresses 35"
+        },
+        {
+          "name": "actresses 36"
+        },
+        {
+          "name": "actresses 37"
+        },
+        {
+          "name": "actresses 38"
+        },
+        {
+          "name": "actresses 39"
+        },
+        {
+          "name": "actresses 40"
+        },
+        {
+          "name": "actresses 41"
+        },
+        {
+          "name": "actresses 42"
+        },
+        {
+          "name": "actresses 43"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2025-12-04T15:00:00Z",
+      "id": "ofje00588",
+      "isExclusiveDelivery": true,
+      "makerContentId": "OFJE-588",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ofje00588/ofje00588ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 500,
+        "lowestRegularPriceInclusiveTax": 500,
+        "sale": null
+      },
+      "releaseStatus": null,
+      "title": "title 2"
+    },
+    "c10": {
+      "actresses": [
+        {
+          "name": "actresses 44"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2018-08-16T01:00:37Z",
+      "id": "ssni00282",
+      "isExclusiveDelivery": true,
+      "makerContentId": "SSNI-282",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssni00282/ssni00282ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 210,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": {
+          "endAt": "2026-12-07T00:59:59Z"
+        }
+      },
+      "releaseStatus": null,
+      "title": "title 3"
+    },
+    "c11": {
+      "actresses": [
+        {
+          "name": "actresses 45"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2018-02-24T01:00:34Z",
+      "id": "ssni00129",
+      "isExclusiveDelivery": true,
+      "makerContentId": "SSNI-129",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssni00129/ssni00129ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 210,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": {
+          "endAt": "2026-12-07T00:59:59Z"
+        }
+      },
+      "releaseStatus": null,
+      "title": "title 4"
+    },
+    "c12": {
+      "actresses": [
+        {
+          "name": "actresses 46"
+        },
+        {
+          "name": "actresses 47"
+        },
+        {
+          "name": "actresses 48"
+        },
+        {
+          "name": "actresses 49"
+        },
+        {
+          "name": "actresses 50"
+        },
+        {
+          "name": "actresses 51"
+        },
+        {
+          "name": "actresses 52"
+        },
+        {
+          "name": "actresses 53"
+        },
+        {
+          "name": "actresses 54"
+        },
+        {
+          "name": "actresses 55"
+        },
+        {
+          "name": "actresses 56"
+        },
+        {
+          "name": "actresses 57"
+        },
+        {
+          "name": "actresses 58"
+        },
+        {
+          "name": "actresses 59"
+        },
+        {
+          "name": "actresses 60"
+        },
+        {
+          "name": "actresses 61"
+        },
+        {
+          "name": "actresses 62"
+        },
+        {
+          "name": "actresses 63"
+        },
+        {
+          "name": "actresses 64"
+        },
+        {
+          "name": "actresses 65"
+        },
+        {
+          "name": "actresses 66"
+        },
+        {
+          "name": "actresses 67"
+        },
+        {
+          "name": "actresses 68"
+        },
+        {
+          "name": "actresses 69"
+        },
+        {
+          "name": "actresses 70"
+        },
+        {
+          "name": "actresses 71"
+        },
+        {
+          "name": "actresses 72"
+        },
+        {
+          "name": "actresses 73"
+        },
+        {
+          "name": "actresses 74"
+        },
+        {
+          "name": "actresses 75"
+        },
+        {
+          "name": "actresses 76"
+        },
+        {
+          "name": "actresses 77"
+        },
+        {
+          "name": "actresses 78"
+        },
+        {
+          "name": "actresses 79"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2025-11-06T15:00:00Z",
+      "id": "ofje00580",
+      "isExclusiveDelivery": true,
+      "makerContentId": "OFJE-580",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ofje00580/ofje00580ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 500,
+        "lowestRegularPriceInclusiveTax": 500,
+        "sale": null
+      },
+      "releaseStatus": null,
+      "title": "title 5"
+    },
+    "c13": {
+      "actresses": [
+        {
+          "name": "actresses 80"
+        },
+        {
+          "name": "actresses 81"
+        },
+        {
+          "name": "actresses 82"
+        },
+        {
+          "name": "actresses 83"
+        },
+        {
+          "name": "actresses 84"
+        },
+        {
+          "name": "actresses 85"
+        },
+        {
+          "name": "actresses 86"
+        },
+        {
+          "name": "actresses 87"
+        },
+        {
+          "name": "actresses 88"
+        },
+        {
+          "name": "actresses 89"
+        },
+        {
+          "name": "actresses 90"
+        },
+        {
+          "name": "actresses 91"
+        },
+        {
+          "name": "actresses 92"
+        },
+        {
+          "name": "actresses 93"
+        },
+        {
+          "name": "actresses 94"
+        },
+        {
+          "name": "actresses 95"
+        },
+        {
+          "name": "actresses 96"
+        },
+        {
+          "name": "actresses 97"
+        },
+        {
+          "name": "actresses 98"
+        },
+        {
+          "name": "actresses 99"
+        },
+        {
+          "name": "actresses 100"
+        },
+        {
+          "name": "actresses 101"
+        },
+        {
+          "name": "actresses 102"
+        },
+        {
+          "name": "actresses 103"
+        },
+        {
+          "name": "actresses 104"
+        },
+        {
+          "name": "actresses 105"
+        },
+        {
+          "name": "actresses 106"
+        },
+        {
+          "name": "actresses 107"
+        },
+        {
+          "name": "actresses 108"
+        },
+        {
+          "name": "actresses 109"
+        },
+        {
+          "name": "actresses 110"
+        },
+        {
+          "name": "actresses 111"
+        },
+        {
+          "name": "actresses 112"
+        },
+        {
+          "name": "actresses 113"
+        },
+        {
+          "name": "actresses 114"
+        },
+        {
+          "name": "actresses 115"
+        },
+        {
+          "name": "actresses 116"
+        },
+        {
+          "name": "actresses 117"
+        },
+        {
+          "name": "actresses 118"
+        },
+        {
+          "name": "actresses 119"
+        },
+        {
+          "name": "actresses 120"
+        },
+        {
+          "name": "actresses 121"
+        },
+        {
+          "name": "actresses 122"
+        },
+        {
+          "name": "actresses 123"
+        },
+        {
+          "name": "actresses 124"
+        },
+        {
+          "name": "actresses 125"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2024-07-05T01:00:00Z",
+      "id": "ofje00572",
+      "isExclusiveDelivery": true,
+      "makerContentId": "OFJE-572",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ofje00572/ofje00572ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 300,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": null
+      },
+      "releaseStatus": null,
+      "title": "title 6"
+    },
+    "c14": {
+      "actresses": [
+        {
+          "name": "actresses 126"
+        },
+        {
+          "name": "actresses 127"
+        },
+        {
+          "name": "actresses 128"
+        },
+        {
+          "name": "actresses 129"
+        },
+        {
+          "name": "actresses 130"
+        },
+        {
+          "name": "actresses 131"
+        },
+        {
+          "name": "actresses 132"
+        },
+        {
+          "name": "actresses 133"
+        },
+        {
+          "name": "actresses 134"
+        },
+        {
+          "name": "actresses 135"
+        },
+        {
+          "name": "actresses 136"
+        },
+        {
+          "name": "actresses 137"
+        },
+        {
+          "name": "actresses 138"
+        },
+        {
+          "name": "actresses 139"
+        },
+        {
+          "name": "actresses 140"
+        },
+        {
+          "name": "actresses 141"
+        },
+        {
+          "name": "actresses 142"
+        },
+        {
+          "name": "actresses 143"
+        },
+        {
+          "name": "actresses 144"
+        },
+        {
+          "name": "actresses 145"
+        },
+        {
+          "name": "actresses 146"
+        },
+        {
+          "name": "actresses 147"
+        },
+        {
+          "name": "actresses 148"
+        },
+        {
+          "name": "actresses 149"
+        },
+        {
+          "name": "actresses 150"
+        },
+        {
+          "name": "actresses 151"
+        },
+        {
+          "name": "actresses 152"
+        },
+        {
+          "name": "actresses 153"
+        },
+        {
+          "name": "actresses 154"
+        },
+        {
+          "name": "actresses 155"
+        },
+        {
+          "name": "actresses 156"
+        },
+        {
+          "name": "actresses 157"
+        },
+        {
+          "name": "actresses 158"
+        },
+        {
+          "name": "actresses 159"
+        },
+        {
+          "name": "actresses 160"
+        },
+        {
+          "name": "actresses 161"
+        },
+        {
+          "name": "actresses 162"
+        },
+        {
+          "name": "actresses 163"
+        },
+        {
+          "name": "actresses 164"
+        },
+        {
+          "name": "actresses 165"
+        },
+        {
+          "name": "actresses 166"
+        },
+        {
+          "name": "actresses 167"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2024-03-22T01:00:00Z",
+      "id": "ofje00557",
+      "isExclusiveDelivery": true,
+      "makerContentId": "OFJE-557",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ofje00557/ofje00557ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 300,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": null
+      },
+      "releaseStatus": null,
+      "title": "title 7"
+    },
+    "c15": {
+      "actresses": [
+        {
+          "name": "actresses 168"
+        },
+        {
+          "name": "actresses 169"
+        },
+        {
+          "name": "actresses 170"
+        },
+        {
+          "name": "actresses 171"
+        },
+        {
+          "name": "actresses 172"
+        },
+        {
+          "name": "actresses 173"
+        },
+        {
+          "name": "actresses 174"
+        },
+        {
+          "name": "actresses 175"
+        },
+        {
+          "name": "actresses 176"
+        },
+        {
+          "name": "actresses 177"
+        },
+        {
+          "name": "actresses 178"
+        },
+        {
+          "name": "actresses 179"
+        },
+        {
+          "name": "actresses 180"
+        },
+        {
+          "name": "actresses 181"
+        },
+        {
+          "name": "actresses 182"
+        },
+        {
+          "name": "actresses 183"
+        },
+        {
+          "name": "actresses 184"
+        },
+        {
+          "name": "actresses 185"
+        },
+        {
+          "name": "actresses 186"
+        },
+        {
+          "name": "actresses 187"
+        },
+        {
+          "name": "actresses 188"
+        },
+        {
+          "name": "actresses 189"
+        },
+        {
+          "name": "actresses 190"
+        },
+        {
+          "name": "actresses 191"
+        },
+        {
+          "name": "actresses 192"
+        },
+        {
+          "name": "actresses 193"
+        },
+        {
+          "name": "actresses 194"
+        },
+        {
+          "name": "actresses 195"
+        },
+        {
+          "name": "actresses 196"
+        },
+        {
+          "name": "actresses 197"
+        },
+        {
+          "name": "actresses 198"
+        },
+        {
+          "name": "actresses 199"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2024-01-05T01:00:00Z",
+      "id": "ofje00445",
+      "isExclusiveDelivery": true,
+      "makerContentId": "OFJE-445",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ofje00445/ofje00445ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 300,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": null
+      },
+      "releaseStatus": null,
+      "title": "title 8"
+    },
+    "c16": {
+      "actresses": [
+        {
+          "name": "actresses 200"
+        },
+        {
+          "name": "actresses 201"
+        },
+        {
+          "name": "actresses 202"
+        },
+        {
+          "name": "actresses 203"
+        },
+        {
+          "name": "actresses 204"
+        },
+        {
+          "name": "actresses 205"
+        },
+        {
+          "name": "actresses 206"
+        },
+        {
+          "name": "actresses 207"
+        },
+        {
+          "name": "actresses 208"
+        },
+        {
+          "name": "actresses 209"
+        },
+        {
+          "name": "actresses 210"
+        },
+        {
+          "name": "actresses 211"
+        },
+        {
+          "name": "actresses 212"
+        },
+        {
+          "name": "actresses 213"
+        },
+        {
+          "name": "actresses 214"
+        },
+        {
+          "name": "actresses 215"
+        },
+        {
+          "name": "actresses 216"
+        },
+        {
+          "name": "actresses 217"
+        },
+        {
+          "name": "actresses 218"
+        },
+        {
+          "name": "actresses 219"
+        },
+        {
+          "name": "actresses 220"
+        },
+        {
+          "name": "actresses 221"
+        },
+        {
+          "name": "actresses 222"
+        },
+        {
+          "name": "actresses 223"
+        },
+        {
+          "name": "actresses 224"
+        },
+        {
+          "name": "actresses 225"
+        },
+        {
+          "name": "actresses 226"
+        },
+        {
+          "name": "actresses 227"
+        },
+        {
+          "name": "actresses 228"
+        },
+        {
+          "name": "actresses 229"
+        },
+        {
+          "name": "actresses 230"
+        },
+        {
+          "name": "actresses 231"
+        },
+        {
+          "name": "actresses 232"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2024-11-22T01:00:00Z",
+      "id": "ofje00470",
+      "isExclusiveDelivery": true,
+      "makerContentId": "OFJE-470",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ofje00470/ofje00470ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 300,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": null
+      },
+      "releaseStatus": null,
+      "title": "title 9"
+    },
+    "c17": {
+      "actresses": [
+        {
+          "name": "actresses 233"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2020-10-03T01:00:00Z",
+      "id": "ofje00268",
+      "isExclusiveDelivery": true,
+      "makerContentId": "OFJE-268",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ofje00268/ofje00268ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 300,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": null
+      },
+      "releaseStatus": null,
+      "title": "title 10"
+    },
+    "c18": {
+      "actresses": [
+        {
+          "name": "actresses 234"
+        },
+        {
+          "name": "actresses 235"
+        },
+        {
+          "name": "actresses 236"
+        },
+        {
+          "name": "actresses 237"
+        },
+        {
+          "name": "actresses 238"
+        },
+        {
+          "name": "actresses 239"
+        },
+        {
+          "name": "actresses 240"
+        },
+        {
+          "name": "actresses 241"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2019-12-14T01:00:00Z",
+      "id": "ssni00658",
+      "isExclusiveDelivery": true,
+      "makerContentId": "SSNI-658",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssni00658/ssni00658ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 300,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": null
+      },
+      "releaseStatus": null,
+      "title": "title 11"
+    },
+    "c19": {
+      "actresses": [
+        {
+          "name": "actresses 242"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2023-09-08T01:00:00Z",
+      "id": "ssis00865",
+      "isExclusiveDelivery": true,
+      "makerContentId": "SSIS-865",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00865/ssis00865ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 300,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": null
+      },
+      "releaseStatus": null,
+      "title": "title 12"
+    },
+    "c2": {
+      "actresses": [
+        {
+          "name": "actresses 243"
+        },
+        {
+          "name": "actresses 244"
+        },
+        {
+          "name": "actresses 245"
+        },
+        {
+          "name": "actresses 246"
+        },
+        {
+          "name": "actresses 247"
+        },
+        {
+          "name": "actresses 248"
+        },
+        {
+          "name": "actresses 249"
+        },
+        {
+          "name": "actresses 250"
+        },
+        {
+          "name": "actresses 251"
+        },
+        {
+          "name": "actresses 252"
+        },
+        {
+          "name": "actresses 253"
+        },
+        {
+          "name": "actresses 254"
+        },
+        {
+          "name": "actresses 255"
+        },
+        {
+          "name": "actresses 256"
+        },
+        {
+          "name": "actresses 257"
+        },
+        {
+          "name": "actresses 258"
+        },
+        {
+          "name": "actresses 259"
+        },
+        {
+          "name": "actresses 260"
+        },
+        {
+          "name": "actresses 261"
+        },
+        {
+          "name": "actresses 262"
+        },
+        {
+          "name": "actresses 263"
+        },
+        {
+          "name": "actresses 264"
+        },
+        {
+          "name": "actresses 265"
+        },
+        {
+          "name": "actresses 266"
+        },
+        {
+          "name": "actresses 267"
+        },
+        {
+          "name": "actresses 268"
+        },
+        {
+          "name": "actresses 269"
+        },
+        {
+          "name": "actresses 270"
+        },
+        {
+          "name": "actresses 271"
+        },
+        {
+          "name": "actresses 272"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2024-06-21T01:00:00Z",
+      "id": "ofje00571",
+      "isExclusiveDelivery": true,
+      "makerContentId": "OFJE-571",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ofje00571/ofje00571ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 210,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": {
+          "endAt": "2026-12-07T00:59:59Z"
+        }
+      },
+      "releaseStatus": null,
+      "title": "title 13"
+    },
+    "c3": {
+      "actresses": [
+        {
+          "name": "actresses 273"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2021-08-13T01:00:00Z",
+      "id": "ssis00145",
+      "isExclusiveDelivery": true,
+      "makerContentId": "SSIS-145",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00145/ssis00145ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 210,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": {
+          "endAt": "2026-12-07T00:59:59Z"
+        }
+      },
+      "releaseStatus": null,
+      "title": "title 14"
+    },
+    "c4": {
+      "actresses": [
+        {
+          "name": "actresses 274"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2021-02-06T01:00:00Z",
+      "id": "ssni00987",
+      "isExclusiveDelivery": true,
+      "makerContentId": "SSNI-987",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssni00987/ssni00987ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 210,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": {
+          "endAt": "2026-12-07T00:59:59Z"
+        }
+      },
+      "releaseStatus": null,
+      "title": "title 15"
+    },
+    "c5": {
+      "actresses": [
+        {
+          "name": "actresses 275"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2020-06-14T01:00:00Z",
+      "id": "ssni00803",
+      "isExclusiveDelivery": true,
+      "makerContentId": "SSNI-803",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssni00803/ssni00803ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 210,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": {
+          "endAt": "2026-12-07T00:59:59Z"
+        }
+      },
+      "releaseStatus": null,
+      "title": "title 16"
+    },
+    "c6": {
+      "actresses": [
+        {
+          "name": "actresses 276"
+        },
+        {
+          "name": "actresses 277"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2021-02-18T01:00:00Z",
+      "id": "ssis00001",
+      "isExclusiveDelivery": true,
+      "makerContentId": "SSIS-001",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 210,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": {
+          "endAt": "2026-12-07T00:59:59Z"
+        }
+      },
+      "releaseStatus": null,
+      "title": "title 17"
+    },
+    "c7": {
+      "actresses": [
+        {
+          "name": "actresses 278"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2021-06-16T01:00:00Z",
+      "id": "ssis00089",
+      "isExclusiveDelivery": true,
+      "makerContentId": "SSIS-089",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00089/ssis00089ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 210,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": {
+          "endAt": "2026-12-07T00:59:59Z"
+        }
+      },
+      "releaseStatus": null,
+      "title": "title 18"
+    },
+    "c8": {
+      "actresses": [
+        {
+          "name": "actresses 279"
+        },
+        {
+          "name": "actresses 280"
+        },
+        {
+          "name": "actresses 281"
+        },
+        {
+          "name": "actresses 282"
+        },
+        {
+          "name": "actresses 283"
+        },
+        {
+          "name": "actresses 284"
+        },
+        {
+          "name": "actresses 285"
+        },
+        {
+          "name": "actresses 286"
+        },
+        {
+          "name": "actresses 287"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2024-06-07T01:00:00Z",
+      "id": "ofje00550",
+      "isExclusiveDelivery": true,
+      "makerContentId": "OFJE-550",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ofje00550/ofje00550ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 300,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": null
+      },
+      "releaseStatus": null,
+      "title": "title 19"
+    },
+    "c9": {
+      "actresses": [
+        {
+          "name": "actresses 288"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2022-05-20T01:00:00Z",
+      "id": "ssis00406",
+      "isExclusiveDelivery": true,
+      "makerContentId": "SSIS-406",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00406/ssis00406ps.jpg"
+      },
+      "pricing": {
+        "lowestEffectivePriceInclusiveTax": 210,
+        "lowestRegularPriceInclusiveTax": 300,
+        "sale": {
+          "endAt": "2026-12-07T00:59:59Z"
+        }
+      },
+      "releaseStatus": null,
+      "title": "title 20"
+    },
+    "r0": {
+      "average": 4.5,
+      "total": 20
+    },
+    "r1": {
+      "average": 4.67,
+      "total": 3
+    },
+    "r10": {
+      "average": 4,
+      "total": 22
+    },
+    "r11": {
+      "average": 4.33,
+      "total": 43
+    },
+    "r12": {
+      "average": 4,
+      "total": 4
+    },
+    "r13": {
+      "average": 4.25,
+      "total": 16
+    },
+    "r14": {
+      "average": 4.4,
+      "total": 5
+    },
+    "r15": {
+      "average": 4.93,
+      "total": 14
+    },
+    "r16": {
+      "average": 4.33,
+      "total": 6
+    },
+    "r17": {
+      "average": 4.47,
+      "total": 38
+    },
+    "r18": {
+      "average": 4.07,
+      "total": 106
+    },
+    "r19": {
+      "average": 4.29,
+      "total": 24
+    },
+    "r2": {
+      "average": 4,
+      "total": 4
+    },
+    "r3": {
+      "average": 4.32,
+      "total": 25
+    },
+    "r4": {
+      "average": 4.4,
+      "total": 55
+    },
+    "r5": {
+      "average": 4.18,
+      "total": 28
+    },
+    "r6": {
+      "average": 4.22,
+      "total": 23
+    },
+    "r7": {
+      "average": 4.7,
+      "total": 40
+    },
+    "r8": {
+      "average": 3.86,
+      "total": 50
+    },
+    "r9": {
+      "average": 4.29,
+      "total": 24
+    }
+  }
+}

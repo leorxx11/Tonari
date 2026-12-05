@@ -32,6 +32,11 @@ func New(token string, fz *fanza.Client) http.Handler {
 	mux.Handle("GET /v1/fanza/works/{cid}", s.serve(24*time.Hour, s.fanzaWork))
 	mux.Handle("GET /v1/fanza/works/{cid}/reviews", s.serve(10*time.Minute, s.fanzaReviews))
 	mux.Handle("GET /v1/fanza/works/{cid}/sample", s.serve(0, s.fanzaSample))
+	mux.Handle("GET /v1/fanza/ranking", s.serve(time.Hour, s.fanzaRanking))
+	mux.Handle("GET /v1/fanza/new", s.serve(time.Hour, s.fanzaNew))
+	mux.Handle("GET /v1/fanza/sale", s.serve(time.Hour, s.fanzaSale))
+	mux.Handle("GET /v1/fanza/search", s.serve(10*time.Minute, s.fanzaSearch))
+	mux.Handle("GET /v1/fanza/actresses/{id}/works", s.serve(time.Hour, s.fanzaActressWorks))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such endpoint")
 	})
@@ -104,15 +109,80 @@ func (s *server) fanzaReviews(r *http.Request) (any, error) {
 	if !fanza.ValidReviewSort(sort) {
 		return nil, badRequest{"sort must be helpful, newest or rating"}
 	}
-	page := 1
-	if raw := query.Get("page"); raw != "" {
-		n, err := strconv.Atoi(raw)
-		if err != nil || n < 1 {
-			return nil, badRequest{"page must be a positive integer"}
-		}
-		page = n
+	page, err := pageParam(r)
+	if err != nil {
+		return nil, err
 	}
 	return s.fanza.Reviews(r.Context(), r.PathValue("cid"), sort, page)
+}
+
+func (s *server) fanzaRanking(r *http.Request) (any, error) {
+	term := r.URL.Query().Get("term")
+	if !fanza.ValidRankingTerm(term) {
+		return nil, badRequest{"term must be daily, weekly or monthly"}
+	}
+	page, err := pageParam(r)
+	if err != nil {
+		return nil, err
+	}
+	return s.fanza.Ranking(r.Context(), term, page)
+}
+
+func (s *server) fanzaNew(r *http.Request) (any, error) {
+	page, err := pageParam(r)
+	if err != nil {
+		return nil, err
+	}
+	return s.fanza.NewReleases(r.Context(), page)
+}
+
+func (s *server) fanzaSale(r *http.Request) (any, error) {
+	page, err := pageParam(r)
+	if err != nil {
+		return nil, err
+	}
+	return s.fanza.Sales(r.Context(), page)
+}
+
+func (s *server) fanzaSearch(r *http.Request) (any, error) {
+	query := r.URL.Query()
+	word := query.Get("q")
+	if word == "" {
+		return nil, badRequest{"q is required"}
+	}
+	sort := query.Get("sort")
+	if sort == "" {
+		sort = "popular"
+	}
+	if !fanza.ValidSearchSort(sort) {
+		return nil, badRequest{"sort must be popular, newest, rating or cheapest"}
+	}
+	page, err := pageParam(r)
+	if err != nil {
+		return nil, err
+	}
+	return s.fanza.Search(r.Context(), word, sort, page)
+}
+
+func (s *server) fanzaActressWorks(r *http.Request) (any, error) {
+	page, err := pageParam(r)
+	if err != nil {
+		return nil, err
+	}
+	return s.fanza.ActressWorks(r.Context(), r.PathValue("id"), page)
+}
+
+// pageParam reads `page`, counted from 1 and 1 when left out.
+func pageParam(r *http.Request) (int, error) {
+	raw := r.URL.Query().Get("page")
+	if raw == "" {
+		return 1, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 1 {
+		return 0, badRequest{"page must be a positive integer"}
+	}
+	return n, nil
 }
 
 func (s *server) fanzaSample(r *http.Request) (any, error) {
