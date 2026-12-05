@@ -34,11 +34,13 @@ struct TonariServerTests {
             "/v1/fanza/match?number=ABP-001": ("fanza/match-ABP-001.json", 200),
         ])
         let midv = try await server.match("MIDV-001")
-        #expect(midv.map(\.cid) == ["midv00001", "48midv00001"])
-        #expect(midv[0].number == "MIDV-001")
-        #expect(midv[0].deliveryStartAt == ISO8601DateFormatter().date(from: "2021-11-12T01:00:00Z"))
-        #expect(midv[1].actresses.count == 2)
-        #expect(try await server.match("ABP-001").isEmpty)
+        #expect(midv.candidates.map(\.cid) == ["midv00001", "48midv00001", "48midv00001ai"])
+        #expect(midv.candidates[0].number == "MIDV-001" && midv.candidates[2].number == "MIDV-001ai")
+        #expect(midv.candidates[0].deliveryStartAt == ISO8601DateFormatter().date(from: "2021-11-12T01:00:00Z"))
+        #expect(midv.candidates[1].actresses.count == 2)
+        #expect(midv.others.isEmpty)
+        let abp = try await server.match("ABP-001")
+        #expect(abp.candidates.isEmpty && abp.others.map(\.number) == ["MABP-001", "SDABP-001"])
     }
 
     @Test func decodesWork() async throws {
@@ -156,6 +158,14 @@ struct TonariServerTests {
 }
 
 struct CatalogTests {
+    @Test func tellsFanzaVariantsFromTheNumberItself() {
+        #expect(FanzaNumber.isExact("SSIS-001", of: "SSIS-001"))
+        #expect(FanzaNumber.isExact("START-0190", of: "START-190"))
+        #expect(!FanzaNumber.isExact("START-023-V", of: "START-023"))
+        #expect(!FanzaNumber.isExact("MIDV-001ai", of: "MIDV-001"))
+        #expect(!FanzaNumber.isExact("SDABP-001", of: "ABP-001"))
+    }
+
     @Test func readsFanzaNumbers() {
         #expect(FanzaNumber.extract("SSIS-001") == "SSIS-001")
         #expect(FanzaNumber.extract("ssis-001 中文字幕") == "SSIS-001")

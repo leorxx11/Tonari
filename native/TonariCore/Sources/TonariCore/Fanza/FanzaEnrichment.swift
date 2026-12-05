@@ -22,9 +22,9 @@ extension Fanza {
 /// FANZA works fill the columns DLsite ones use (actresses as voice actors,
 /// the maker as circle) plus `fanza_detail`, all from the Tonari server.
 extension MetadataEnrichment {
-    /// Every FANZA work whose 品番 is the work's 番号, for picking another
+    /// What FANZA's search finds for the work's 番号, for picking another
     /// than the one matched.
-    public func fanzaCandidates(_ productId: String) async throws -> [FanzaCandidate] {
+    public func fanzaMatch(_ productId: String) async throws -> FanzaMatch {
         try await transport.fanzaMatch(productId)
     }
 
@@ -50,15 +50,15 @@ extension MetadataEnrichment {
         }
     }
 
-    /// The work kept from an earlier match or a manual pick, else the latest
-    /// delivered of those matching the 番号.
+    /// The work kept from an earlier match or a manual pick, else the first
+    /// candidate: one whose 品番 is the 番号 itself, else a variant of it.
     func enrichFromFanza(_ productId: String, onImage: ImageProgress?) async throws {
         let row = try await row(productId)!
         let cid: String
         if let kept = row.fanzaContentId {
             cid = kept
         } else {
-            guard let first = try await transport.fanzaMatch(productId).first else {
+            guard let first = try await transport.fanzaMatch(productId).candidates.first else {
                 throw Fanza.Failure("FANZA 上没有 \(productId) 的数字版")
             }
             cid = first.cid
@@ -130,7 +130,7 @@ extension MetadataEnrichment {
         row.sampleImageUrls = fanza.galleryUrls
         row.fanzaContentId = fanza.cid
         row.fanzaDetail = FanzaDetail(
-            releaseStatus: fanza.releaseStatus, exclusive: fanza.exclusive, contentType: fanza.contentType,
+            number: fanza.number, releaseStatus: fanza.releaseStatus, exclusive: fanza.exclusive, contentType: fanza.contentType,
             deliveryStartAt: fanza.deliveryStartAt, durationSeconds: fanza.durationSeconds, label: fanza.label,
             directors: fanza.directors, relatedTags: fanza.relatedTags, actresses: fanza.actresses,
             ratingDistribution: fanza.rating.distribution, hasSampleMovie: fanza.hasSampleMovie

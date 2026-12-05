@@ -83,7 +83,7 @@ struct FanzaOnlineWorkView: View {
             case .cid(let id):
                 cid = id
             case .number(let number):
-                guard let first = try await server.match(number).first else {
+                guard let first = try await server.match(number).candidates.first else {
                     throw Fanza.Failure("FANZA 上没有 \(number) 的数字版")
                 }
                 cid = first.cid

@@ -1,0 +1,15 @@
+{
+  "candidates": [
+    {
+      "cid": "1start00023v",
+      "number": "START-023-V",
+      "title": "title 1",
+      "coverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1start00023v/1start00023vps.jpg",
+      "deliveryStartAt": "2024-03-12T01:00:00Z",
+      "actresses": [
+        "actresses 1"
+      ]
+    }
+  ],
+  "others": []
+}

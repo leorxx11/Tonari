@@ -53,7 +53,7 @@
 - `native/TonariCore/`：纯逻辑 SPM 包，可在 macOS 上 `swift test`。
 - `native/Packages/MDK/`：mdk 二进制 + Swift 封装。
 - `server/`：Go 服务端（独立 module），部署在 oracle_jp；`server/**` 推到 main 时由 `.github/workflows/server.yml` 测试并部署。接口样例 JSON 在 `server/testdata/v1/`，Swift 测试也读这里。
-- 数据库沿用 Flutter 版 Drift schema（17）：snake_case 列名、日期存 Unix 秒、字符串列表存 JSON 文本；原生新增改动写成迁移（`Schema.migrations`，当前 22：18 `wanted_works`、19 PDF 归为 `document`、20 `offline_works`、21 FANZA（来源类型、cid、详情 JSON）、22 `works.metadata_version` 与 `imported_folders.last_scanned_at`）。Flutter 版备份（17）可恢复进原生版并自动迁移，原生版备份 Flutter 版无法恢复。GRDB 查询条件里的 Date 会按文本绑定，与日期列比较要传 Unix 秒。
+- 数据库沿用 Flutter 版 Drift schema（17）：snake_case 列名、日期存 Unix 秒、字符串列表存 JSON 文本；原生新增改动写成迁移（`Schema.migrations`，当前 23：18 `wanted_works`、19 PDF 归为 `document`、20 `offline_works`、21 FANZA（来源类型、cid、详情 JSON）、22 `works.metadata_version` 与 `imported_folders.last_scanned_at`、23 FANZA 详情 JSON 补品番）。Flutter 版备份（17）可恢复进原生版并自动迁移，原生版备份 Flutter 版无法恢复。GRDB 查询条件里的 Date 会按文本绑定，与日期列比较要传 Unix 秒。
 - App target 默认 `@MainActor` 隔离（`SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`）。
 
 ## 开发与验收

@@ -46,7 +46,7 @@ S1 的 FANZA 接口：
 
 | 接口 | 说明 |
 |---|---|
-| `GET /v1/fanza/match?number=SSIS-001` | 番号匹配，返回 `candidates`：全部命中的作品（cid、品番、标题、正封、配信开始日、女优名），配信开始日新的在前；空数组表示没有数字版。番号不分大小写，格式不对返回 400 |
+| `GET /v1/fanza/match?number=SSIS-001` | 番号匹配，作品字段都是 cid、品番、标题、正封、配信开始日、女优名。`candidates`：品番是这个番号的作品，品番完全一致的在前，带后缀的变体版本（`START-023-V`、`MIDV-001ai`）在后，组内配信开始日新的在前；空数组表示没有数字版。`others`：搜索搜到的其余作品，配信开始日新的在前。番号不分大小写，格式不对返回 400 |
 | `GET /v1/fanza/works/{cid}` | 作品详情，字段见 FANZA.md 第 4 节；`description` 是纯文本（原文的 `<br>` 转成换行，连续空行压成一行）；`releaseStatus` 为 `preOrder`（配信前）/ `new`（新作）/ null，`contentType` 为 `2d` / `vr`，`rating.distribution` 依次是 1–5 星的人数，`hasSampleMovie` 表示有没有样片；传 `?fresh=1` 时绕过缓存并回写最新结果 |
 | `POST /v1/fanza/stats/batch` | 批量查统计数据，请求体 `{"cids": [...]}`（1–20 个），一次 GraphQL 别名查询返回 `{"items": [...]}`（每项含 `cid`、`rankWeek`、`rankMonth`、`wishlistCount`、`rating`），下架或不存在的 cid 省略，不缓存 |
 | `GET /v1/fanza/works/{cid}/reviews?sort=&page=` | 评价列表，每页 10 条，`hasMore` 表示还有下一页；`sort` 取 `helpful`（默认）/ `newest` / `rating`，`page` 从 1 开始 |
@@ -114,7 +114,7 @@ S2 DLsite 迁移的接口，到时再定。
 ## 8. S1 验收
 
 - 推送 `server/` 的改动后自动部署，`/v1/health` 正常；不带 token 或 token 错误返回 401。
-- `match`：SSIS-001 → `ssis00001`；START-190 → `1start00190`；MIDV-001 返回两部，2021 年的 `midv00001` 在前；ABP-001 返回空数组。
+- `match`：SSIS-001 → `ssis00001`；START-190 → `1start00190`；MIDV-001 返回两部原版加 AI 重制版，2021 年的 `midv00001` 在前、`48midv00001ai` 在最后；START-023 只有变体 `1start00023v`；ABP-001 的 `candidates` 为空，SDABP-001、MABP-001 在 `others`。
 - `works`：SSIS-001 的字段齐全，与 `testdata/v1/` 的样例一致；`reviews` 能翻页、切换排序；`sample` 返回的链接从日本 IP 能播放。
 - 定时的实时检查能跑；故意改坏一个查询字段时检查失败并发出邮件。
 

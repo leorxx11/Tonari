@@ -38,23 +38,25 @@ func TestSearchWord(t *testing.T) {
 	}
 }
 
-func TestMatches(t *testing.T) {
+func TestMatch(t *testing.T) {
 	cases := []struct {
 		number, makerContentID string
-		want                   bool
+		same, exact            bool
 	}{
-		{"SSIS-001", "SSIS-001", true},
-		{"START-190", "START-0190", true},
-		{"MIDV-001", "MIDV-001", true},
-		{"MIDV-001", "MIDV-001ai", false},
-		{"MIDV-001", "SDMIDV-001", false},
-		{"ABP-001", "SDABP-001", false},
-		{"SSIS-001", "SSIS-010", false},
+		{"SSIS-001", "SSIS-001", true, true},
+		{"START-190", "START-0190", true, true},
+		{"START-023", "START-023-V", true, false},
+		{"MIDV-001", "MIDV-001ai", true, false},
+		{"MIDV-001", "SDMIDV-001", false, false},
+		{"ABP-001", "SDABP-001", false, false},
+		{"SSIS-001", "SSIS-010", false, false},
+		{"SSIS-001", "SSIS-0012", false, false},
+		{"SSIS-001", "", false, false},
 	}
 	for _, c := range cases {
 		n, _ := ParseNumber(c.number)
-		if got := n.matches(c.makerContentID); got != c.want {
-			t.Errorf("%s matches %q = %v; want %v", c.number, c.makerContentID, got, c.want)
+		if same, exact := n.match(c.makerContentID); same != c.same || exact != c.exact {
+			t.Errorf("%s match %q = %v, %v; want %v, %v", c.number, c.makerContentID, same, exact, c.same, c.exact)
 		}
 	}
 }

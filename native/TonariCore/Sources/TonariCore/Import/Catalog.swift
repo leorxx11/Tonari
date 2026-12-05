@@ -58,4 +58,12 @@ public enum FanzaNumber {
         text.firstMatch(of: /(?:^|[^A-Za-z0-9])(\d{0,3}[A-Za-z]{2,6})-(\d{3,5})(?![A-Za-z0-9])/)
             .map { "\($0.1.uppercased())-\($0.2)" }
     }
+
+    /// Whether FANZA's 品番 `code` is `number` itself rather than a variant
+    /// such as START-023-V; FANZA may pad the digits (START-0190).
+    public static func isExact(_ code: String, of number: String) -> Bool {
+        let pattern = /(\d{0,3}[A-Za-z]{2,6})-(\d{3,5})/
+        guard let a = code.wholeMatch(of: pattern), let b = number.wholeMatch(of: pattern) else { return false }
+        return a.1.uppercased() == b.1.uppercased() && Int(a.2) == Int(b.2)
+    }
 }

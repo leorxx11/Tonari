@@ -157,8 +157,16 @@ type candidateData struct {
 	Actresses         []struct{ Name string }
 }
 
-// Match returns every digital work whose product code equals the number, newest delivery first.
-func (c *Client) Match(ctx context.Context, n Number) ([]Candidate, error) {
+type MatchResult struct {
+	// Candidates carry the number as their product code: exact ones first,
+	// then variants such as START-023-V; newest delivery first within each.
+	Candidates []Candidate `json:"candidates"`
+	// Others are the rest of what the search found, newest delivery first.
+	Others []Candidate `json:"others"`
+}
+
+// Match searches FANZA's digital works for the number.
+func (c *Client) Match(ctx context.Context, n Number) (*MatchResult, error) {
 	var search struct {
 		LegacySearchPPV struct {
 			Result struct {
@@ -169,10 +177,10 @@ func (c *Client) Match(ctx context.Context, n Number) ([]Candidate, error) {
 	if err := c.query(ctx, searchQuery, map[string]any{"queryWord": n.searchWord(), "limit": searchLimit}, &search); err != nil {
 		return nil, err
 	}
-	candidates := []Candidate{}
+	result := &MatchResult{Candidates: []Candidate{}, Others: []Candidate{}}
 	contents := search.LegacySearchPPV.Result.Contents
 	if len(contents) == 0 {
-		return candidates, nil
+		return result, nil
 	}
 	ids := make([]string, len(contents))
 	for i, content := range contents {
@@ -183,26 +191,38 @@ func (c *Client) Match(ctx context.Context, n Number) ([]Candidate, error) {
 	if err := c.query(ctx, query, variables, &batch); err != nil {
 		return nil, err
 	}
+	var exact, variants []Candidate
 	for i := range ids {
 		d := batch[fmt.Sprintf("c%d", i)]
-		if d == nil || !n.matches(d.MakerContentID) {
+		if d == nil {
 			continue
 		}
 		actresses := make([]string, len(d.Actresses))
 		for j, a := range d.Actresses {
 			actresses[j] = a.Name
 		}
-		candidates = append(candidates, Candidate{
+		candidate := Candidate{
 			CID:             d.ID,
 			Number:          d.MakerContentID,
 			Title:           d.Title,
 			CoverURL:        d.PackageImage.MediumURL,
 			DeliveryStartAt: d.DeliveryStartDate.UTC(),
 			Actresses:       actresses,
-		})
+		}
+		switch same, isExact := n.match(d.MakerContentID); {
+		case isExact:
+			exact = append(exact, candidate)
+		case same:
+			variants = append(variants, candidate)
+		default:
+			result.Others = append(result.Others, candidate)
+		}
 	}
-	slices.SortStableFunc(candidates, func(a, b Candidate) int { return b.DeliveryStartAt.Compare(a.DeliveryStartAt) })
-	return candidates, nil
+	for _, group := range [][]Candidate{exact, variants, result.Others} {
+		slices.SortStableFunc(group, func(a, b Candidate) int { return b.DeliveryStartAt.Compare(a.DeliveryStartAt) })
+	}
+	result.Candidates = append(append(result.Candidates, exact...), variants...)
+	return result, nil
 }
 
 func (c *Client) Work(ctx context.Context, cid string) (*Work, error) {

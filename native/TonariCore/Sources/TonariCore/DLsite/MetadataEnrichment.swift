@@ -13,7 +13,7 @@ public actor MetadataEnrichment {
         public var page: @Sendable (String) async throws -> String
         public var productInfos: @Sendable ([String]) async throws -> Data
         public var download: @Sendable (URL, URL) async throws -> Void
-        public var fanzaMatch: @Sendable (String) async throws -> [FanzaCandidate]
+        public var fanzaMatch: @Sendable (String) async throws -> FanzaMatch
         public var fanzaWork: @Sendable (String, Bool) async throws -> FanzaWork
         public var fanzaBatchStats: @Sendable ([String]) async throws -> [FanzaWorkStats]
 

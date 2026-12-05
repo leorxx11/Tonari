@@ -13,7 +13,7 @@ public struct FanzaActress: Codable, Sendable, Hashable, Identifiable {
     public let imageUrl: String
 }
 
-/// A work whose 品番 equals the number asked for.
+/// A work FANZA's search found for a 番号.
 public struct FanzaCandidate: Codable, Sendable, Hashable, Identifiable {
     public let cid: String
     public let number: String
@@ -26,8 +26,12 @@ public struct FanzaCandidate: Codable, Sendable, Hashable, Identifiable {
     public var id: String { cid }
 }
 
-struct FanzaMatch: Decodable {
-    let candidates: [FanzaCandidate]
+/// What FANZA's search found for a 番号: `candidates` carry it as their
+/// 品番, exact ones before variants such as START-023-V, and `others` are
+/// the rest.
+public struct FanzaMatch: Decodable, Sendable {
+    public let candidates: [FanzaCandidate]
+    public let others: [FanzaCandidate]
 }
 
 public struct FanzaWork: Decodable, Sendable {
@@ -122,6 +126,8 @@ public enum FanzaReviewSort: String, CaseIterable, Sendable {
 /// What a FANZA work has beyond the columns it shares with DLsite, kept as
 /// JSON in `works.fanza_detail`.
 public struct FanzaDetail: Codable, Sendable, Hashable {
+    /// FANZA's own 品番, which may be a variant of the 番号 (START-023-V).
+    public var number: String
     public var releaseStatus: String?
     public var exclusive: Bool
     public var contentType: String

@@ -114,11 +114,7 @@ func (s *server) fanzaMatch(r *http.Request) (any, error) {
 	if !ok {
 		return nil, badRequest{"number must look like SSIS-001"}
 	}
-	candidates, err := s.fanza.Match(r.Context(), number)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"candidates": candidates}, nil
+	return s.fanza.Match(r.Context(), number)
 }
 
 func (s *server) fanzaWork(r *http.Request) (any, error) {

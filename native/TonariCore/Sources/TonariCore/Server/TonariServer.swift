@@ -55,10 +55,10 @@ public struct TonariServer: Sendable {
         (try? configured()) != nil
     }
 
-    /// Every FANZA work whose 品番 is `number`, latest delivery first; empty
-    /// when FANZA has no digital edition.
-    public func match(_ number: String) async throws -> [FanzaCandidate] {
-        try await get("v1/fanza/match", ["number": number], as: FanzaMatch.self).candidates
+    /// What FANZA's search finds for `number`; no candidates when FANZA has
+    /// no digital edition.
+    public func match(_ number: String) async throws -> FanzaMatch {
+        try await get("v1/fanza/match", ["number": number], as: FanzaMatch.self)
     }
 
     /// Passing `fresh: true` bypasses the server's 24h cache for manual refreshes.

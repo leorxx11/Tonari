@@ -54,6 +54,7 @@ func TestGolden(t *testing.T) {
 		{"fanza/match-START-190.json", http.MethodGet, "/v1/fanza/match?number=start-190", "", testToken, 200},
 		{"fanza/match-MIDV-001.json", http.MethodGet, "/v1/fanza/match?number=MIDV-001", "", testToken, 200},
 		{"fanza/match-ABP-001.json", http.MethodGet, "/v1/fanza/match?number=ABP-001", "", testToken, 200},
+		{"fanza/match-START-023.json", http.MethodGet, "/v1/fanza/match?number=START-023", "", testToken, 200},
 		{"fanza/work-ssis00001.json", http.MethodGet, "/v1/fanza/works/ssis00001", "", testToken, 200},
 		{"fanza/stats-batch.json", http.MethodPost, "/v1/fanza/stats/batch", `{"cids":["ssis00001","nope00000"]}`, testToken, 200},
 		{"fanza/reviews-ssis00001.json", http.MethodGet, "/v1/fanza/works/ssis00001/reviews?sort=newest&page=1", "", testToken, 200},

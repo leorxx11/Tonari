@@ -158,6 +158,10 @@ struct FanzaWorkDetailView: View {
                 Label(fetchError, systemImage: "exclamationmark.triangle")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            } else if let number = work.fanzaDetail?.number, !FanzaNumber.isExact(number, of: work.productId) {
+                Label("没有品番完全一致的作品，匹配的是 \(number)", systemImage: "info.circle")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
             FanzaBadges(detail: work.fanzaDetail)
             Text(showsOriginal ? work.title : work.displayTitle)

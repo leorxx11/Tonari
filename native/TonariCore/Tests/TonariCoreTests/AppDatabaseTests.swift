@@ -12,7 +12,7 @@ struct AppDatabaseTests {
                 try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
             )
         }
-        #expect(version == 22)
+        #expect(version == 23)
         #expect(tables == [
             "app_events", "collection_videos", "collection_works", "collections", "imported_folders",
             "listen_logs", "llm_providers", "offline_works", "play_history_entries", "subtitles", "tracks",
@@ -30,7 +30,7 @@ struct AppDatabaseTests {
         let (version, works, wanted) = try AppDatabase(queue).reader.read { db in
             (try AppDatabase.userVersion(db), try Work.fetchAll(db), try db.tableExists("wanted_works"))
         }
-        #expect(version == 22 && works.map(\.productId) == ["RJ01000001"] && wanted)
+        #expect(version == 23 && works.map(\.productId) == ["RJ01000001"] && wanted)
         #expect(works[0].fanzaContentId == nil && works[0].fanzaDetail == nil && works[0].metadataVersion == 0)
     }
 
@@ -80,7 +80,7 @@ struct AppDatabaseTests {
         var work = Fixtures.work("SSIS-001")
         work.fanzaContentId = "ssis00001"
         work.fanzaDetail = FanzaDetail(
-            releaseStatus: "new", exclusive: true, contentType: "2d", deliveryStartAt: Date(timeIntervalSince1970: 1_613_610_000),
+            number: "SSIS-001", releaseStatus: "new", exclusive: true, contentType: "2d", deliveryStartAt: Date(timeIntervalSince1970: 1_613_610_000),
             durationSeconds: 8826, label: FanzaNamed(id: "1", name: "L"), directors: [], relatedTags: [[FanzaNamed(id: "t", name: "T")]],
             actresses: [FanzaActress(id: "a", name: "A", ruby: "あ", imageUrl: "https://x/a.jpg")],
             ratingDistribution: [0, 1, 5, 5, 12], hasSampleMovie: true
@@ -89,6 +89,23 @@ struct AppDatabaseTests {
         let raw = try db.reader.read { try String.fetchOne($0, sql: "SELECT fanza_detail FROM works") }
         #expect(raw?.contains("\"deliveryStartAt\":1613610000") == true)
         #expect(try db.reader.read { try Work.fetchOne($0, key: "SSIS-001") } == work)
+    }
+
+    @Test func migrationKeepsTheNumberAsTheMatchedWorksCode() throws {
+        let queue = try DatabaseQueue(configuration: AppDatabase.configuration)
+        try queue.write { db in
+            for sql in Schema.tables { try db.execute(sql: sql) }
+            for sql in Schema.migrations.prefix(5) { try db.execute(sql: sql) }
+            try db.execute(sql: "PRAGMA user_version = 22")
+            try Self.insertFlutterWork("SSIS-001", db)
+            try Self.insertFlutterWork("SSIS-002", db)
+            try db.execute(sql: """
+                UPDATE works SET fanza_content_id = 'ssis00001', fanza_detail = '{"releaseStatus":null,"exclusive":false,"contentType":"2d","deliveryStartAt":1613610000,"durationSeconds":1,"label":null,"directors":[],"relatedTags":[],"actresses":[],"ratingDistribution":[0,0,0,0,0],"hasSampleMovie":false}'
+                WHERE product_id = 'SSIS-001'
+                """)
+        }
+        let works = try AppDatabase(queue).reader.read { try Work.fetchAll($0) }
+        #expect(works.map(\.fanzaDetail?.number) == ["SSIS-001", nil])
     }
 
     /// A works row as the Flutter build's schema has it, without the columns

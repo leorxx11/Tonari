@@ -17,7 +17,8 @@ const (
 // a search or an actress's works.
 type ListItem struct {
 	CID string `json:"cid"`
-	// Number is the product code (SSIS-001), null when the maker's code is not one.
+	// Number is the product code (SSIS-001), a variant's too (START-023-V reads
+	// START-023); null when the maker's code is not one.
 	Number          *string    `json:"number"`
 	Title           string     `json:"title"`
 	FrontCoverURL   string     `json:"frontCoverUrl"`
@@ -214,7 +215,7 @@ func (c *Client) listItems(ctx context.Context, ids []string) ([]ListItem, error
 			Exclusive:       d.IsExclusiveDelivery,
 			DeliveryStartAt: d.DeliveryStartDate.UTC(),
 		}
-		if n, ok := ParseNumber(d.MakerContentID); ok {
+		if n, _, ok := parseMakerCode(d.MakerContentID); ok {
 			number := n.String()
 			item.Number = &number
 		}

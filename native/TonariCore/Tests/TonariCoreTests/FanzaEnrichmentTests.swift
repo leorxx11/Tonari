@@ -21,7 +21,7 @@ struct FanzaEnrichmentTests {
                 try Data("img".utf8).write(to: target)
             },
             fanzaMatch: { number in
-                try TonariServer.decoder.decode(FanzaMatch.self, from: try ServerSamples.data("fanza/match-\(number).json")).candidates
+                try TonariServer.decoder.decode(FanzaMatch.self, from: try ServerSamples.data("fanza/match-\(number).json"))
             },
             fanzaWork: { cid, fresh in
                 onFanzaWork?(cid, fresh)
@@ -87,6 +87,7 @@ struct FanzaEnrichmentTests {
         #expect(work.sampleImageUrls.first!.hasSuffix("ssis00001pl.jpg") && work.sampleImageUrls.count == 11)
         #expect(work.voiceActors.count == 2 && work.rating == 4.22)
         #expect(work.fanzaDetail?.actresses.map(\.id) == ["1006229", "1060823"])
+        #expect(work.fanzaDetail?.number == "SSIS-001")
     }
 
     @Test func refreshingAllRefetchesImagesOnlyWhereTheirAddressesChanged() async throws {
@@ -117,6 +118,13 @@ struct FanzaEnrichmentTests {
         #expect(try await work("MIDV-001", db).fanzaContentId == "midv00001")
     }
 
+    @Test func aVariantMatchesWhenNoWorkHasTheNumberItself() async throws {
+        let db = try AppDatabase.inMemory()
+        try await importShell("START-023", db)
+        try await service(db).enrich("START-023")
+        #expect(try await work("START-023", db).fanzaContentId == "1start00023v")
+    }
+
     @Test func noDigitalEditionSaysSo() async throws {
         let db = try AppDatabase.inMemory()
         try await importShell("ABP-001", db)
@@ -132,7 +140,7 @@ struct FanzaEnrichmentTests {
         let enrichment = service(db)
         try await enrichment.enrich("MIDV-001")
         try await db.writer.write { try $0.execute(sql: "UPDATE works SET title_zh = '译', description_html_zh = '译文'") }
-        #expect(try await enrichment.fanzaCandidates("MIDV-001").map(\.cid) == ["midv00001", "48midv00001"])
+        #expect(try await enrichment.fanzaMatch("MIDV-001").candidates.map(\.cid) == ["midv00001", "48midv00001", "48midv00001ai"])
 
         try await enrichment.rematch("MIDV-001", to: "48midv00001")
         var work = try await work("MIDV-001", db)

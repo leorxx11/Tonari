@@ -1,3 +1,29 @@
 {
-  "candidates": []
+  "candidates": [],
+  "others": [
+    {
+      "cid": "h_687mabp00001",
+      "number": "MABP-001",
+      "title": "title 2",
+      "coverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/h_687mabp00001/h_687mabp00001ps.jpg",
+      "deliveryStartAt": "2022-11-26T01:00:00Z",
+      "actresses": [
+        "actresses 2",
+        "actresses 3",
+        "actresses 4",
+        "actresses 5",
+        "actresses 6"
+      ]
+    },
+    {
+      "cid": "1sdabp00001",
+      "number": "SDABP-001",
+      "title": "title 1",
+      "coverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1sdabp00001/1sdabp00001ps.jpg",
+      "deliveryStartAt": "2016-12-08T01:00:00Z",
+      "actresses": [
+        "actresses 1"
+      ]
+    }
+  ]
 }

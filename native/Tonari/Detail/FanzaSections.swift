@@ -25,7 +25,7 @@ struct FanzaInfoTable: View {
                 row("时长", detail.flatMap { $0.durationSeconds > 0 ? "\($0.durationSeconds / 60) 分钟" : nil })
                 row("内容类型", detail.map { $0.contentType.uppercased() })
                 row("FANZA 编号", work.fanzaContentId)
-                row("品番", work.productId)
+                row("品番", detail?.number)
             }
             .overlay(alignment: .top) { Divider() }
         }
@@ -408,8 +408,9 @@ struct FanzaReviewsView: View {
     }
 }
 
-/// Every FANZA work whose 品番 is this 番号, for picking another than the
-/// one matched; the pick is fetched afresh and kept for later refreshes.
+/// Everything FANZA's search finds for this 番号, those whose 品番 it is
+/// first, for picking another than the one matched; the pick is fetched
+/// afresh and kept for later refreshes.
 struct FanzaRematchSheet: View {
     let productId: String
     let current: String?
@@ -417,27 +418,25 @@ struct FanzaRematchSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(EnrichmentQueue.self) private var enrichment
     @Environment(\.dismiss) private var dismiss
-    @State private var candidates: [FanzaCandidate]?
+    @State private var match: FanzaMatch?
     @State private var error: String?
 
     var body: some View {
         NavigationStack {
             List {
-                if let candidates {
-                    Section {
-                        ForEach(candidates) { candidate in
-                            Button { pick(candidate) } label: { row(candidate) }
-                                .buttonStyle(.plain)
+                if let match {
+                    Section(match.candidates.isEmpty ? "FANZA 上没有 \(productId) 的数字版" : "品番相符") {
+                        ForEach(match.candidates, content: button)
+                    }
+                    if !match.others.isEmpty {
+                        Section("其他搜索结果") {
+                            ForEach(match.others, content: button)
                         }
-                    } header: {
-                        Text(candidates.isEmpty ? "FANZA 上没有 \(productId) 的数字版" : "FANZA 上有 \(candidates.count) 部作品标着 \(productId)")
-                    } footer: {
-                        Text("只列品番完全一致的作品，带后缀的（如 AI 重制版）不算；默认选配信最新的。选中后重新获取资料与图片，以后刷新都用这一部。")
                     }
                 }
             }
             .overlay {
-                if candidates == nil {
+                if match == nil {
                     if let error {
                         ContentUnavailableView("获取候选失败", systemImage: "exclamationmark.triangle", description: Text(error))
                     } else {
@@ -454,7 +453,7 @@ struct FanzaRematchSheet: View {
             }
             .task {
                 do {
-                    candidates = try await enrichment.service.fanzaCandidates(productId)
+                    match = try await enrichment.service.fanzaMatch(productId)
                 } catch {
                     self.error = error.localizedDescription
                 }
@@ -463,10 +462,17 @@ struct FanzaRematchSheet: View {
         .presentationDetents([.medium, .large])
     }
 
+    private func button(_ candidate: FanzaCandidate) -> some View {
+        Button { pick(candidate) } label: { row(candidate) }
+            .buttonStyle(.plain)
+    }
+
+    /// A 品番 other than the 番号 itself, such as START-023-V, leads the detail.
     private func row(_ candidate: FanzaCandidate) -> some View {
         let cast = candidate.actresses.isEmpty ? nil
             : candidate.actresses[0] + (candidate.actresses.count > 1 ? " 等" : "")
-        let detail = [candidate.cid, Formatting.slashDate(candidate.deliveryStartAt, in: Fanza.timeZone), cast]
+        let number = FanzaNumber.isExact(candidate.number, of: productId) ? nil : candidate.number
+        let detail = [number, candidate.cid, Formatting.slashDate(candidate.deliveryStartAt, in: Fanza.timeZone), cast]
             .compactMap(\.self).joined(separator: " · ")
         return HStack(spacing: 12) {
             RemoteImage(url: URL(string: candidate.coverUrl)!) { $0.resizable().scaledToFill() } placeholder: {
