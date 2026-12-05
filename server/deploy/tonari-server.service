@@ -1,0 +1,15 @@
+[Unit]
+Description=Tonari server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# The CI runner user deploys the binary, so the service runs as the same user.
+User=github-runner
+EnvironmentFile=/etc/tonari-server.env
+ExecStart=/srv/tonari-server/tonari-server
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

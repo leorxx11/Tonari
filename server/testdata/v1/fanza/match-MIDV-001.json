@@ -1,0 +1,25 @@
+{
+  "candidates": [
+    {
+      "cid": "midv00001",
+      "number": "MIDV-001",
+      "title": "title 1",
+      "coverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/midv00001/midv00001ps.jpg",
+      "deliveryStartAt": "2021-11-12T01:00:00Z",
+      "actresses": [
+        "actresses 1"
+      ]
+    },
+    {
+      "cid": "48midv00001",
+      "number": "MIDV-001",
+      "title": "title 3",
+      "coverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/48midv00001/48midv00001ps.jpg",
+      "deliveryStartAt": "2009-10-06T01:00:06Z",
+      "actresses": [
+        "actresses 4",
+        "actresses 5"
+      ]
+    }
+  ]
+}

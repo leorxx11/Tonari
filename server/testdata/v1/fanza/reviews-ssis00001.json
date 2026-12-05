@@ -1,0 +1,105 @@
+{
+  "reviews": [
+    {
+      "id": "165090f041b6163f936f3d575e5fa9ea",
+      "title": "title 1",
+      "rating": 3,
+      "nickname": "nickname 1",
+      "comment": "comment 1",
+      "helpfulCount": 1,
+      "purchased": true,
+      "publishedAt": "2026-03-26T15:01:07Z"
+    },
+    {
+      "id": "d6e76ac1c1c1848e7facc98d98833fc8",
+      "title": "title 2",
+      "rating": 5,
+      "nickname": "nickname 2",
+      "comment": "comment 2",
+      "helpfulCount": 0,
+      "purchased": true,
+      "publishedAt": "2025-11-13T15:02:46Z"
+    },
+    {
+      "id": "82e7c1afa70dc1fc68fa69a8c41cacee",
+      "title": "title 3",
+      "rating": 5,
+      "nickname": "nickname 3",
+      "comment": "comment 3",
+      "helpfulCount": 0,
+      "purchased": true,
+      "publishedAt": "2025-03-06T07:56:02Z"
+    },
+    {
+      "id": "eb2ba4d16270b5075ad1db2da7a6140d",
+      "title": "title 4",
+      "rating": 4,
+      "nickname": "nickname 4",
+      "comment": "comment 4",
+      "helpfulCount": 0,
+      "purchased": true,
+      "publishedAt": "2025-02-25T02:20:25Z"
+    },
+    {
+      "id": "0d3697868d9253eb344a0b78d5292eff",
+      "title": "title 5",
+      "rating": 5,
+      "nickname": "nickname 5",
+      "comment": "comment 5",
+      "helpfulCount": 0,
+      "purchased": true,
+      "publishedAt": "2022-06-30T06:21:47Z"
+    },
+    {
+      "id": "9feedcb0d157ed9d95ad238811b14476",
+      "title": "title 6",
+      "rating": 5,
+      "nickname": "nickname 6",
+      "comment": "comment 6",
+      "helpfulCount": 1,
+      "purchased": true,
+      "publishedAt": "2022-06-30T05:14:17Z"
+    },
+    {
+      "id": "2a9173d3300aa2170fbcb2529e2342fd",
+      "title": "title 7",
+      "rating": 5,
+      "nickname": "nickname 7",
+      "comment": "comment 7",
+      "helpfulCount": 1,
+      "purchased": true,
+      "publishedAt": "2022-03-25T07:50:40Z"
+    },
+    {
+      "id": "3c588a14f04fd4f09681b21491ec20ef",
+      "title": "title 8",
+      "rating": 3,
+      "nickname": "nickname 8",
+      "comment": "comment 8",
+      "helpfulCount": 3,
+      "purchased": true,
+      "publishedAt": "2021-10-27T07:06:01Z"
+    },
+    {
+      "id": "a9a504593e288caf41b7fb64b0fe5b0f",
+      "title": "title 9",
+      "rating": 2,
+      "nickname": "nickname 9",
+      "comment": "comment 9",
+      "helpfulCount": 0,
+      "purchased": false,
+      "publishedAt": "2026-10-20T16:01:05Z"
+    },
+    {
+      "id": "653b95237c71d09ba842d29f53d95ce4",
+      "title": "title 10",
+      "rating": 4,
+      "nickname": "nickname 10",
+      "comment": "comment 10",
+      "helpfulCount": 0,
+      "purchased": false,
+      "publishedAt": "2025-07-30T01:11:04Z"
+    }
+  ],
+  "hasMore": true
+}

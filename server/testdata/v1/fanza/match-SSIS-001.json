@@ -1,0 +1,15 @@
+{
+  "candidates": [
+    {
+      "cid": "ssis00001",
+      "number": "SSIS-001",
+      "title": "title 1",
+      "coverUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001ps.jpg",
+      "deliveryStartAt": "2021-02-18T01:00:00Z",
+      "actresses": [
+        "actresses 1",
+        "actresses 2"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,180 @@
+package api
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/leorxx11/Tonari/server/internal/fanza"
+)
+
+// go test ./... -record -update refreshes both directories from live FANZA (needs a Japanese IP).
+var (
+	record = flag.Bool("record", false, "call FANZA and save its responses under testdata/upstream")
+	update = flag.Bool("update", false, "rewrite the golden responses under testdata/v1")
+)
+
+const (
+	testToken   = "test-token"
+	upstreamDir = "../../testdata/upstream/fanza"
+	goldenDir   = "../../testdata/v1"
+)
+
+func TestMain(m *testing.M) {
+	flag.Parse()
+	if *record {
+		os.RemoveAll(upstreamDir)
+	}
+	os.Exit(m.Run())
+}
+
+func TestGolden(t *testing.T) {
+	h := New(testToken, &fanza.Client{HTTP: &http.Client{Transport: replay{}}, Endpoint: "https://api.video.dmm.co.jp/graphql"})
+	cases := []struct {
+		golden string
+		path   string
+		token  string
+		status int
+	}{
+		{"fanza/match-SSIS-001.json", "/v1/fanza/match?number=SSIS-001", testToken, 200},
+		{"fanza/match-START-190.json", "/v1/fanza/match?number=start-190", testToken, 200},
+		{"fanza/match-MIDV-001.json", "/v1/fanza/match?number=MIDV-001", testToken, 200},
+		{"fanza/match-ABP-001.json", "/v1/fanza/match?number=ABP-001", testToken, 200},
+		{"fanza/work-ssis00001.json", "/v1/fanza/works/ssis00001", testToken, 200},
+		{"fanza/reviews-ssis00001.json", "/v1/fanza/works/ssis00001/reviews?sort=newest&page=1", testToken, 200},
+		{"fanza/sample-ssis00001.json", "/v1/fanza/works/ssis00001/sample", testToken, 200},
+		{"errors/not-found.json", "/v1/fanza/works/nope00000", testToken, 404},
+		{"errors/bad-request.json", "/v1/fanza/match?number=SSIS001", testToken, 400},
+		{"errors/unauthorized.json", "/v1/fanza/works/ssis00001", "wrong", 401},
+	}
+	for _, c := range cases {
+		t.Run(c.golden, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, c.path, nil)
+			req.Header.Set("Authorization", "Bearer "+c.token)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != c.status {
+				t.Fatalf("status %d, want %d: %s", rec.Code, c.status, rec.Body)
+			}
+			var got bytes.Buffer
+			if err := json.Indent(&got, rec.Body.Bytes(), "", "  "); err != nil {
+				t.Fatal(err)
+			}
+			got.WriteByte('\n')
+			file := filepath.Join(goldenDir, c.golden)
+			if *update {
+				os.MkdirAll(filepath.Dir(file), 0o755)
+				if err := os.WriteFile(file, got.Bytes(), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				return
+			}
+			want, err := os.ReadFile(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(got.Bytes(), want) {
+				t.Errorf("response differs from %s:\n%s", file, got.Bytes())
+			}
+		})
+	}
+}
+
+func TestHealthNeedsNoToken(t *testing.T) {
+	rec := httptest.NewRecorder()
+	New(testToken, fanza.NewClient()).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/health", nil))
+	if rec.Code != 200 {
+		t.Fatalf("status %d", rec.Code)
+	}
+}
+
+// replay answers FANZA requests from files named after a hash of the request body.
+type replay struct{}
+
+func (replay) RoundTrip(req *http.Request) (*http.Response, error) {
+	body, err := io.ReadAll(req.Body)
+	if err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256(body)
+	file := filepath.Join(upstreamDir, hex.EncodeToString(sum[:8])+".json")
+	if *record {
+		req.Body = io.NopCloser(bytes.NewReader(body))
+		resp, err := http.DefaultTransport.RoundTrip(req)
+		if err != nil {
+			return nil, err
+		}
+		data, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if err != nil {
+			return nil, err
+		}
+		if data, err = scrub(data); err != nil {
+			return nil, err
+		}
+		os.MkdirAll(upstreamDir, 0o755)
+		if err := os.WriteFile(file, data, 0o644); err != nil {
+			return nil, err
+		}
+		resp.Body = io.NopCloser(bytes.NewReader(data))
+		return resp, nil
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return nil, fmt.Errorf("no recorded response for %s; run go test -record -update", body)
+	}
+	return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(data)), Request: req}, nil
+}
+
+// The repository is public: recorded responses keep their shape but not titles, names, tags or review text.
+var (
+	textKeys = map[string]bool{"title": true, "description": true, "nickname": true, "comment": true, "nameRuby": true}
+	nameKeys = map[string]bool{"actresses": true, "directors": true, "series": true, "relatedTags": true, "tags": true}
+)
+
+func scrub(data []byte) ([]byte, error) {
+	var v any
+	if err := json.Unmarshal(data, &v); err != nil {
+		return nil, err
+	}
+	counts := map[string]int{}
+	scrubValue(v, "", counts)
+	out, err := json.MarshalIndent(v, "", "  ")
+	return append(out, '\n'), err
+}
+
+func scrubValue(v any, parent string, counts map[string]int) {
+	switch x := v.(type) {
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(x)) {
+			_, isText := x[k].(string)
+			switch {
+			case isText && textKeys[k]:
+				counts[k]++
+				x[k] = fmt.Sprintf("%s %d", k, counts[k])
+			case isText && nameKeys[parent] && k == "name":
+				counts[parent]++
+				x[k] = fmt.Sprintf("%s %d", parent, counts[parent])
+			case isText && nameKeys[parent] && k == "imageUrl":
+				x[k] = "https://example.com/" + parent + ".jpg"
+			default:
+				scrubValue(x[k], k, counts)
+			}
+		}
+	case []any:
+		for _, item := range x {
+			scrubValue(item, parent, counts)
+		}
+	}
+}

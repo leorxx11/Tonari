@@ -1,0 +1,54 @@
+name: server
+
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', '.github/workflows/server.yml']
+  # Daily live check against the real sites; a failure means a site changed.
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server
+
+jobs:
+  server:
+    name: Test and deploy (self-hosted ARM64)
+    runs-on: [self-hosted, Linux, ARM64]
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache: false
+
+      - name: Test
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Live check
+        if: github.event_name != 'push'
+        run: go test -tags live -count=1 ./...
+
+      - name: Deploy
+        if: github.event_name != 'schedule'
+        run: |
+          CGO_ENABLED=0 go build -trimpath -o /srv/tonari-server/tonari-server.new ./cmd/tonari-server
+          mv /srv/tonari-server/tonari-server.new /srv/tonari-server/tonari-server
+          sudo systemctl restart tonari-server
+          for _ in $(seq 20); do
+            curl --fail --silent --unix-socket /srv/tonari-server/run/tonari.sock http://localhost/v1/health && exit 0
+            sleep 0.5
+          done
+          systemctl status tonari-server --no-pager
+          exit 1

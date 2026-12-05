@@ -25,7 +25,8 @@
 服务端全部走 `https://api.video.dmm.co.jp/graphql`（POST JSON）。不登录，请求头带 `Referer: https://video.dmm.co.jp/` 与 `Fanza-Device: BROWSER`，不需要 Cookie。网页本身是 Next.js 空壳，不解析 HTML；查询语句从前端 JS 里取，写死在服务端。
 
 - **详情** `ContentPageData(id:)`：`ppvContent` 给标题、简介、`makerContentId`（品番）、配信开始日、`makerReleasedAt`、时长（秒）、女优（名字、读音、头像）、片商、厂牌、系列、导演、类型、相关标签、封面、样图、样片、周 / 月排名、收藏数、是否独占；`reviewSummary` 给平均分、总数和 1–5 星分布。
-- **评价列表** `UserReviews`：按页取，排序有「最有帮助 / 最新 / 评分最高」。
+- **评价列表** `reviews(contentId, sort, limit, offset)`：按页取，没有总数，靠多取一条判断有没有下一页；`sort` 的枚举 `HELPFUL_COUNT_DESC` / `RELEASE_DESC` / `VALUE_DESC` 对应「最有帮助 / 最新 / 评分最高」。
+- **枚举值**：`releaseStatus` 有 `PRE_ORDER`（配信前）、`LATEST_RELEASE`（新作），其余为 null；`contentType` 有 `TWO_DIMENSION`、`VR`。GraphQL 关了 introspection，字段名、枚举值只能从前端 JS 或报错信息里找（报错会提示相近的枚举值）。
 - **搜索与列表** `legacySearchPPV`：`queryWord` 关键词，`floor: AV`，`sort` 取 `SALES_RANK_SCORE` / `DELIVERY_START_DATE` / `RELEASE_DATE` / `REVIEW_RANK_SCORE` / `LOWEST_PRICE`；`facetLimit` 必须 ≥1。结果只有 `id`（cid）和标题等，**没有** `makerContentId`。
 - **图片**：GraphQL 给的地址在 `https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/{cid}/` 下：`{cid}pl.jpg` 是 2184×1468 的横版封套（背封 + 书脊 + 正封），`{cid}ps.jpg` 是 1032×1468 的正封；样图大图 `{cid}jp-{n}.jpg`、小图 `{cid}-{n}.jpg`；女优头像在 `…/pics_dig/mono/actjpgs/` 下。旧地址 `pics.dmm.co.jp/digital/video/…` 仍可用。下载不用 Referer 或 Cookie，手机直连不限 IP。
 - **样片**：`sample2DMovie.highestMovieUrl` 是带签名的 mp4 链接（`tencc3001.dmm.co.jp/pv/…`），每次用时现取，不入库。链接不绑定请求方 IP，但 CDN 只认日本 IP（见 SERVER.md 第 6 节）。

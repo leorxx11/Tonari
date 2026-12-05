@@ -1,0 +1,44 @@
+{
+  "data": {
+    "c0": {
+      "actresses": [
+        {
+          "name": "actresses 1"
+        }
+      ],
+      "deliveryStartDate": "2016-12-08T01:00:00Z",
+      "id": "1sdabp00001",
+      "makerContentId": "SDABP-001",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/1sdabp00001/1sdabp00001ps.jpg"
+      },
+      "title": "title 1"
+    },
+    "c1": {
+      "actresses": [
+        {
+          "name": "actresses 2"
+        },
+        {
+          "name": "actresses 3"
+        },
+        {
+          "name": "actresses 4"
+        },
+        {
+          "name": "actresses 5"
+        },
+        {
+          "name": "actresses 6"
+        }
+      ],
+      "deliveryStartDate": "2022-11-26T01:00:00Z",
+      "id": "h_687mabp00001",
+      "makerContentId": "MABP-001",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/h_687mabp00001/h_687mabp00001ps.jpg"
+      },
+      "title": "title 2"
+    }
+  }
+}

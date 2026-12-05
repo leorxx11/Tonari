@@ -1,6 +1,6 @@
 # Tonari 服务端方案
 
-2026-12-05 定，待实现。站点的检索、抓取与解析放到自己维护的服务器上，App 只请求我们的接口：站点改版时只改服务端、重新部署，不用发 App；服务器在日本，FANZA、MGS 这类只认日本 IP 的站点，手机不用走日本出口（FANZA 样片除外，见第 6 节）。
+2026-12-05 定；S1（FANZA 接口）代码已完成，服务器已搭好（2026-12-05），待域名解析和第一次 CI 部署。站点的检索、抓取与解析放到自己维护的服务器上，App 只请求我们的接口：站点改版时只改服务端、重新部署，不用发 App；服务器在日本，FANZA、MGS 这类只认日本 IP 的站点，手机不用走日本出口（FANZA 样片除外，见第 6 节）。
 
 ## 1. 选型
 
@@ -23,11 +23,13 @@ FANZA 与 DLsite 自己写，不用 MetaTube：
 
 ```
 server/
-  go.mod
-  cmd/tonari-server/   入口：读配置、注册路由、监听
-  internal/api/        路由、鉴权、错误格式、缓存
-  internal/fanza/      GraphQL 查询与解析、番号匹配
-  testdata/v1/         接口样例 JSON，Go 与 Swift 测试共用
+  go.mod                 只用标准库，没有第三方依赖
+  cmd/tonari-server/     入口：读环境变量、监听 unix socket 或 TCP
+  internal/api/          路由、鉴权、错误格式、缓存；黄金样例测试与 live 测试
+  internal/fanza/        GraphQL 查询与解析、番号匹配
+  testdata/v1/           接口样例 JSON（fanza/、errors/），Go 与 Swift 测试共用
+  testdata/upstream/     录下的 FANZA 原始响应，测试时回放
+  deploy/                systemd 单元
 ```
 
 DLsite 迁移时加 `internal/dlsite/`，接入其他站点时加对应目录。
@@ -36,18 +38,20 @@ DLsite 迁移时加 `internal/dlsite/`，接入其他站点时加对应目录。
 
 - 前缀 `/v1`，JSON，字段 camelCase，时间用 ISO 8601（UTC）。字段只增不改；要改就在同一次提交里两边一起改。
 - 鉴权：`Authorization: Bearer <token>`，token 写在服务器的环境文件里。`/v1/health` 不鉴权，部署后探活用。
-- 错误：HTTP 状态码加 `{"error": {"code": "...", "message": "..."}}`。`code` 有 `unauthorized`、`not_found`、`upstream`（站点请求或解析失败，`message` 写明站点与原因）。
-- 样例：每个接口在 `server/testdata/v1/` 放一份真实响应。Go 测试校验输出与样例结构一致，Swift 测试解码同一份文件。
-- 实时检查：`go test -tags live` 用固定样本（如 SSIS-001）请求真实站点，检查关键字段都解析得到；服务器上每天跑一次，失败时 GitHub 发邮件，这就是站点改版的信号。
+- 错误：HTTP 状态码加 `{"error": {"code": "...", "message": "..."}}`。`code` 有 `unauthorized`（401）、`bad_request`（400，参数不对）、`not_found`（404）、`upstream`（502，站点请求或解析失败，`message` 写明站点与原因）。
+- 样例：`server/testdata/v1/` 下每个接口一份响应，加上三种错误。测试时用 `testdata/upstream/` 里录下的 FANZA 响应回放，输出必须与样例逐字节一致；Swift 测试解码同一批文件。录制时把标题、简介、女优与导演名、系列名、相关标签、评价正文都换成占位文字（仓库公开），结构不变。站点改版或改了查询后，用 `go test ./... -record -update` 重录（要走日本出口）。
+- 实时检查：`go test -tags live ./...` 请求真实站点：MIDV-001 匹配出两部且 2021 年的在前；SSIS-001 详情的关键字段都有值；评价有内容、能翻页；样片与封面能下载。`server.yml` 每天 09:00（日本时间）在服务器上跑一次，失败时 GitHub 发邮件，这就是站点改版的信号。
 
 S1 的 FANZA 接口：
 
 | 接口 | 说明 |
 |---|---|
-| `GET /v1/fanza/match?number=SSIS-001` | 番号匹配，返回全部命中的候选（cid、品番、标题、正封、配信开始日、女优名），配信开始日新的在前；空数组表示没有数字版 |
-| `GET /v1/fanza/works/{cid}` | 作品详情，字段见 FANZA.md 第 4 节，含评分分布 |
-| `GET /v1/fanza/works/{cid}/reviews?sort=&page=` | 评价列表，`sort` 取 `helpful` / `newest` / `rating` |
-| `GET /v1/fanza/works/{cid}/sample` | 样片 mp4 链接，带签名，每次现取 |
+| `GET /v1/fanza/match?number=SSIS-001` | 番号匹配，返回 `candidates`：全部命中的作品（cid、品番、标题、正封、配信开始日、女优名），配信开始日新的在前；空数组表示没有数字版。番号不分大小写，格式不对返回 400 |
+| `GET /v1/fanza/works/{cid}` | 作品详情，字段见 FANZA.md 第 4 节：`releaseStatus` 为 `preOrder`（配信前）/ `new`（新作）/ null，`contentType` 为 `2d` / `vr`，`rating.distribution` 依次是 1–5 星的人数，`hasSampleMovie` 表示有没有样片 |
+| `GET /v1/fanza/works/{cid}/reviews?sort=&page=` | 评价列表，每页 10 条，`hasMore` 表示还有下一页；`sort` 取 `helpful`（默认）/ `newest` / `rating`，`page` 从 1 开始 |
+| `GET /v1/fanza/works/{cid}/sample` | 样片 mp4 链接 `url`，带签名，每次现取；没有样片时返回 404 |
+
+各字段的确切形状以 `testdata/v1/fanza/` 下的样例为准。
 
 N16 发现与 S2 DLsite 迁移的接口，到时再定。
 
@@ -59,9 +63,16 @@ N16 发现与 S2 DLsite 迁移的接口，到时再定。
 
 服务器 oracle_jp（大阪，ARM64，4 核 / 24 GB）。上面已有 Caddy（Docker），以及本仓库 `ci.yml` 生成测试报告用的 self-hosted runner（`[self-hosted, Linux, ARM64]`）。服务器上的配置变更照例记到 `~/ci-setup-notes.md`。
 
-- **运行**：systemd 服务 `tonari-server`，二进制和环境文件放 `/srv/tonari-server/`（runner 用户可写）；监听 unix socket，挂进 Caddy 容器反代 HTTPS，做法与服务器上已有的站点相同。域名、token 不进仓库。
-- **CI**：`.github/workflows/server.yml`。`server/**` 有变动并推到 main 时，在上述 runner 上依次执行：`go test ./...` → `go build` → 替换二进制 → `sudo systemctl restart tonari-server` → 请求 `/v1/health`。Go 用 `setup-go` 装进 runner 的工具缓存，不改系统。另有每天一次的定时任务，跑 `go test -tags live ./...`。
-- **首次搭建**（手动，需要 sudo）：建 `/srv/tonari-server/` 和 systemd 单元；sudoers 里只允许 runner 用户执行 `systemctl restart tonari-server`；Caddy 加站点；写环境文件（token）。
+- **运行**：systemd 服务 `tonari-server`（单元文件 `server/deploy/tonari-server.service`），以 runner 用户 `github-runner` 运行，二进制在 `/srv/tonari-server/tonari-server`。环境文件 `/etc/tonari-server.env`（root，600）有两项：`TONARI_TOKEN`，以及 `TONARI_LISTEN=/srv/tonari-server/run/tonari.sock`（以 `/` 开头即 unix socket，否则按 TCP 地址监听）。`/srv/tonari-server/run` 挂进 Caddy 容器，由 Caddy 反代 HTTPS，做法与服务器上的 nocode 站点相同。空载内存约 12 MB。域名、token 不进仓库。
+- **CI**：`.github/workflows/server.yml`，跑在上述 runner 上，Go 由 `setup-go` 装进 runner 的工具缓存，不改系统。推到 main 且改了 `server/**` 时：`go vet` / `go test` → 编译 → 替换二进制 → `sudo systemctl restart tonari-server` → 经 socket 请求 `/v1/health`。每天定时只跑测试加实时检查；手动触发则测试、实时检查、部署都跑。`ci.yml`（App 测试）忽略 `server/**` 的改动。
+- **首次搭建**（一次性，需要 sudo；做完记进服务器的 `~/ci-setup-notes.md`）：
+  1. DNS：给选定的域名加一条 A 记录，指向服务器。
+  2. 目录：`sudo install -d -o github-runner -g github-runner /srv/tonari-server /srv/tonari-server/run`
+  3. 环境文件：`/etc/tonari-server.env` 写入 `TONARI_TOKEN=`（`openssl rand -hex 32` 生成）与 `TONARI_LISTEN=/srv/tonari-server/run/tonari.sock`，权限 600。
+  4. 服务：把 `server/deploy/tonari-server.service` 复制到 `/etc/systemd/system/`，执行 `systemctl daemon-reload` 与 `systemctl enable tonari-server`；第一次部署时由 CI 启动。
+  5. sudoers：`/etc/sudoers.d/tonari-server` 只放一行 `github-runner ALL=(root) NOPASSWD: /usr/bin/systemctl restart tonari-server`，用 `visudo -c` 检查。
+  6. Caddy（`/opt/komari-server/`）：`docker-compose.yaml` 给 caddy 加挂载 `/srv/tonari-server/run:/srv/tonari-run`；Caddyfile 加站点 `<域名> { reverse_proxy unix//srv/tonari-run/tonari.sock }`；然后 `sudo docker compose up -d --force-recreate caddy`（Caddyfile 是单文件挂载，只 reload 看不到改动）。
+  7. 推送代码，或手动触发 `server.yml`，完成第一次部署。
 - **其他用户自己部署**：同一个二进制加一份环境文件，部署说明写进使用说明。
 
 ## 6. App 侧

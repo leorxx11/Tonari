@@ -1,0 +1,289 @@
+{
+  "data": {
+    "ppvContent": {
+      "actresses": [
+        {
+          "id": "1006229",
+          "imageUrl": "https://example.com/actresses.jpg",
+          "name": "actresses 1",
+          "nameRuby": "nameRuby 1"
+        },
+        {
+          "id": "1060823",
+          "imageUrl": "https://example.com/actresses.jpg",
+          "name": "actresses 2",
+          "nameRuby": "nameRuby 2"
+        }
+      ],
+      "contentType": "TWO_DIMENSION",
+      "deliveryStartDate": "2021-02-18T01:00:00Z",
+      "description": "description 1",
+      "directors": [
+        {
+          "id": "101625",
+          "name": "directors 1"
+        }
+      ],
+      "duration": 8826,
+      "genres": [
+        {
+          "id": "5022",
+          "name": "3P・4P"
+        },
+        {
+          "id": "4114",
+          "name": "ドラマ"
+        },
+        {
+          "id": "1027",
+          "name": "美少女"
+        },
+        {
+          "id": "4111",
+          "name": "寝取り・寝取られ・NTR"
+        },
+        {
+          "id": "6017",
+          "name": "ギリモザ"
+        },
+        {
+          "id": "102",
+          "name": "美乳"
+        },
+        {
+          "id": "6548",
+          "name": "独占配信"
+        },
+        {
+          "id": "6533",
+          "name": "ハイビジョン"
+        }
+      ],
+      "id": "ssis00001",
+      "isExclusiveDelivery": true,
+      "label": {
+        "id": "3474",
+        "name": "S1 NO.1 STYLE"
+      },
+      "maker": {
+        "id": "3152",
+        "name": "エスワン ナンバーワンスタイル"
+      },
+      "makerContentId": "SSIS-001",
+      "makerReleasedAt": "2021-02-18T15:00:00Z",
+      "monthlyRanking": null,
+      "packageImage": {
+        "largeUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001pl.jpg",
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001ps.jpg"
+      },
+      "relatedTags": [
+        {
+          "tags": [
+            {
+              "id": "QyXOfz_hXdqwrXfXRdlhhJt75I4",
+              "name": "tags 1"
+            },
+            {
+              "id": "mjb0J6jIbD9QOo7GolGqBbuOIpk",
+              "name": "tags 2"
+            }
+          ]
+        },
+        {
+          "tags": [
+            {
+              "id": "QyXOfz_hXdqwrXfXRdlhhJt75I4",
+              "name": "tags 3"
+            },
+            {
+              "id": "l4Rz3aZtOxi0JwRKV8ZFsrN8wUA",
+              "name": "tags 4"
+            }
+          ]
+        },
+        {
+          "tags": [
+            {
+              "id": "1YnrgO5_alwkqUdRSWx_q0UQmrg",
+              "name": "tags 5"
+            },
+            {
+              "id": "RTMMVKamtQRn2Zggj_aYvPJE5po",
+              "name": "tags 6"
+            }
+          ]
+        },
+        {
+          "tags": [
+            {
+              "id": "QyXOfz_hXdqwrXfXRdlhhJt75I4",
+              "name": "tags 7"
+            },
+            {
+              "id": "l9_6hwqsT1_hqPB9bAxVjI50n_I",
+              "name": "tags 8"
+            }
+          ]
+        },
+        {
+          "tags": [
+            {
+              "id": "CzEtpt0_l30fDk6QZaDhKnH1sYA",
+              "name": "tags 9"
+            },
+            {
+              "id": "RGTxBYczN87wMsCTXXULrcyKC8Y",
+              "name": "tags 10"
+            }
+          ]
+        },
+        {
+          "tags": [
+            {
+              "id": "HBL6UR1SGUpWge6L5BoeOY2F8pA",
+              "name": "tags 11"
+            },
+            {
+              "id": "VzhEiepQ436R_uGhjaX7zLJqasQ",
+              "name": "tags 12"
+            }
+          ]
+        },
+        {
+          "tags": [
+            {
+              "id": "EkFMe6uhhJwT2jOURRd8lRhdj8s",
+              "name": "tags 13"
+            },
+            {
+              "id": "QyXOfz_hXdqwrXfXRdlhhJt75I4",
+              "name": "tags 14"
+            }
+          ]
+        },
+        {
+          "tags": [
+            {
+              "id": "HBL6UR1SGUpWge6L5BoeOY2F8pA",
+              "name": "tags 15"
+            },
+            {
+              "id": "dURQUd2z0aFOZg4b5ubjt_nQrSg",
+              "name": "tags 16"
+            }
+          ]
+        },
+        {
+          "id": "EkFMe6uhhJwT2jOURRd8lRhdj8s",
+          "name": "relatedTags 1"
+        },
+        {
+          "id": "l4Rz3aZtOxi0JwRKV8ZFsrN8wUA",
+          "name": "relatedTags 2"
+        },
+        {
+          "id": "HBL6UR1SGUpWge6L5BoeOY2F8pA",
+          "name": "relatedTags 3"
+        },
+        {
+          "id": "RTMMVKamtQRn2Zggj_aYvPJE5po",
+          "name": "relatedTags 4"
+        },
+        {
+          "id": "VzhEiepQ436R_uGhjaX7zLJqasQ",
+          "name": "relatedTags 5"
+        },
+        {
+          "id": "l9_6hwqsT1_hqPB9bAxVjI50n_I",
+          "name": "relatedTags 6"
+        },
+        {
+          "id": "sO3EYBPnmHvIajhWh9yTAv8j42U",
+          "name": "relatedTags 7"
+        },
+        {
+          "id": "921P_QZ_oAsgqBHU3KvmuLL8Ji8",
+          "name": "relatedTags 8"
+        }
+      ],
+      "releaseStatus": null,
+      "sample2DMovie": {
+        "highestMovieUrl": "https://tencc3001.dmm.co.jp/pv/MAwkRhEUIKm3Bpw46XbYlJ0632Em9cInMYE3mfoYX5LCf2mT97-mU28dgV_c5y/ssis00001_mhb_w.mp4"
+      },
+      "sampleImages": [
+        {
+          "imageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001-1.jpg",
+          "largeImageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001jp-1.jpg"
+        },
+        {
+          "imageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001-2.jpg",
+          "largeImageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001jp-2.jpg"
+        },
+        {
+          "imageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001-3.jpg",
+          "largeImageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001jp-3.jpg"
+        },
+        {
+          "imageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001-4.jpg",
+          "largeImageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001jp-4.jpg"
+        },
+        {
+          "imageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001-5.jpg",
+          "largeImageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001jp-5.jpg"
+        },
+        {
+          "imageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001-6.jpg",
+          "largeImageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001jp-6.jpg"
+        },
+        {
+          "imageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001-7.jpg",
+          "largeImageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001jp-7.jpg"
+        },
+        {
+          "imageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001-8.jpg",
+          "largeImageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001jp-8.jpg"
+        },
+        {
+          "imageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001-9.jpg",
+          "largeImageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001jp-9.jpg"
+        },
+        {
+          "imageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001-10.jpg",
+          "largeImageUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001jp-10.jpg"
+        }
+      ],
+      "sampleVRMovie": null,
+      "series": null,
+      "title": "title 1",
+      "weeklyRanking": null,
+      "wishlistCount": 13450
+    },
+    "reviewSummary": {
+      "average": 4.22,
+      "distributions": [
+        {
+          "rating": 1,
+          "total": 0
+        },
+        {
+          "rating": 2,
+          "total": 1
+        },
+        {
+          "rating": 3,
+          "total": 5
+        },
+        {
+          "rating": 4,
+          "total": 5
+        },
+        {
+          "rating": 5,
+          "total": 12
+        }
+      ],
+      "total": 23,
+      "withCommentTotal": 19
+    }
+  }
+}

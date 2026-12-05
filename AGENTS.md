@@ -30,7 +30,7 @@
 ## 项目背景
 
 - Tonari 是 iOS 端 ASMR 播放器，按 DLsite RJ 编号组织作品，支持本地导入与云端片库（115 网盘、Google 云端硬盘、百度网盘、WebDAV）。
-- 技术栈：Swift 6 + SwiftUI（UIKit 补位）、GRDB、SwiftSoup、mdk-sdk（视频），iOS 26.1+，iPhone 优先；服务端 Go（待实现）。
+- 技术栈：Swift 6 + SwiftUI（UIKit 补位）、GRDB、SwiftSoup、mdk-sdk（视频），iOS 26.1+，iPhone 优先；服务端 Go（只用标准库）。
 - 显示名 `Tonari`。仓库公开，MIT 许可。使用说明 `docs/USAGE.md`，需求与设计 `docs/REQUIREMENTS.md`，排期与实现要点 `docs/PLAN.md`，服务端方案 `docs/SERVER.md`，界面示意 `docs/design/`；功能变化时同步更新 `docs/REQUIREMENTS.md` 与 README 的功能列表，导入、字幕规则变化时同步更新使用说明；README 与使用说明都是中英两份。
 - UI 对标 Apple Music / iOS 26 原生组件。
 - Flutter 版已归档：分支 `flutter`、标签 `flutter-final`，已切换到原生版日常使用，Flutter 版不再维护。
@@ -51,7 +51,7 @@
 - `native/Tonari.xcodeproj`：App target，`Tonari/` 为同步文件夹，加文件不改 `.pbxproj`；图标是 `Tonari/AppIcon.icon`（Icon Composer）。
 - `native/TonariCore/`：纯逻辑 SPM 包，可在 macOS 上 `swift test`。
 - `native/Packages/MDK/`：mdk 二进制 + Swift 封装。
-- `server/`：Go 服务端（独立 module，待实现），部署在 oracle_jp；`server/**` 推到 main 时由 `.github/workflows/server.yml` 测试并部署。接口样例 JSON 在 `server/testdata/v1/`，Swift 测试也读这里。
+- `server/`：Go 服务端（独立 module），部署在 oracle_jp；`server/**` 推到 main 时由 `.github/workflows/server.yml` 测试并部署。接口样例 JSON 在 `server/testdata/v1/`，Swift 测试也读这里。
 - 数据库沿用 Flutter 版 Drift schema（17）：snake_case 列名、日期存 Unix 秒、字符串列表存 JSON 文本；原生新增改动写成迁移（`Schema.migrations`，当前 20：18 `wanted_works`、19 PDF 归为 `document`、20 `offline_works`）。Flutter 版备份（17）可恢复进原生版并自动迁移，原生版备份 Flutter 版无法恢复。GRDB 查询条件里的 Date 会按文本绑定，与日期列比较要传 Unix 秒。
 - App target 默认 `@MainActor` 隔离（`SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`）。
 

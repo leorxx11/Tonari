@@ -1,0 +1,21 @@
+{
+  "data": {
+    "c0": {
+      "actresses": [
+        {
+          "name": "actresses 1"
+        },
+        {
+          "name": "actresses 2"
+        }
+      ],
+      "deliveryStartDate": "2021-02-18T01:00:00Z",
+      "id": "ssis00001",
+      "makerContentId": "SSIS-001",
+      "packageImage": {
+        "mediumUrl": "https://awsimgsrc.dmm.co.jp/pics_dig/digital/video/ssis00001/ssis00001ps.jpg"
+      },
+      "title": "title 1"
+    }
+  }
+}
