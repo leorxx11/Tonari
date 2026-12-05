@@ -29,14 +29,23 @@ public struct ImportSummary: Sendable {
     public var worksInserted = 0
     public var worksUpdated = 0
     public var tracksTotal = 0
+    public var videosTotal = 0
     public var workIds: Set<String> = []
     /// Skipped because their scan was incomplete; the user can retry later.
     public var incompleteWorks: [String] = []
     /// Already in the library and left untouched (`skipExisting`).
     public var worksSkipped = 0
 
+    /// What the works hold, audio tracks and videos, whichever there are:
+    /// a FANZA work has videos only.
+    public var contentText: String {
+        [tracksTotal > 0 ? "\(tracksTotal) 个音轨" : nil, videosTotal > 0 ? "\(videosTotal) 个视频" : nil]
+            .compactMap(\.self).joined(separator: "、")
+    }
+
     public var resultText: String {
-        var text = "导入完成：新增 \(worksInserted)，已有 \(worksSkipped) 跳过，共 \(tracksTotal) 音轨。封面和元数据后台补全中。"
+        let content = contentText.isEmpty ? "" : "，共 \(contentText)"
+        var text = "导入完成：新增 \(worksInserted)，已有 \(worksSkipped) 跳过\(content)。封面和元数据后台补全中。"
         if !incompleteWorks.isEmpty {
             text += "\n\(incompleteWorks.count) 个作品扫描失败已跳过，可稍后重新导入：\(incompleteWorks.joined(separator: "、"))"
         }
@@ -140,6 +149,7 @@ extension AppDatabase {
                     }
                     summary.tracksTotal += 1
                 }
+                summary.videosTotal += scanned.files(.video).count
                 if let lastTrackId = existing?.lastPlayedTrackId, let mapped = renamedTrackIds[lastTrackId] {
                     try db.execute(
                         sql: "UPDATE works SET last_played_track_id = ? WHERE product_id = ?",

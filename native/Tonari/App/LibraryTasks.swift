@@ -142,9 +142,7 @@ extension AppModel {
             await tasks.run("重新扫描作品", detail: work.productId) {
                 do {
                     let summary = try await reimport(work, database: database)
-                    return Catalog.of(work.productId) == .dlsite
-                        ? "作品已重新扫描：\(summary.tracksTotal) 个音轨"
-                        : "作品已重新扫描"
+                    return summary.contentText.isEmpty ? "作品已重新扫描" : "作品已重新扫描：\(summary.contentText)"
                 } catch RescanError.workFolderMissing {
                     missingRescanWork = work
                     return nil

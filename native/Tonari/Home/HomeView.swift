@@ -27,6 +27,7 @@ struct HomeView: View {
         var added: [Work] = []
         var voiceActors: [String] = []
         var trackCounts: [String: Int] = [:]
+        var videoWorks: Set<String> = []
         var hasWorks = false
     }
 
@@ -49,21 +50,21 @@ struct HomeView: View {
                     if !content.forgotten.isEmpty {
                         section(HomeShelf.forgotten.title, route: .shelf(.forgotten)) {
                             row(content.forgotten) { work in
-                                WorkTile(work: work, caption: work.lastPlayedAt!.formatted(.relative(presentation: .named)), trackCount: content.trackCounts[work.productId])
+                                WorkTile(work: work, caption: work.lastPlayedAt!.formatted(.relative(presentation: .named)), trackCount: content.trackCounts[work.productId], hasVideo: content.videoWorks.contains(work.productId))
                             }
                         }
                     }
                     if !content.unplayed.isEmpty {
                         section(HomeShelf.unplayed.title, route: .shelf(.unplayed)) {
                             row(content.unplayed) { work in
-                                WorkTile(work: work, caption: "\(work.localImportedAt.formatted(.relative(presentation: .named)))添加", trackCount: content.trackCounts[work.productId])
+                                WorkTile(work: work, caption: "\(work.localImportedAt.formatted(.relative(presentation: .named)))添加", trackCount: content.trackCounts[work.productId], hasVideo: content.videoWorks.contains(work.productId))
                             }
                         }
                     }
                     if !content.added.isEmpty {
                         section("最近添加", action: showAllAdded) {
                             row(content.added) { work in
-                                WorkTile(work: work, caption: work.creditLine(), trackCount: content.trackCounts[work.productId])
+                                WorkTile(work: work, caption: work.creditLine(), trackCount: content.trackCounts[work.productId], hasVideo: content.videoWorks.contains(work.productId))
                             }
                         }
                     }
@@ -115,6 +116,7 @@ struct HomeView: View {
                     added: try HomeQueries.recentlyAdded(limit: Self.rowLimit, db),
                     voiceActors: try HomeQueries.topVoiceActors(limit: 8, db),
                     trackCounts: try WorkQueries.trackCounts(db),
+                    videoWorks: try WorkQueries.videoWorkIds(db),
                     hasWorks: try Work.filter(Column("is_removed") == false).fetchCount(db) > 0
                 )
             }) { content = $0 }
@@ -305,7 +307,7 @@ private struct ResumeCard: View {
             .buttonStyle(.plain)
             .padding(14)
         }
-        .workContextMenu(resume.work, trackCount: nil)
+        .workContextMenu(resume.work, trackCount: nil, hasVideo: false)
     }
 
     private var detail: String? {
@@ -368,6 +370,7 @@ private struct WorkTile: View {
     let work: Work
     let caption: String
     let trackCount: Int?
+    let hasVideo: Bool
 
     var body: some View {
         NavigationLink(value: Route.work(work.productId)) {
@@ -383,7 +386,7 @@ private struct WorkTile: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .workContextMenu(work, trackCount: trackCount)
+        .workContextMenu(work, trackCount: trackCount, hasVideo: hasVideo)
     }
 }
 

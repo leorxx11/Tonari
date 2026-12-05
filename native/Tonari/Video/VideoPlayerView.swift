@@ -246,64 +246,29 @@ struct VideoPlayerView: View {
         .padding(.horizontal, 40)
     }
 
-    /// Top speed pill while long-pressing; shows the live rate across 1.0x–3.0x
-    /// (0.1x steps) with a compact gauge so sliding left or right feels precise.
+    /// The held rate, with a bar for where it sits between 1x and 3x.
     private func speedHoldBadge(_ current: Float) -> some View {
-        let progress = Double((current - 1.0) / 2.0)
-        return VStack(spacing: 5) {
-            HStack(spacing: 6) {
-                Image(systemName: "forward.fill")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.yellow)
-                Text(String(format: "%.1fx", current))
-                    .font(.headline.bold().monospacedDigit())
-                    .foregroundStyle(.white)
-                Text("倍速")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.72))
+        let progress = CGFloat((current - 1.0) / 2.0)
+        return VStack(spacing: 8) {
+            Text(String(format: "%.1f×", current))
+                .font(.title3.bold().monospacedDigit())
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.25))
+                Capsule().fill(.white).frame(width: max(3, 112 * progress))
             }
-            HStack(spacing: 6) {
-                Text("1x")
-                GeometryReader { proxy in
-                    let width = proxy.size.width
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.22)).frame(height: 3)
-                        // Center tick marks the default 2.0x anchor.
-                        Rectangle()
-                            .fill(.white.opacity(0.5))
-                            .frame(width: 1.5, height: 7)
-                            .offset(x: width / 2 - 0.75)
-                        Capsule()
-                            .fill(.yellow)
-                            .frame(width: max(4, width * progress), height: 3)
-                        Circle()
-                            .fill(.yellow)
-                            .frame(width: 8, height: 8)
-                            .offset(x: width * progress - 4)
-                    }
-                    .frame(maxHeight: .infinity)
-                }
-                .frame(width: 112, height: 10)
-                Text("3x")
-            }
-            .font(.caption2.monospacedDigit())
-            .foregroundStyle(.white.opacity(0.55))
+            .frame(width: 112, height: 3)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 9)
-        .glassEffect(.regular, in: .rect(cornerRadius: 20))
+        .foregroundStyle(.white)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .glassEffect(.regular, in: .rect(cornerRadius: 18))
     }
 
     private func panScrubOverlay(_ scrub: PanScrub) -> some View {
         let fraction = video.durationMs > 0 ? Double(scrub.targetMs) / Double(video.durationMs) : 0
         return VStack {
             Spacer()
-            scrubTimeHUD(
-                targetMs: scrub.targetMs,
-                deltaMs: scrub.deltaMs,
-                subtitle: scrub.cancelling ? nil : "上滑取消跳转",
-                cancelling: scrub.cancelling
-            )
+            scrubTimeHUD(targetMs: scrub.targetMs, deltaMs: scrub.deltaMs, cancelling: scrub.cancelling)
             .padding(.bottom, landscape ? 44 : 150)
             // Thin bottom progress line gives spatial context while controls stay hidden.
             GeometryReader { proxy in
@@ -318,44 +283,32 @@ struct VideoPlayerView: View {
         }
     }
 
-    private func scrubTimeHUD(targetMs: Int, deltaMs: Int, subtitle: String?, cancelling: Bool = false) -> some View {
+    /// The time a scrub lands on over the total, and the jump; `pace` names
+    /// a finer scrub while sliding up, as Apple's players do.
+    private func scrubTimeHUD(targetMs: Int, deltaMs: Int, pace: String? = nil, cancelling: Bool = false) -> some View {
         Group {
             if cancelling {
-                Label("松手取消跳转", systemImage: "arrow.up")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color(red: 1, green: 0.55, blue: 0.5))
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(.red.opacity(0.28), in: .capsule)
-                    .overlay(Capsule().strokeBorder(.red.opacity(0.45), lineWidth: 0.5))
+                Label("松手取消", systemImage: "arrow.up")
+                    .font(.headline)
             } else {
-                let sign = deltaMs < 0 ? "-" : "+"
                 VStack(spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text(Formatting.trackTime(ms: targetMs))
                             .font(.title3.bold().monospacedDigit())
-                            .foregroundStyle(.white)
                         Text("/ \(Formatting.trackTime(ms: video.durationMs))")
                             .font(.subheadline.monospacedDigit())
                             .foregroundStyle(.white.opacity(0.55))
                     }
-                    HStack(spacing: 6) {
-                        Text("\(sign)\(Formatting.trackTime(ms: abs(deltaMs)))")
-                            .fontWeight(.semibold)
-                            .foregroundStyle(Color(red: 0.4, green: 0.82, blue: 1))
-                        if let subtitle {
-                            Text("·").foregroundStyle(.white.opacity(0.45))
-                            Text(subtitle)
-                                .foregroundStyle(subtitle.hasPrefix("↑") ? Color.yellow : .white.opacity(0.7))
-                        }
-                    }
-                    .font(.caption.monospacedDigit())
+                    Text("\(deltaMs < 0 ? "-" : "+")\(Formatting.trackTime(ms: abs(deltaMs)))" + (pace.map { " · \($0)" } ?? ""))
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.7))
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 10)
-                .glassEffect(.regular, in: .rect(cornerRadius: 18))
             }
         }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 10)
+        .glassEffect(.regular, in: .rect(cornerRadius: 18))
     }
 
     // MARK: - Controls
@@ -448,11 +401,16 @@ struct VideoPlayerView: View {
                     flash("已加入视频库")
                 }
             }
+            if let workId = video.workId {
+                Button("查看作品详情", systemImage: "info.circle") {
+                    dismiss()
+                    model.openWork(workId)
+                }
+            }
             if let origin = video.origin {
                 Button("查看所在文件夹", systemImage: "folder") {
                     dismiss()
-                    model.browsePath = NavigationPath(origin.indices.map { Route.remoteFolder(Array(origin.prefix($0 + 1))) })
-                    model.tab = .browse
+                    model.openFolder(origin)
                 }
             }
         } label: {
@@ -540,11 +498,7 @@ struct VideoPlayerView: View {
         }
         .overlay(alignment: .top) {
             if let barScrub {
-                scrubTimeHUD(
-                    targetMs: barScrub.targetMs,
-                    deltaMs: barScrub.deltaMs,
-                    subtitle: barScrub.fineLabel ?? "向上滑精细调节"
-                )
+                scrubTimeHUD(targetMs: barScrub.targetMs, deltaMs: barScrub.deltaMs, pace: barScrub.fineLabel)
                 .fixedSize()
                 .offset(y: landscape ? -76 : -80)
                 .allowsHitTesting(false)
@@ -790,9 +744,9 @@ private struct VideoScrubber: View {
     private static func fineFactor(upward: CGFloat) -> (CGFloat, String?) {
         switch upward {
         case ..<40: (1.0, nil)
-        case 40..<90: (0.5, "↑ 半速精调")
-        case 90..<140: (0.25, "↑ 1/4 速精调")
-        default: (0.1, "↑ 极精细调节")
+        case 40..<90: (0.5, "半速")
+        case 90..<140: (0.25, "1/4 速")
+        default: (0.1, "精细")
         }
     }
 }

@@ -12,6 +12,7 @@ struct LibraryView: View {
     @State private var summaries: [CollectionQueries.Summary] = []
     @State private var recent: [Work] = []
     @State private var trackCounts: [String: Int] = [:]
+    @State private var videoWorks: Set<String> = []
     @State private var remoteIds: Set<String> = []
     @State private var naming: NamingTarget?
     @State private var name = ""
@@ -112,7 +113,8 @@ struct LibraryView: View {
                     try CollectionQueries.summaries(db),
                     try HomeQueries.recentlyAdded(limit: 8, db),
                     try WorkQueries.trackCounts(db),
-                    try WorkQueries.remoteFolderIds(db)
+                    try WorkQueries.remoteFolderIds(db),
+                    try WorkQueries.videoWorkIds(db)
                 )
             }) {
                 counts = $0.0
@@ -120,6 +122,7 @@ struct LibraryView: View {
                 recent = $0.2
                 trackCounts = $0.3
                 remoteIds = $0.4
+                videoWorks = $0.5
             }
         }
     }
@@ -226,7 +229,7 @@ struct LibraryView: View {
                         WorkGridCell(work: work, isRemote: work.importedFolderId.map(remoteIds.contains) ?? false)
                     }
                     .buttonStyle(.plain)
-                    .workContextMenu(work, trackCount: trackCounts[work.productId] ?? 0)
+                    .workContextMenu(work, trackCount: trackCounts[work.productId] ?? 0, hasVideo: videoWorks.contains(work.productId))
                 }
             }
         }
@@ -306,16 +309,12 @@ struct LocalImportMenu<MenuLabel: View>: View {
     var body: some View {
         Menu {
             ForEach(Catalog.allCases, id: \.self) { catalog in
-                Button { if model.canImport(catalog) { pickFolder(catalog) } } label: {
-                    Label("\(catalog.label) 作品", systemImage: catalog.systemImage)
-                    Text("选文件夹，认\(catalog.idName)")
+                Button("\(catalog.label) 作品", systemImage: catalog.systemImage) {
+                    if model.canImport(catalog) { pickFolder(catalog) }
                 }
             }
             if let pickVideos {
-                Button(action: pickVideos) {
-                    Label("视频", systemImage: "film")
-                    Text("选视频文件，可多选，加入视频库")
-                }
+                Button("视频", systemImage: "film", action: pickVideos)
             }
         } label: {
             label()
@@ -335,15 +334,6 @@ extension Catalog {
         switch self {
         case .dlsite: "headphones"
         case .fanza: "film.stack"
-        }
-    }
-
-    /// What a folder name carries for this catalog, written to follow
-    /// Chinese text directly: `RJ` takes the space before it.
-    var idName: String {
-        switch self {
-        case .dlsite: " RJ 编号"
-        case .fanza: "番号"
         }
     }
 }

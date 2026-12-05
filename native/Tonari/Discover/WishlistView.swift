@@ -32,18 +32,7 @@ struct WishlistView: View {
                         .padding(.horizontal, 12)
                         .padding(.top, 14)
                         .padding(.bottom, 28)
-                        .background {
-                            LinearGradient(
-                                stops: [
-                                    .init(color: Color(.separator), location: 0),
-                                    .init(color: Color(.separator), location: 0.92),
-                                    .init(color: .clear, location: 1),
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                            .frame(width: 1.5)
-                        }
+                        .background { Color(.separator).frame(width: 0.5) }
                     }
                 }
             }
@@ -58,41 +47,21 @@ struct WishlistView: View {
         .task { await database.observe(WantedWorks.all) { entries = $0 } }
     }
 
-    /// Sticky column headers flanking the trunk's root heart.
+    /// The two columns' names, either side of the trunk.
     private var treeHeader: some View {
-        let dlsite = entries.count { Catalog.of($0.id) == .dlsite }
-        let fanza = entries.count - dlsite
-        return HStack(spacing: 0) {
-            HStack(spacing: 5) {
-                Spacer(minLength: 0)
-                Image(systemName: "headphones")
-                Text("DLsite")
-                Text("\(dlsite)").monospacedDigit().foregroundStyle(.tertiary)
-            }
-            .padding(.trailing, 6)
-            .frame(maxWidth: .infinity)
-            Image(systemName: "heart.fill")
-                .font(.footnote)
-                .foregroundStyle(.pink)
-                .frame(width: WishlistTreeLayout.trunkWidth)
-            HStack(spacing: 5) {
-                Image(systemName: "film.stack")
-                Text("FANZA")
-                Text("\(fanza)").monospacedDigit().foregroundStyle(.tertiary)
-                Spacer(minLength: 0)
-            }
-            .padding(.leading, 6)
-            .frame(maxWidth: .infinity)
+        HStack(spacing: WishlistTreeLayout.trunkWidth) {
+            Text("DLsite").frame(maxWidth: .infinity)
+            Text("FANZA").frame(maxWidth: .infinity)
         }
-        .font(.caption.weight(.semibold))
+        .font(.subheadline)
         .foregroundStyle(.secondary)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
     }
 }
 
-/// One leaf on the wishlist tree: native-aspect cover, id tag, title, meta
-/// and a branch connecting its trunk-facing corner to the central line.
+/// One leaf on the wishlist tree: its cover at the catalog's shape and the
+/// title; one already in the library fades, with a tick.
 private struct WishlistNode: View {
     let entry: WantedWorks.Entry
     let side: WishlistTreeSide
@@ -114,13 +83,9 @@ private struct WishlistNode: View {
                     .multilineTextAlignment(side == .left ? .trailing : .leading)
                     .lineLimit(2)
                     .padding(.top, 6)
-                Text(([entry.work.circle].compactMap(\.self) + [entry.work.addedAt.formatted(.relative(presentation: .named))]).joined(separator: " · "))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .padding(.top, 2)
             }
             .frame(maxWidth: .infinity, alignment: side == .left ? .trailing : .leading)
+            .opacity(entry.imported ? 0.45 : 1)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -131,10 +96,6 @@ private struct WishlistNode: View {
             Button("移出心愿单", systemImage: "heart.slash", role: .destructive) {
                 try! database.removeWanted(entry.id)
             }
-        }
-        .overlay(alignment: side == .left ? .topTrailing : .topLeading) {
-            BranchArm(side: side, owned: entry.imported, length: WishlistTreeLayout.trunkWidth / 2)
-                .offset(y: 18)
         }
     }
 
@@ -147,54 +108,16 @@ private struct WishlistNode: View {
                 RemoteCover(url: url, cornerRadius: 8)
             }
         }
-        .overlay(alignment: .bottomLeading) {
-            Text(entry.id)
-                .font(.caption2.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1.5)
-                .background(.black.opacity(0.5), in: .rect(cornerRadius: 4))
-                .padding(6)
-        }
         .overlay(alignment: .topTrailing) {
             if entry.imported {
-                Label("已入库", systemImage: "checkmark")
-                    .font(.caption2.weight(.semibold))
+                Image(systemName: "checkmark")
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(.green.opacity(0.92), in: .capsule)
+                    .frame(width: 22, height: 22)
+                    .background(.black.opacity(0.45), in: .circle)
                     .padding(6)
             }
         }
-    }
-}
-
-/// Zero-size anchor at the card's trunk-facing edge: draws a horizontal twig
-/// to the center line and a dot directly on the trunk.
-private struct BranchArm: View {
-    let side: WishlistTreeSide
-    let owned: Bool
-    let length: CGFloat
-
-    var body: some View {
-        let sign: CGFloat = side == .left ? 1 : -1
-        ZStack {
-            Rectangle()
-                .fill(Color(.separator))
-                .frame(width: length, height: 1.5)
-                .offset(x: sign * length / 2)
-            Circle()
-                .fill(owned ? Color.green : Color(.systemBackground))
-                .overlay {
-                    Circle().strokeBorder(owned ? Color.green : Color.pink, lineWidth: 2)
-                }
-                .frame(width: 9, height: 9)
-                .offset(x: sign * length)
-        }
-        .frame(width: 0, height: 0)
-        .allowsHitTesting(false)
     }
 }
 

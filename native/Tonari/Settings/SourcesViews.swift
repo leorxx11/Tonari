@@ -16,8 +16,16 @@ struct MediaSourcesView: View {
     var body: some View {
         List {
             if let rescan = sync.rescan {
-                Section("文件重扫") {
-                    rescanCard(rescan)
+                Section(rescan.isRunning ? "正在重扫" : "重扫已暂停") {
+                    ProgressRow(rescan.folder.displayName, done: rescan.done, total: rescan.total)
+                    if rescan.isRunning {
+                        ActionRow(rescan.isPausing ? "正在暂停…" : "暂停") { sync.pauseRescan() }
+                            .disabled(rescan.isPausing)
+                    } else {
+                        ActionRow("继续") { sync.resumeRescan() }
+                            .disabled(model.tasks.isBusy)
+                        ActionRow("取消重扫") { sync.cancelRescan() }
+                    }
                 }
             }
             if !sources.isEmpty {
@@ -82,44 +90,21 @@ struct MediaSourcesView: View {
         }
     }
 
+    /// Icon, name and how many works; a long press offers what can be done
+    /// with it.
     private func sourceRow(_ source: SourceQueries.Source) -> some View {
         let busy = model.tasks.isBusy || sync.isRescanRunning
-        return HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Label(source.folder.displayName, systemImage: source.folder.type == "local" ? "folder" : "icloud")
-                Text(subtitle(source))
-                    .font(.caption)
+        return HStack {
+            Label {
+                Text(source.folder.displayName)
+            } icon: {
+                Image(systemName: source.folder.type == "local" ? "folder" : "icloud")
                     .foregroundStyle(.secondary)
             }
-            Spacer(minLength: 8)
-            Menu {
-                Button("检查新增", systemImage: "arrow.triangle.2.circlepath") {
-                    Task { await sync.syncSources([source.folder], tasks: model.tasks, enrichment: enrichment) }
-                }
-                .disabled(busy)
-                Button("重扫全部作品文件", systemImage: "arrow.clockwise") {
-                    rescanning = source
-                }
-                .disabled(busy || source.workCount == 0)
-                Divider()
-                Button("删除来源", systemImage: "trash", role: .destructive) { deleting = source }
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                    .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-        }
-        .swipeActions(edge: .leading) {
-            Button("检查新增", systemImage: "arrow.triangle.2.circlepath") {
-                Task { await sync.syncSources([source.folder], tasks: model.tasks, enrichment: enrichment) }
-            }
-            .tint(.blue)
-            .disabled(busy)
-        }
-        .swipeActions(edge: .trailing) {
-            Button("删除", systemImage: "trash", role: .destructive) { deleting = source }
+            Spacer()
+            Text("\(source.workCount)")
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
         }
         .contextMenu {
             Button("检查新增", systemImage: "arrow.triangle.2.circlepath") {
@@ -133,64 +118,8 @@ struct MediaSourcesView: View {
             Divider()
             Button("删除来源", systemImage: "trash", role: .destructive) { deleting = source }
         }
-    }
-
-    private func rescanCard(_ rescan: SourceSyncController.RescanState) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(rescan.folder.displayName).font(.body.weight(.medium)).lineLimit(1)
-                    if rescan.isRunning {
-                        let status = rescan.isPausing
-                            ? "正在暂停…"
-                            : "\(rescan.current ?? "准备中") · \(rescan.done)/\(rescan.total)"
-                        Text(status).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                    } else {
-                        Text("\(rescan.pauseReason ?? "已暂停") · \(rescan.done)/\(rescan.total)")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                            .monospacedDigit()
-                    }
-                }
-                Spacer()
-                if rescan.isRunning {
-                    Button("暂停") { sync.pauseRescan() }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .disabled(rescan.isPausing)
-                } else {
-                    HStack(spacing: 8) {
-                        Button("取消", role: .destructive) { sync.cancelRescan() }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                        Button("继续") { sync.resumeRescan() }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
-                            .disabled(model.tasks.isBusy)
-                    }
-                }
-            }
-            ProgressView(value: Double(rescan.done), total: Double(max(rescan.total, 1)))
-        }
-        .padding(.vertical, 2)
-    }
-
-    private func subtitle(_ source: SourceQueries.Source) -> String {
-        var parts = [Self.label(source.folder.type), source.folder.catalog.label, "\(source.workCount) 部"]
-        if let scanned = source.folder.lastScannedAt {
-            parts.append("上次扫描 \(scanned.formatted(.relative(presentation: .named)))")
-        }
-        return parts.joined(separator: " · ")
-    }
-
-    static func label(_ type: String) -> String {
-        switch type {
-        case "local": "本地"
-        case "webdav": "WebDAV"
-        case "p115": "115 网盘"
-        case "gdrive": GDriveClient.sourceName
-        case "baidu": BaiduClient.sourceName
-        default: type
+        .swipeActions(edge: .trailing) {
+            Button("删除", systemImage: "trash", role: .destructive) { deleting = source }
         }
     }
 }

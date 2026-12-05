@@ -181,19 +181,22 @@ struct WorkCoverCell: View {
 
 extension View {
     /// Long-press preview and menu shared by every place a work is listed.
-    /// Without a track count the play action is left out.
-    func workContextMenu(_ work: Work, trackCount: Int?, removeFromCollection: (() -> Void)? = nil) -> some View {
-        modifier(WorkContextMenu(work: work, trackCount: trackCount, removeFromCollection: removeFromCollection))
+    /// Play starts the audio, or the video when there are no tracks; without
+    /// a track count or a video it is left out.
+    func workContextMenu(_ work: Work, trackCount: Int?, hasVideo: Bool, removeFromCollection: (() -> Void)? = nil) -> some View {
+        modifier(WorkContextMenu(work: work, trackCount: trackCount, hasVideo: hasVideo, removeFromCollection: removeFromCollection))
     }
 }
 
 private struct WorkContextMenu: ViewModifier {
     let work: Work
     let trackCount: Int?
+    let hasVideo: Bool
     let removeFromCollection: (() -> Void)?
 
     @Environment(AppModel.self) private var model
     @Environment(PlaybackController.self) private var player
+    @Environment(VideoController.self) private var video
     @Environment(OfflineDownloads.self) private var offline
     @Environment(\.appDatabase) private var database
 
@@ -201,6 +204,8 @@ private struct WorkContextMenu: ViewModifier {
         content.contextMenu {
             if let trackCount, trackCount > 0 {
                 Button("播放", systemImage: "play.fill", action: play)
+            } else if hasVideo {
+                Button("播放", systemImage: "play.fill", action: playVideo)
             }
             Button(work.isFavorite ? "取消收藏" : "添加收藏", systemImage: work.isFavorite ? "heart.slash" : "heart") {
                 try! database.setFavorite(work.productId, !work.isFavorite)
@@ -219,7 +224,7 @@ private struct WorkContextMenu: ViewModifier {
                     model.notices.downloadAdded(paused: offline.paused)
                 }
             }
-            Button("重新扫描", systemImage: "arrow.clockwise", action: rescan)
+            Button("重新扫描", systemImage: "arrow.clockwise") { model.rescanWork(work, database: database) }
                 .disabled(model.tasks.isBusy)
             if let removeFromCollection {
                 Button("移出分组", systemImage: "folder.badge.minus", role: .destructive, action: removeFromCollection)
@@ -246,12 +251,8 @@ private struct WorkContextMenu: ViewModifier {
         player.playWork(work.productId, database: database)
     }
 
-    private func rescan() {
-        Task {
-            await model.tasks.run("重新扫描作品", detail: work.productId) {
-                let summary = try await model.reimport(work, database: database)
-                return "作品已重新扫描：\(summary.tracksTotal) 个音轨"
-            }
-        }
+    private func playVideo() {
+        let target = try! database.reader.read { try VideoQueries.playTarget(of: work.productId, $0) }!
+        model.playVideo(target, with: video)
     }
 }

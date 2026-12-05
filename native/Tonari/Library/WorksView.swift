@@ -14,12 +14,13 @@ struct WorksView: View {
     @AppStorage(TonariServer.urlKey) private var serverAddress = ""
     @State private var works: [Work] = []
     @State private var trackCounts: [String: Int] = [:]
+    @State private var videoWorks: Set<String> = []
     @State private var remoteIds: Set<String> = []
     @State private var pickingFolder = false
     @State private var importCatalog = Catalog.dlsite
 
     var body: some View {
-        WorkCollectionView(works: works, trackCounts: trackCounts, remoteIds: remoteIds, posters: catalog == .fanza)
+        WorkCollectionView(works: works, trackCounts: trackCounts, videoWorks: videoWorks, remoteIds: remoteIds, posters: catalog == .fanza)
             .overlay { emptyState }
             .navigationTitle(catalog?.label ?? "作品")
             .navigationBarTitleDisplayMode(.inline)
@@ -35,10 +36,11 @@ struct WorksView: View {
             }
             .task {
                 await database.observe({ db in
-                    (try WorkQueries.trackCounts(db), try WorkQueries.remoteFolderIds(db))
+                    (try WorkQueries.trackCounts(db), try WorkQueries.remoteFolderIds(db), try WorkQueries.videoWorkIds(db))
                 }) {
                     trackCounts = $0.0
                     remoteIds = $0.1
+                    videoWorks = $0.2
                 }
             }
     }
@@ -186,6 +188,7 @@ struct WorksView: View {
 struct WorkCollectionView: View {
     let works: [Work]
     let trackCounts: [String: Int]
+    let videoWorks: Set<String>
     let remoteIds: Set<String>
     var posters = false
 
@@ -210,7 +213,7 @@ struct WorkCollectionView: View {
                     WorkListRow(work: work, isRemote: isRemote(work), trackCount: trackCounts[work.productId] ?? 0, shape: shape)
                 }
                 .navigationLinkIndicatorVisibility(.hidden)
-                .workContextMenu(work, trackCount: trackCounts[work.productId] ?? 0)
+                .workContextMenu(work, trackCount: trackCounts[work.productId] ?? 0, hasVideo: videoWorks.contains(work.productId))
                 .swipeActions(edge: .leading) {
                     Button(work.isFavorite ? "取消收藏" : "收藏", systemImage: work.isFavorite ? "heart.slash" : "heart") {
                         try! database.setFavorite(work.productId, !work.isFavorite)
@@ -244,7 +247,7 @@ struct WorkCollectionView: View {
     private func link(_ work: Work, @ViewBuilder label: () -> some View) -> some View {
         NavigationLink(value: Route.work(work.productId), label: label)
             .buttonStyle(.plain)
-            .workContextMenu(work, trackCount: trackCounts[work.productId] ?? 0)
+            .workContextMenu(work, trackCount: trackCounts[work.productId] ?? 0, hasVideo: videoWorks.contains(work.productId))
     }
 
     private func isRemote(_ work: Work) -> Bool {

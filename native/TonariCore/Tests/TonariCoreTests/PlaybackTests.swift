@@ -177,6 +177,57 @@ struct PlaybackStoreTests {
         ])
     }
 
+    @Test func aWorkVideoLeadsToItsWorkUnlessTheWorkIsRemoved() throws {
+        let (database, _) = try database()
+        var removed = Fixtures.work("RJ01000009")
+        removed.isRemoved = true
+        let files = [("SSIS-001", "pc1"), ("RJ01000009", "pc2")].map { work, path in
+            WorkFile(id: "\(work)|\(path).mp4", workId: work, filePath: path, relativePath: "\(path).mp4", fileName: "\(path).mp4",
+                     fileKind: "video", fileSizeBytes: 3, createdAt: .now, updatedAt: .now)
+        }
+        try database.writer.write { db in
+            try Fixtures.work("SSIS-001").insert(db)
+            try removed.insert(db)
+            for file in files { try file.insert(db) }
+        }
+        let works = try database.reader.read { db in
+            try ["pc1", "pc2", "pc3"].map { try VideoQueries.workId(ofPath: $0, db) }
+        }
+        #expect(works == ["SSIS-001", nil, nil])
+    }
+
+    /// A work's play picks up the video left midway, else starts the first
+    /// by name; one watched to its end doesn't count as midway.
+    @Test func aWorkPlaysTheVideoLeftMidwayElseTheFirst() throws {
+        let (database, store) = try database()
+        let folder = ImportedFolder(id: "f1", displayName: "AV", bookmarkBase64: "", type: "local", serverId: nil,
+                                    remotePath: "/x", catalog: .fanza, createdAt: .now, updatedAt: .now)
+        var work = Fixtures.work("SSIS-001")
+        work.importedFolderId = "f1"
+        let files = ["part2.mp4", "part10.mp4", "part1.mp4"].map { name in
+            WorkFile(id: "SSIS-001|\(name)", workId: "SSIS-001", filePath: "/x/SSIS-001/\(name)", relativePath: name,
+                     fileName: name, fileKind: "video", fileSizeBytes: 3, createdAt: .now, updatedAt: .now)
+        }
+        try database.writer.write { db in
+            try folder.insert(db)
+            try work.insert(db)
+            for file in files { try file.insert(db) }
+        }
+        let target = { try database.reader.read { try VideoQueries.playTarget(of: "SSIS-001", $0)?.fileName } }
+        #expect(try database.reader.read { try WorkQueries.videoWorkIds($0) } == ["SSIS-001"])
+        #expect(try target() == "part1.mp4")
+
+        let part10 = try #require(PlayableVideo(file: files[1], source: folder))
+        try store.recordVideo(part10, at: Fixtures.date)
+        try store.saveVideoPosition(60_000, durationMs: 600_000, of: part10, at: Fixtures.date)
+        #expect(try target() == "part10.mp4")
+
+        let part2 = try #require(PlayableVideo(file: files[0], source: folder))
+        try store.recordVideo(part2, at: Fixtures.date.addingTimeInterval(60))
+        try store.saveVideoPosition(595_000, durationMs: 600_000, of: part2, at: Fixtures.date.addingTimeInterval(60))
+        #expect(try target() == "part1.mp4")
+    }
+
     @Test func videoLibraryAddsRenamesGroupsAndRemoves() throws {
         let (database, _) = try database()
         let video = PlayableVideo(localPath: "videos/abc/clip.mp4", fileName: "clip.mp4", size: 5)

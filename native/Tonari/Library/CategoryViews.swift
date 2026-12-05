@@ -55,6 +55,7 @@ struct ShelfWorksView: View {
     @Environment(\.appDatabase) private var database
     @State private var works: [Work] = []
     @State private var trackCounts: [String: Int] = [:]
+    @State private var videoWorks: Set<String> = []
     @State private var remoteIds: Set<String> = []
 
     var body: some View {
@@ -63,7 +64,7 @@ struct ShelfWorksView: View {
                 WorkListRow(work: work, isRemote: work.importedFolderId.map(remoteIds.contains) ?? false, trackCount: trackCounts[work.productId] ?? 0)
             }
             .navigationLinkIndicatorVisibility(.hidden)
-            .workContextMenu(work, trackCount: trackCounts[work.productId] ?? 0)
+            .workContextMenu(work, trackCount: trackCounts[work.productId] ?? 0, hasVideo: videoWorks.contains(work.productId))
         }
         .listStyle(.plain)
         .overlay {
@@ -80,11 +81,12 @@ struct ShelfWorksView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await database.observe({ [shelf] db in
-                (try shelf.works(db), try WorkQueries.trackCounts(db), try WorkQueries.remoteFolderIds(db))
+                (try shelf.works(db), try WorkQueries.trackCounts(db), try WorkQueries.remoteFolderIds(db), try WorkQueries.videoWorkIds(db))
             }) {
                 works = $0.0
                 trackCounts = $0.1
                 remoteIds = $0.2
+                videoWorks = $0.3
             }
         }
     }

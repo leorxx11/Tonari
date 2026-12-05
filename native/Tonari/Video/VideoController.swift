@@ -16,6 +16,8 @@ final class VideoController: SleepTarget {
     private(set) var libraryItem: VideoItem?
     /// The picture the video shows: its own cover, else its work page's.
     private(set) var cover: String?
+    /// The library work the video belongs to, when it is one's file.
+    private(set) var workId: String?
     /// The 115 folders the video was opened from, to find it again.
     private(set) var origin: [RemoteEntry]?
     private(set) var isPlaying = false
@@ -305,13 +307,15 @@ final class VideoController: SleepTarget {
         libraryTask?.cancel()
         libraryItem = nil
         cover = nil
+        workId = nil
         let (id, path) = (video!.id, video!.path)
         libraryTask = Task { [weak self, database] in
             await database.observe({ db in
-                (try VideoItem.fetchOne(db, key: id), try VideoQueries.covers([(id, path)], db)[id])
+                (try VideoItem.fetchOne(db, key: id), try VideoQueries.covers([(id, path)], db)[id], try VideoQueries.workId(ofPath: path, db))
             }) {
                 self?.libraryItem = $0.0
                 self?.cover = $0.1
+                self?.workId = $0.2
                 self?.publishNowPlaying()
             }
         }
@@ -515,6 +519,7 @@ final class VideoController: SleepTarget {
     }
 
     private func releaseEngine() {
+        renderer?.detach()
         renderer = nil
         engine = nil
     }

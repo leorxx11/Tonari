@@ -33,12 +33,6 @@ final class NowPlaying {
         }
     }
 
-    /// Ends the video and hands the mini player back to audio, paused.
-    func closeVideo() {
-        video.close()
-        bring(.audio)
-    }
-
     /// A chobit preview is about to sound: both players pause and leave the
     /// lock screen, so leaving the app doesn't surface what they last showed.
     /// The next one to play takes it back.

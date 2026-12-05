@@ -260,6 +260,12 @@ public enum WorkQueries {
         return Dictionary(uniqueKeysWithValues: rows.map { ($0["work_id"], $0["count"]) })
     }
 
+    /// Works with a video among their files, which play from a long-press
+    /// when they have no audio tracks.
+    public static func videoWorkIds(_ db: Database) throws -> Set<String> {
+        try Set(String.fetchAll(db, sql: "SELECT DISTINCT work_id FROM work_files WHERE file_kind = 'video'"))
+    }
+
     public static func subtitledTrackIds(of productId: String, _ db: Database) throws -> Set<String> {
         try Set(String.fetchAll(db, sql: """
             SELECT DISTINCT s.track_id FROM subtitles s JOIN tracks t ON t.id = s.track_id WHERE t.work_id = ?
@@ -327,6 +333,30 @@ public enum VideoQueries {
             if let cover = item.coverPath { covers[item.id] = cover }
         }
         return covers
+    }
+
+    /// The video a work's play button plays: the one watched last while it
+    /// has a place to pick up from, else the first by path.
+    public static func playTarget(of productId: String, _ db: Database) throws -> PlayableVideo? {
+        let source = try Work.fetchOne(db, key: productId)?.importedFolderId.flatMap { try ImportedFolder.fetchOne(db, key: $0) }
+        let videos = try WorkQueries.files(of: productId).filter(Column("file_kind") == FileKind.video.rawValue).fetchAll(db)
+            .sorted { $0.relativePath.localizedStandardCompare($1.relativePath) == .orderedAscending }
+            .compactMap { PlayableVideo(file: $0, source: source) }
+        let last = try PlayHistoryEntry.filter(keys: videos.map(\.id)).order(Column("played_at").desc).fetchOne(db)
+        if let last, last.positionMs > 0,
+           !(last.durationMs.map { $0 > 0 && last.positionMs >= $0 - PlaybackStore.videoEndSlackMs } ?? false) {
+            return videos.first { $0.id == last.id }
+        }
+        return videos.first
+    }
+
+    /// The library work a video belongs to, matched by its path as `covers`
+    /// matches it.
+    public static func workId(ofPath path: String, _ db: Database) throws -> String? {
+        try String.fetchOne(db, sql: """
+            SELECT work_files.work_id FROM work_files JOIN works ON works.product_id = work_files.work_id
+            WHERE work_files.file_kind = 'video' AND work_files.file_path = ? AND works.is_removed = 0
+            """, arguments: [path])
     }
 
     /// The video library: what the user kept, `local` being the copies

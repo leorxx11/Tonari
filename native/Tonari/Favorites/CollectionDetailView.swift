@@ -14,6 +14,7 @@ struct CollectionDetailView: View {
     @State private var works: [Work] = []
     @State private var videos: [VideoItem] = []
     @State private var trackCounts: [String: Int] = [:]
+    @State private var videoWorks: Set<String> = []
     @State private var remoteIds: Set<String> = []
     @State private var kind = Kind.audio
     @AppStorage(CollectionWorkSort.preferenceKey) private var sort = CollectionWorkSort.addedAt
@@ -58,7 +59,7 @@ struct CollectionDetailView: View {
                         WorkListRow(work: work, isRemote: work.importedFolderId.map(remoteIds.contains) ?? false, trackCount: trackCounts[work.productId] ?? 0)
                     }
                     .navigationLinkIndicatorVisibility(.hidden)
-                    .workContextMenu(work, trackCount: trackCounts[work.productId] ?? 0, removeFromCollection: removal(work))
+                    .workContextMenu(work, trackCount: trackCounts[work.productId] ?? 0, hasVideo: videoWorks.contains(work.productId), removeFromCollection: removal(work))
                     .swipeActions(edge: .trailing) {
                         if let removal = removal(work) {
                             Button("移出分组", systemImage: "folder.badge.minus", role: .destructive, action: removal)
@@ -90,7 +91,8 @@ struct CollectionDetailView: View {
                     try collectionId.map { try CollectionQueries.works(in: $0, sort: sort, db) } ?? CollectionQueries.favoriteWorks(sort: sort, db),
                     try collectionId.map { try CollectionQueries.videos(in: $0, db) } ?? CollectionQueries.favoriteVideos(db),
                     try WorkQueries.trackCounts(db),
-                    try WorkQueries.remoteFolderIds(db)
+                    try WorkQueries.remoteFolderIds(db),
+                    try WorkQueries.videoWorkIds(db)
                 )
             }) {
                 title = $0.0
@@ -98,6 +100,7 @@ struct CollectionDetailView: View {
                 videos = $0.2
                 trackCounts = $0.3
                 remoteIds = $0.4
+                videoWorks = $0.5
             }
         }
     }

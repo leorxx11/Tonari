@@ -308,6 +308,7 @@ struct ChipWorksView: View {
     @Environment(\.appDatabase) private var database
     @State private var works: [Work] = []
     @State private var trackCounts: [String: Int] = [:]
+    @State private var videoWorks: Set<String> = []
     @State private var remoteIds: Set<String> = []
 
     /// FANZA's names for the chip's kind when every work found is FANZA's.
@@ -316,7 +317,7 @@ struct ChipWorksView: View {
     }
 
     var body: some View {
-        WorkCollectionView(works: works, trackCounts: trackCounts, remoteIds: remoteIds)
+        WorkCollectionView(works: works, trackCounts: trackCounts, videoWorks: videoWorks, remoteIds: remoteIds)
             .navigationTitle(chip.value)
             .navigationSubtitle("\(chip.kind.label(catalog)) · \(works.count) 部作品")
             .navigationBarTitleDisplayMode(.inline)
@@ -327,12 +328,14 @@ struct ChipWorksView: View {
                     (
                         try request.fetchAll(db).filter { chip.matches($0) },
                         try WorkQueries.trackCounts(db),
-                        try WorkQueries.remoteFolderIds(db)
+                        try WorkQueries.remoteFolderIds(db),
+                        try WorkQueries.videoWorkIds(db)
                     )
                 }) {
                     works = $0.0
                     trackCounts = $0.1
                     remoteIds = $0.2
+                    videoWorks = $0.3
                 }
             }
     }

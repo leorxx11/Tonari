@@ -15,38 +15,48 @@ struct LibraryUpdateView: View {
 
     var body: some View {
         List {
-            Section("资料补全与升级") {
-                if counts.pendingTotal > 0 || enrichment.isActive {
-                    pendingRow
-                }
-                if enrichment.isUpgrading {
-                    upgradingRow
-                } else if counts.outdatedTotal > 0 {
-                    outdatedRow
-                }
-                if !enrichment.isUpgrading && !enrichment.upgradeFailedIds.isEmpty {
-                    failedSummaryRow
-                }
-                if counts.pendingTotal == 0 && counts.outdatedTotal == 0 && !enrichment.isActive && !enrichment.isUpgrading {
-                    Label {
-                        Text("全部作品资料已是最新")
-                    } icon: {
-                        Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+            if hasMetadataWork {
+                Section("资料") {
+                    if enrichment.isActive {
+                        ProgressRow("正在补全", done: enrichment.done, total: enrichment.total)
+                    } else if counts.pendingTotal > 0 {
+                        ActionRow("补全资料", value: "\(counts.pendingTotal) 部") {
+                            Task { await enrichment.runPending(reset: true) }
+                        }
+                    }
+                    if enrichment.isUpgrading {
+                        ProgressRow("正在更新", done: enrichment.upgradeDone, total: enrichment.upgradeTotal)
+                        ActionRow(enrichment.upgradePausing ? "正在暂停…" : "暂停") { enrichment.pauseUpgrade() }
+                            .disabled(enrichment.upgradePausing)
+                    } else if counts.outdatedTotal > 0 {
+                        ActionRow(enrichment.upgradeDone > 0 ? "继续更新" : "更新到新版解析", value: "\(counts.outdatedTotal) 部") {
+                            startOutdatedUpgrade()
+                        }
+                        .disabled(model.tasks.isBusy)
+                        .contextMenu {
+                            Button("忽略剩余", systemImage: "xmark", role: .destructive) { confirmingDismiss = true }
+                        }
                     }
                 }
             }
-
+            if !enrichment.isUpgrading && !enrichment.upgradeFailedIds.isEmpty {
+                Section {
+                    NavigationLink {
+                        UpgradeFailuresView(ids: enrichment.upgradeFailedIds, retry: startOutdatedUpgrade) { confirmingDismiss = true }
+                    } label: {
+                        LabeledContent("失败", value: "\(enrichment.upgradeFailedIds.count) 部")
+                    }
+                }
+            }
             Section("统计数据") {
-                LabeledContent("上次更新") {
-                    Text(statsRefreshedAt > 0 ? Date(timeIntervalSince1970: statsRefreshedAt).formatted(.relative(presentation: .named)) : "从未")
-                }
-                Button(action: refreshAllStats) {
-                    Label("立即更新统计数据", systemImage: "chart.bar")
-                }
+                ActionRow(
+                    "更新统计数据",
+                    value: statsRefreshedAt > 0 ? Date(timeIntervalSince1970: statsRefreshedAt).formatted(.relative(presentation: .named)) : "从未",
+                    action: refreshAllStats
+                )
                 .disabled(model.tasks.isBusy || counts.enrichedTotal == 0)
             }
-
-            Section("全量刷新资料") {
+            Section("全部刷新") {
                 fullRefreshRow(.dlsite, count: counts.enrichedDLsite)
                 fullRefreshRow(.fanza, count: counts.enrichedFanza)
             }
@@ -83,114 +93,20 @@ struct LibraryUpdateView: View {
         }
     }
 
-    private var pendingRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("待补全资料").font(.body.weight(.medium))
-                    Text(breakdown(dlsite: counts.pendingDLsite, fanza: counts.pendingFanza))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button(enrichment.isActive ? "补全中…" : "立即补全") {
-                    Task { await enrichment.runPending(reset: true) }
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .disabled(enrichment.isActive)
-            }
-            if enrichment.isActive, let current = enrichment.current {
-                ProgressView(value: Double(enrichment.done), total: Double(max(enrichment.total, 1)))
-                Text("正在补全 \(current)（\(enrichment.done + 1)/\(enrichment.total)）")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-        }
-        .padding(.vertical, 2)
-    }
-
-    private var upgradingRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(enrichment.upgradePausing ? "正在暂停更新…" : "正在更新资料")
-                        .font(.body.weight(.medium))
-                    if let current = enrichment.upgradeCurrent {
-                        Text("\(current) · \(enrichment.upgradeDone)/\(enrichment.upgradeTotal)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                    }
-                }
-                Spacer()
-                Button("暂停") { enrichment.pauseUpgrade() }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .disabled(enrichment.upgradePausing)
-            }
-            ProgressView(value: Double(enrichment.upgradeDone), total: Double(max(enrichment.upgradeTotal, 1)))
-        }
-        .padding(.vertical, 2)
-    }
-
-    private var outdatedRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("待更新资料 · \(counts.outdatedTotal) 部").font(.body.weight(.medium))
-                    Text(breakdown(dlsite: counts.outdatedDLsite, fanza: counts.outdatedFanza))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button(upgradeButtonTitle) {
-                    startOutdatedUpgrade()
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .disabled(model.tasks.isBusy)
-            }
-            Button("忽略剩余项", role: .destructive) { confirmingDismiss = true }
-                .font(.caption)
-        }
-        .padding(.vertical, 2)
-    }
-
-    private var failedSummaryRow: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label("上次更新有 \(enrichment.upgradeFailedIds.count) 部失败", systemImage: "exclamationmark.triangle.fill")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.orange)
-            Text(enrichment.upgradeFailedIds.prefix(8).joined(separator: "、") + (enrichment.upgradeFailedIds.count > 8 ? " 等" : ""))
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 2)
+    /// Something to fill in or bring up to date, or under way.
+    private var hasMetadataWork: Bool {
+        counts.pendingTotal > 0 || counts.outdatedTotal > 0 || enrichment.isActive || enrichment.isUpgrading
     }
 
     private func fullRefreshRow(_ catalog: Catalog, count: Int) -> some View {
-        Button {
+        ActionRow("刷新 \(catalog.label) 资料", value: "\(count) 部") {
             if catalog == .fanza, !TonariServer.isConfigured {
                 model.notices.show("刷新 FANZA 作品前，请先在「设置 → 服务器」填写地址和 token", .failure)
                 return
             }
             confirmingCatalog = catalog
-        } label: {
-            LabeledContent {
-                Text("\(count) 部").foregroundStyle(.secondary)
-            } label: {
-                Label("刷新全部 \(catalog.label) 资料", systemImage: "arrow.triangle.2.circlepath")
-            }
         }
-        .tint(.primary)
         .disabled(count == 0 || enrichment.isUpgrading || model.tasks.isBusy)
-    }
-
-    private var upgradeButtonTitle: String {
-        if !enrichment.upgradeFailedIds.isEmpty { return "重试" }
-        return enrichment.upgradeDone > 0 ? "继续更新" : "开始更新"
     }
 
     private func startOutdatedUpgrade() {
@@ -219,11 +135,29 @@ struct LibraryUpdateView: View {
             }
         }
     }
+}
 
-    private func breakdown(dlsite: Int, fanza: Int) -> String {
-        var parts: [String] = []
-        if dlsite > 0 { parts.append("DLsite \(dlsite) 部") }
-        if fanza > 0 { parts.append("FANZA \(fanza) 部") }
-        return parts.isEmpty ? "共 0 部" : parts.joined(separator: " · ")
+/// The works the last update couldn't bring up to date: retry them, or let
+/// them be.
+private struct UpgradeFailuresView: View {
+    let ids: [String]
+    let retry: () -> Void
+    let dismiss: () -> Void
+
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(ids, id: \.self) { Text($0).monospacedDigit() }
+            }
+            Section {
+                ActionRow("重试", action: retry)
+                    .disabled(model.tasks.isBusy)
+                Button("忽略", role: .destructive) { dismiss() }
+            }
+        }
+        .navigationTitle("失败")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

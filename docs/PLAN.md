@@ -38,9 +38,9 @@
 | N13 快捷指令 | App Intents（Spotlight 不做） | ✅ 2026-10-12 |
 | N14 DLsite 增强 | 愿望单特价、已购未入库、特价通知 | 不做（评估后没必要） |
 | S1 服务端 | Go 服务骨架、鉴权、CI 部署；FANZA 接口：番号匹配、详情、评价、样片链接 | ✅ 2026-12-05，方案见 [SERVER.md](SERVER.md) |
-| N15 FANZA 番号作品 | 导入选类型、番号识别、经服务端匹配与补全、独立详情页、样片与评价；资料库分 DLsite / FANZA 两面墙、加女优 | 已实现，待验收（2026-12-05），方案见 [FANZA.md](FANZA.md) |
-| N16 FANZA 发现 | 排行（日 / 周 / 月）、新作、特价、搜索、在线作品页、女优页、树形双列心愿单；服务端加列表接口 | 已实现，待验收（2026-12-05） |
-| N17 FANZA 账号 | DMM 网页登录、收藏夹 | 待 N16，先验证登录态 |
+| N15 FANZA 番号作品 | 导入选类型、番号识别、经服务端匹配与补全、独立详情页、样片与评价；资料库分 DLsite / FANZA 两面墙、加女优 | ✅ 2026-12-05，方案见 [FANZA.md](FANZA.md) |
+| N16 FANZA 发现 | 排行（日 / 周 / 月）、新作、特价、搜索、在线作品页、女优页、树形双列心愿单；服务端加列表接口 | ✅ 2026-12-05 |
+| N17 FANZA 账号 | DMM 网页登录、收藏夹 | 不做（2026-12-05，与 DLsite 账号一样不要，心愿单本地记） |
 | S2 DLsite 迁到服务端 | 补全、发现、搜索、chobit 解析改走服务端 | 待排期 |
 
 ### 后续排期（2026-10-11）
@@ -74,7 +74,7 @@
 
 ## 5. 界面方案
 
-示意图在 `design/`，浏览器直接打开：[主页](design/home.html) · [发现](design/discover.html) · [心愿单](design/wishlist.html)（采用方案 A） · [媒体库](design/library-layouts.html) · [作品详情](design/work-detail.html) · [曲目翻页](design/track-pager.html) · [资源页](design/work-files.html) · [浏览](design/browse.html) · [收藏](design/favorites.html) · [设置](design/settings.html)（[整改](design/settings-cleanup.html)） · [迷你播放栏](design/mini-player.html) · [搜索](design/search.html) · [视频](design/video.html)（[播放页重设计](design/video-player.html)） · [离线下载进度](design/offline-progress.html)（采用全局 B、作品页 A） · [FANZA 作品详情](design/fanza-detail.html)（N15 已实现，评价无剧透折叠；播放区与出演按 [调整稿](design/fanza-detail-restyle.html) A + D）。
+示意图在 `design/`，浏览器直接打开：[主页](design/home.html) · [发现](design/discover.html) · [心愿单](design/wishlist.html)（采用方案 A） · [媒体库](design/library-layouts.html) · [作品详情](design/work-detail.html) · [曲目翻页](design/track-pager.html) · [资源页](design/work-files.html) · [浏览](design/browse.html) · [收藏](design/favorites.html) · [设置](design/settings.html)（[整改](design/settings-cleanup.html)） · [迷你播放栏](design/mini-player.html) · [搜索](design/search.html) · [视频](design/video.html)（[播放页重设计](design/video-player.html)） · [离线下载进度](design/offline-progress.html)（采用全局 B、作品页 A） · [FANZA 作品详情](design/fanza-detail.html)（N15 已实现，评价无剧透折叠；播放区与出演按 [调整稿](design/fanza-detail-restyle.html) A + D） · [做减法](design/restyle-less.html)（播放页浮层、心愿单、资料更新、媒体来源、导入菜单）。
 
 整体对标 Apple Music / iOS 26 原生组件：去卡片底色与阴影，封面直接放背景上（DLsite 原图 4:3），长按用系统 `contextMenu`。示意图之外的规则：
 
@@ -82,6 +82,7 @@
 - **不展示总时长**：115 作品导入时拿不到时长，只在播放时逐首回写，批量探测会触发风控。
 - **继续播放**按作品记（`works.last_played_track_id`），与曲目目录选择无关；曲目目录默认 `WorkTree.autoPath`，手动选择按作品记住。
 - **原文 / 译文**：详情页整页一个开关（默认译文），同时作用于标题、曲目名、简介。
+- **做减法**（2026-12-05）：不加解释性小字、徽章、描边和杂色；状态写成行尾灰色数值，要做的动作是朱红文字行（`ActionRow`），进行中是一行进度加灰色细条（`ProgressRow`）；菜单项只留名字。
 - **设置**：不用页脚说明，后果类说明放确认弹窗；不放调试信息；功能没做时不放占位入口。存储空间为 iPhone 储存空间式，简介图片缺失时原位提示「未下载」，不做在线兜底。
 - **视频**：始终全屏黑底，不做竖屏内嵌与视频画中画；看到最后 10 秒内的从头开始，不弹「从头播放」提示；后台暂停超过 10 分钟释放播放器。
 - **明确不做**：App 内悬浮字幕、右边缘左滑前进、购买、Widget / Share Extension / Live Activity、App 内 Face ID 锁（用系统的「需要面容 ID」）、备选图标、Spotlight 搜索、愿望单特价提醒、已购未入库对比。

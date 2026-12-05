@@ -34,11 +34,25 @@ struct RemoteImage<Content: View, Placeholder: View>: View {
         .task(id: url) {
             if let cached = RemoteImages.memory.object(forKey: url as NSURL) { return image = cached }
             image = nil
-            guard let loaded = await Self.load(url) else { return }
-            let bitmap = loaded.cgImage!
-            RemoteImages.memory.setObject(loaded, forKey: url as NSURL, cost: bitmap.bytesPerRow * bitmap.height)
-            image = loaded
+            image = await RemoteImages.image(url)
         }
+    }
+}
+
+enum RemoteImages {
+    static let memory = {
+        let cache = NSCache<NSURL, UIImage>()
+        cache.totalCostLimit = 150_000_000
+        return cache
+    }()
+
+    /// The image at `url`, from memory, else fetched and kept there.
+    static func image(_ url: URL) async -> UIImage? {
+        if let cached = memory.object(forKey: url as NSURL) { return cached }
+        guard let loaded = await load(url) else { return nil }
+        let bitmap = loaded.cgImage!
+        memory.setObject(loaded, forKey: url as NSURL, cost: bitmap.bytesPerRow * bitmap.height)
+        return loaded
     }
 
     /// Decoded off the main thread, ready to draw.
@@ -59,12 +73,4 @@ struct RemoteImage<Content: View, Placeholder: View>: View {
             return nil
         }
     }
-}
-
-enum RemoteImages {
-    static let memory = {
-        let cache = NSCache<NSURL, UIImage>()
-        cache.totalCostLimit = 150_000_000
-        return cache
-    }()
 }

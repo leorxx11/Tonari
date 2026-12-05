@@ -18,7 +18,6 @@ final class SourceSyncController {
         var failedIds: [String] = []
         var isRunning = false
         var isPausing = false
-        var pauseReason: String?
     }
 
     private let database: AppDatabase
@@ -136,7 +135,6 @@ final class SourceSyncController {
         guard let state = rescan, !state.isRunning, !state.remaining.isEmpty else { return }
         rescan?.isRunning = true
         rescan?.isPausing = false
-        rescan?.pauseReason = nil
         let folder = state.folder
         let batch = state.remaining
         let baseDone = state.done
@@ -180,7 +178,6 @@ final class SourceSyncController {
             rescanTask = nil
 
             if let error = result.interruptedError {
-                rescan?.pauseReason = error.localizedDescription
                 notices.show("\(error.localizedDescription)（已处理 \(newDone)/\(total)，可稍后继续）", .failure)
                 try! database.logEvent(
                     category: "import",
@@ -194,7 +191,6 @@ final class SourceSyncController {
             }
 
             if result.cancelled {
-                rescan?.pauseReason = "已暂停"
                 notices.show("已暂停重扫（已完成 \(newDone)/\(total)）", .info)
                 return
             }

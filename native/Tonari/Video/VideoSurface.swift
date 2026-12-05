@@ -52,6 +52,14 @@ final class VideoRenderer: NSObject, MTKViewDelegate, MDKMetalTarget {
         return view
     }
 
+    /// Called as the engine goes. SwiftUI keeps showing the view, and with
+    /// it this renderer, until its next update; a frame asked for meanwhile
+    /// would reach the freed (unowned) engine.
+    func detach() {
+        view?.isPaused = true
+        view?.delegate = nil
+    }
+
     nonisolated func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     nonisolated func draw(in view: MTKView) {

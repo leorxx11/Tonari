@@ -131,7 +131,7 @@ struct RemoteBrowserView: View {
         let images = shown.filter { $0.kind == .image }
         if !audio.isEmpty {
             Button {
-                player.play(files: audio, at: 0, sourceName: sourceName)
+                player.play(files: audio, at: 0, sourceName: sourceName, origin: stack)
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "play.fill")
@@ -175,14 +175,13 @@ struct RemoteBrowserView: View {
         .contextMenu {
             if let work {
                 Button("打开作品", systemImage: "music.note.list") { model.browsePath.append(Route.work(work.productId)) }
-                Button("重新扫描此作品", systemImage: "arrow.clockwise") { rescan(work) }
+                Button("重新扫描此作品", systemImage: "arrow.clockwise") { model.rescanWork(work, database: database) }
                     .disabled(model.tasks.isBusy)
             } else {
                 Section("导入「\(workId ?? entry.name)」") {
                     ForEach(Self.catalogs(first: workId.map(Catalog.of)), id: \.self) { catalog in
-                        Button { startImport(entry, catalog: catalog) } label: {
-                            Label("按 \(catalog.label) 作品导入", systemImage: catalog.systemImage)
-                            Text(workId.map { Catalog.of($0) == catalog ? "认出 \($0)" : "名字里没有\(catalog.idName)" } ?? "找里面带\(catalog.idName)的文件夹")
+                        Button("按 \(catalog.label) 作品导入", systemImage: catalog.systemImage) {
+                            startImport(entry, catalog: catalog)
                         }
                         .disabled(model.tasks.isBusy || workId.map { Catalog.of($0) != catalog } == true)
                     }
@@ -191,23 +190,17 @@ struct RemoteBrowserView: View {
         }
     }
 
-    /// The current folder's imports, with how many works each would find
-    /// one level down; a folder that is itself a work offers its catalog.
+    /// The current folder's imports, each with how many works it finds one
+    /// level down; a folder that is itself a work offers its catalog.
     @ViewBuilder private var currentFolderImports: some View {
         let own = Catalog.anyId(current.name)
         let ids = entries.filter(\.isFolder).compactMap { Catalog.anyId($0.name) }
         let counts = Dictionary(grouping: ids, by: Catalog.of)
         Section("导入「\(own ?? current.name)」") {
             ForEach(Self.catalogs(first: own.map(Catalog.of) ?? counts.max { $0.value.count < $1.value.count }?.key), id: \.self) { catalog in
-                Button { startImport(current, catalog: catalog) } label: {
-                    Label("按 \(catalog.label) 作品导入", systemImage: catalog.systemImage)
-                    if let own {
-                        Text(Catalog.of(own) == catalog ? "认出 \(own)" : "名字里没有\(catalog.idName)")
-                    } else if let found = counts[catalog] {
-                        Text("\(found.count) 个\(catalog.idName)文件夹，已导入 \(found.count { imported[$0] != nil }) 个")
-                    } else {
-                        Text("这一层没有\(catalog.idName)文件夹，会再找下一层")
-                    }
+                let found = own == nil ? counts[catalog].map { "（\($0.count)）" } : nil
+                Button("按 \(catalog.label) 作品导入\(found ?? "")", systemImage: catalog.systemImage) {
+                    startImport(current, catalog: catalog)
                 }
                 .disabled(own.map { Catalog.of($0) != catalog } == true)
             }
@@ -219,14 +212,6 @@ struct RemoteBrowserView: View {
         first.map { lead in [lead] + Catalog.allCases.filter { $0 != lead } } ?? Catalog.allCases
     }
 
-    private func rescan(_ work: Work) {
-        Task {
-            await model.tasks.run("重新扫描作品", detail: work.productId) {
-                let summary = try await model.reimport(work, database: database)
-                return "作品已重新扫描：\(summary.tracksTotal) 个音轨"
-            }
-        }
-    }
 
     @ViewBuilder private func fileRow(_ entry: RemoteEntry, audio: [RemoteEntry], images: [RemoteEntry]) -> some View {
         let (icon, tint) = fileIcon(entry.kind.rawValue)
@@ -235,7 +220,7 @@ struct RemoteBrowserView: View {
         case .audio:
             let playing = player.currentFile?.id == entry.id
             Button {
-                player.play(files: audio, at: audio.firstIndex(of: entry)!, sourceName: sourceName)
+                player.play(files: audio, at: audio.firstIndex(of: entry)!, sourceName: sourceName, origin: stack)
             } label: {
                 FileRow(icon: playing ? "waveform" : icon, tint: tint, title: entry.name, detail: playing ? "正在播放 · \(size)" : size)
             }

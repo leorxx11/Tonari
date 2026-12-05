@@ -225,6 +225,14 @@ final class AppModel {
         tab = .library
     }
 
+    /// Shows a folder in 浏览, with the folders above it to go back through.
+    func openFolder(_ path: [RemoteEntry]) {
+        showingSettings = false
+        showingPlayer = false
+        browsePath = NavigationPath(path.indices.map { Route.remoteFolder(Array(path.prefix($0 + 1))) })
+        tab = .browse
+    }
+
     func openMessages() {
         showingPlayer = false
         settingsPath = NavigationPath([Route.messages])

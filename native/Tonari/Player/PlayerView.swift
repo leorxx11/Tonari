@@ -207,6 +207,12 @@ struct PlayerView: View {
                     model.openWork(work.productId)
                 }
             }
+            if let origin = player.origin {
+                Button("查看所在文件夹", systemImage: "folder") {
+                    dismiss()
+                    model.openFolder(origin)
+                }
+            }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.body.weight(.semibold))

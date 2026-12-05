@@ -84,6 +84,11 @@ struct ScannerAndImportTests {
         #expect(Set(scan.works.map(\.productId)) == ["SSIS-001", "START-190"])
         #expect(scan.unrecognizedDirs.map { URL(filePath: $0).lastPathComponent } == ["[社团] 作品A RJ01000001"])
         #expect(scan.works.first { $0.productId == "SSIS-001" }!.files(.video).map(\.fileName) == ["ssis-001.mp4"])
+
+        let summary = try AppDatabase.inMemory().applyScanResult(scan, sourceFolderId: "f1")
+        #expect(summary.videosTotal == 2 && summary.tracksTotal == 0)
+        #expect(summary.contentText == "2 个视频")
+        #expect(summary.resultText.hasPrefix("导入完成：新增 2，已有 0 跳过，共 2 个视频。"))
     }
 
     @Test func importWritesSnapshotAndRescanKeepsProgress() throws {

@@ -17,6 +17,7 @@ struct FanzaWorkDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var work: Work?
     @State private var videos: [WorkFile] = []
+    @State private var playTarget: String?
     @State private var source: ImportedFolder?
     /// Play history of the work's videos by their playable id.
     @State private var history: [String: PlayHistoryEntry] = [:]
@@ -92,6 +93,7 @@ struct FanzaWorkDetailView: View {
     private struct Snapshot: Sendable {
         let work: Work?
         let videos: [WorkFile]
+        let playTarget: String?
         let source: ImportedFolder?
         let history: [String: PlayHistoryEntry]
         let fileCount: Int
@@ -105,7 +107,7 @@ struct FanzaWorkDetailView: View {
                 .sorted { $0.relativePath.localizedStandardCompare($1.relativePath) == .orderedAscending }
             let ids = videos.compactMap { PlayableVideo(file: $0, source: source)?.id }
             return Snapshot(
-                work: work, videos: videos, source: source,
+                work: work, videos: videos, playTarget: try VideoQueries.playTarget(of: productId, db)?.id, source: source,
                 history: Dictionary(uniqueKeysWithValues: try PlayHistoryEntry.filter(keys: ids).fetchAll(db).map { ($0.id, $0) }),
                 fileCount: try WorkQueries.tracks(of: productId).fetchCount(db) + WorkQueries.files(of: productId).fetchCount(db)
             )
@@ -115,6 +117,7 @@ struct FanzaWorkDetailView: View {
     private func apply(_ snapshot: Snapshot) {
         work = snapshot.work
         videos = snapshot.videos
+        playTarget = snapshot.playTarget
         source = snapshot.source
         history = snapshot.history
         fileCount = snapshot.fileCount
@@ -123,12 +126,13 @@ struct FanzaWorkDetailView: View {
 
     // MARK: - Jacket, title, rating
 
-    /// The whole jacket, then the sample images, all at FANZA's 3:2.
+    /// The whole jacket, then the sample images, all filling a frame of
+    /// the jacket's shape.
     private func cover(_ work: Work) -> some View {
         let images = work.sampleImageLocalPaths
         return TabView(selection: $coverIndex) {
             ForEach(Array(images.enumerated()), id: \.offset) { index, path in
-                LocalImage(path: path, contentMode: .fit)
+                LocalImage(path: path, contentMode: .fill)
                     .matchedTransitionSource(id: path, in: galleryZoom)
                     .onTapGesture {
                         gallery = GallerySelection(images: images.map(GalleryImage.local), index: index) { coverIndex = $0 }
@@ -137,7 +141,7 @@ struct FanzaWorkDetailView: View {
             }
         }
         .tabViewStyle(.page(indexDisplayMode: images.count > 1 ? .always : .never))
-        .aspectRatio(3 / 2, contentMode: .fit)
+        .aspectRatio(FanzaGallery.frameRatio(images.first.flatMap(ThumbnailCache.shared.pixelSize)), contentMode: .fit)
         .background {
             if images.isEmpty { CoverPlaceholder(seed: work.productId) } else { Color(.secondarySystemBackground) }
         }
@@ -193,16 +197,13 @@ struct FanzaWorkDetailView: View {
     /// play the first, the preview beside it, then which file that is and
     /// the way to every file.
     private func playArea(_ work: Work) -> some View {
-        let videos = localVideos
-        let last = videos.filter { $0.entry != nil }.max { $0.entry!.playedAt < $1.entry!.playedAt }
-        let resume = last.flatMap { $0.resumeMs == nil ? nil : $0 }
-        let target = resume ?? videos.first
+        let target = localVideos.first { $0.id == playTarget }
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
                 Button {
                     play(target!)
                 } label: {
-                    Label(resume.map { "继续播放 · \(Formatting.trackTime(ms: $0.resumeMs!))" } ?? "播放", systemImage: "play.fill")
+                    Label(target?.resumeMs.map { "继续播放 · \(Formatting.trackTime(ms: $0))" } ?? "播放", systemImage: "play.fill")
                         .font(.headline)
                         .lineLimit(1)
                         .foregroundStyle(Color(.systemBackground))
@@ -367,5 +368,16 @@ struct FanzaWorkDetailView: View {
                 return done
             }
         }
+    }
+}
+
+/// FANZA's pictures come in many shapes (jackets from 4:3 to 16:10, the odd
+/// upright one; samples at 3:2, 16:9 or upright), so the gallery frame takes
+/// the jacket's and every picture fills it; the full-screen gallery shows
+/// them whole.
+enum FanzaGallery {
+    static func frameRatio(_ jacket: CGSize?) -> CGFloat {
+        guard let jacket else { return 3 / 2 }
+        return min(max(jacket.width / jacket.height, 4 / 3), 16 / 9)
     }
 }

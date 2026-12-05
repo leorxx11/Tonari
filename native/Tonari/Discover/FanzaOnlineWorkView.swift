@@ -22,6 +22,7 @@ struct FanzaOnlineWorkView: View {
     @State private var owned = false
     @State private var wanted = false
     @State private var loadingSample = false
+    @State private var jacketSize: CGSize?
     @Namespace private var galleryZoom
 
     var body: some View {
@@ -137,16 +138,25 @@ struct FanzaOnlineWorkView: View {
         .refreshable { await load() }
     }
 
-    /// The whole jacket, then the sample images, at FANZA's 3:2.
+    /// The whole jacket, then the sample images, filling a frame of the
+    /// jacket's shape as on the library page.
     private func gallery(_ work: Work) -> some View {
         let urls = work.sampleImageUrls.compactMap(URL.init(string:))
         return TabView {
             ForEach(urls, id: \.self) { url in
-                RemoteImage(url: url) { $0.resizable().scaledToFit() } placeholder: { ProgressView() }
+                RemoteImage(url: url) { image in
+                    Color.clear.overlay { image.resizable().scaledToFill() }.clipped()
+                } placeholder: {
+                    ProgressView()
+                }
             }
         }
         .tabViewStyle(.page(indexDisplayMode: urls.count > 1 ? .always : .never))
-        .aspectRatio(3 / 2, contentMode: .fit)
+        .aspectRatio(FanzaGallery.frameRatio(jacketSize), contentMode: .fit)
+        .task(id: urls.first) {
+            guard let jacket = urls.first else { return }
+            jacketSize = await RemoteImages.image(jacket)?.size
+        }
         .background(Color(.secondarySystemBackground))
         .clipShape(.rect(cornerRadius: 10))
     }

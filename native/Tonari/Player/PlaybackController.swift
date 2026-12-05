@@ -94,6 +94,9 @@ final class PlaybackController: SleepTarget {
         if case .work(let queue) = queue { queue.tracks[index] } else { nil }
     }
 
+    /// The 浏览 folders the files were opened from, to find them again.
+    private(set) var origin: [RemoteEntry]?
+
     var currentFile: RemoteEntry? {
         if case .files(let files, _) = queue { files[index] } else { nil }
     }
@@ -179,20 +182,23 @@ final class PlaybackController: SleepTarget {
         savePosition()
         if work?.productId != workQueue.work.productId { access(workQueue.source) }
         queue = .work(workQueue)
+        origin = nil
         self.index = index
         startCurrent(from: positionMs)
         MediaSuggestions.workStarted(workQueue.work, database: database)
     }
 
-    func play(files: [RemoteEntry], at index: Int, sourceName: String) {
+    func play(files: [RemoteEntry], at index: Int, sourceName: String, origin: [RemoteEntry]? = nil) {
         willPlay?()
         if currentFile?.id == files[index].id {
+            if let origin { self.origin = origin }
             if !isPlaying { play() }
             return
         }
         savePosition()
         access(nil)
         queue = .files(files, sourceName: sourceName)
+        self.origin = origin
         self.index = index
         startCurrent()
     }

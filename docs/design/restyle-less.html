@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>做减法：播放页、心愿单、资料更新、媒体来源、导入菜单</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+<style>
+:root{--surface-0:#f5f5f4;--surface-2:#fff;--border:rgba(0,0,0,.1);--text-primary:#1a1a19;--text-secondary:#5f5e5a;--text-muted:#888780;
+--phone:#f2f2f7;--cellbg:#fff;--phone-text:#111;--phone-sub:#8a8a8e;--sep:rgba(60,60,67,.18);--seal:#e0493f;--menu:rgba(250,250,252,.97)}
+@media (prefers-color-scheme:dark){:root{--surface-0:#161615;--surface-2:#2c2c2a;--border:rgba(255,255,255,.1);--text-primary:#f1efe8;--text-secondary:#b4b2a9;--text-muted:#888780;
+--phone:#000;--cellbg:#1c1c1e;--phone-text:#f5f5f7;--phone-sub:#8e8e93;--sep:rgba(84,84,88,.6);--seal:#ff5a4f;--menu:rgba(44,44,46,.97)}}
+body{margin:0;padding:24px 16px;background:var(--surface-0);color:var(--text-primary);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans",sans-serif}
+main{max-width:1240px;margin:0 auto}
+h1{font-size:18px;font-weight:600;margin:0 0 4px}
+h2{font-size:15px;font-weight:600;margin:32px 0 6px}
+.meta{font-size:13px;color:var(--text-secondary);margin:0 0 16px;line-height:1.65}
+.card{background:var(--surface-2);border:0.5px solid var(--border);border-radius:16px;padding:16px 18px;margin-bottom:10px}
+.card p,.card li{font-size:13px;color:var(--text-secondary);line-height:1.7;margin:0}
+.card ul{margin:0;padding-left:20px}
+.card b{color:var(--text-primary);font-weight:600}
+.cut{color:var(--text-muted);text-decoration:line-through}
+.phones{display:flex;gap:28px;flex-wrap:wrap;margin-top:12px;align-items:flex-start}
+.shot{display:flex;flex-direction:column}
+.label{font-size:13px;font-weight:600;margin-bottom:12px}
+.phone{position:relative;width:375px;height:600px;border-radius:44px 44px 18px 18px;background:var(--phone);color:var(--phone-text);overflow:hidden;box-shadow:0 0 0 8px #1d1d1f,0 10px 30px rgba(0,0,0,.18);font-size:17px}
+.phone.dark{background:#000;color:#fff}
+.caption{font-size:12px;color:var(--text-muted);margin-top:14px;width:375px;line-height:1.6}
+.caption b{color:var(--text-secondary);font-weight:600}
+.status{height:50px;display:flex;justify-content:space-between;align-items:center;padding:0 30px;font-size:15px;font-weight:600}
+.nav{display:flex;align-items:center;justify-content:center;position:relative;height:44px;margin:0 16px 8px}
+.nav b{font-size:17px;font-weight:600}
+.nav .l{position:absolute;left:0;font-size:22px}
+.nav .r{position:absolute;right:0;font-size:16px}
+.sec{margin:0 16px 22px}
+.sh{font-size:13px;color:var(--phone-sub);margin:0 16px 6px;text-transform:none}
+.group{background:var(--cellbg);border-radius:12px;overflow:hidden}
+.cell{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 16px;position:relative}
+.cell+.cell:before{content:"";position:absolute;left:16px;right:0;top:0;border-top:0.5px solid var(--sep)}
+.cell .t{flex:1}
+.cell .v{color:var(--phone-sub)}
+.cell .chev{color:var(--phone-sub);font-size:15px}
+.cell i.ic{font-size:20px;color:var(--phone-sub);width:24px;text-align:center}
+.btn{color:var(--seal)}
+.pbar{height:3px;border-radius:2px;background:var(--sep);overflow:hidden;margin:0 16px 10px}
+.pbar i{display:block;height:100%;background:var(--phone-sub)}
+.small{font-size:15px}
+/* video */
+.video{position:absolute;inset:0;background:linear-gradient(160deg,#3a3f4e,#191b22)}
+.hud{position:absolute;left:50%;transform:translateX(-50%);background:rgba(60,60,64,.55);backdrop-filter:blur(20px);border-radius:22px;color:#fff;padding:10px 18px;text-align:center;box-shadow:0 0 0 .5px rgba(255,255,255,.15)}
+.hud b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.hud span{color:rgba(255,255,255,.55);font-size:15px;font-variant-numeric:tabular-nums}
+.gauge{width:120px;height:3px;border-radius:2px;background:rgba(255,255,255,.25);margin:8px auto 2px;position:relative}
+.gauge i{position:absolute;left:0;top:0;bottom:0;width:50%;background:#fff;border-radius:2px}
+.line{position:absolute;left:20px;right:20px;bottom:24px;height:3px;border-radius:2px;background:rgba(255,255,255,.25)}
+.line i{display:block;height:100%;width:42%;background:#fff;border-radius:2px}
+/* wishlist */
+.wl{position:relative;margin:0 12px}
+.trunk{position:absolute;left:50%;top:0;bottom:0;width:.5px;background:var(--sep)}
+.col{position:absolute;width:calc(50% - 14px)}
+.col.l{left:0;text-align:right}
+.col.r{right:0}
+.cov{border-radius:8px;background:linear-gradient(135deg,#d8c3bd,#9c7f7a);position:relative}
+.cov.land{aspect-ratio:4/3}
+.cov.post{aspect-ratio:1032/1468;width:70%;display:inline-block;background:linear-gradient(165deg,#f3dad2,#c3928a)}
+.col.l .cov.post{margin-left:auto}
+.ttl{font-size:13px;font-weight:600;margin-top:6px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.owned{opacity:.45}
+.tick{position:absolute;right:6px;top:6px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.45);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center}
+.wlh{display:flex;justify-content:space-around;font-size:13px;color:var(--phone-sub);margin:0 12px 10px}
+/* menu */
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.18)}
+.menu{position:absolute;left:30px;width:280px;background:var(--menu);border-radius:22px;box-shadow:0 10px 40px rgba(0,0,0,.25);overflow:hidden;font-size:16px}
+.menu .hd{padding:10px 16px 6px;font-size:13px;color:var(--phone-sub)}
+.menu .it{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:0.5px solid var(--sep)}
+.menu .it:first-of-type{border-top:0}
+.menu .it i{font-size:20px;width:22px;text-align:center}
+.menu .it .tx{flex:1}
+.menu .it .tx span{display:block;font-size:13px;color:var(--phone-sub)}
+.menu .it.off{opacity:.35}
+</style>
+</head>
+<body><main>
+<h1>做减法</h1>
+<p class="meta">2026-12-05 待确认 · 375pt 原尺寸，示例数据。原则：少就是多。功能、结构和手势都不动，只删掉多余的颜色、描边、角标和说明小字；颜色只有黑白灰，加印章朱红一个强调色，朱红只用在马上要发生的操作上；状态用灰色写在行尾，不另起一行小字。</p>
+
+<div class="card">
+<p><b>统一的改法</b></p>
+<ul>
+<li>删掉黄、浅蓝、浅红、粉、绿、橙这些颜色，以及描边胶囊和彩色进度。</li>
+<li>每行只有一个标题。数量、时间、进度这类状态放在行尾，用灰色值显示，不再在标题下面另起一行说明小字。</li>
+<li>操作就是一行可以点的按钮（朱红字），不在行里再塞一个带边框的小按钮。</li>
+<li>能靠位置和标题说明白的，不写解释。必须解释的，放进确认弹窗。</li>
+</ul>
+</div>
+
+<h2>一、视频播放页的浮层</h2>
+<div class="phones">
+<div class="shot">
+<div class="label">长按倍速</div>
+<div class="phone dark"><div class="video"></div>
+  <div class="hud" style="top:70px"><b>2.0×</b><div class="gauge"><i></i></div></div>
+</div>
+<div class="caption"><b>只留数字加一条白色细条</b>。去掉：<span class="cut">黄色快进图标</span>、<span class="cut">「倍速」两个字</span>、<span class="cut">两端的 1x / 3x</span>、<span class="cut">中间刻度</span>、<span class="cut">黄色进度和圆点</span>。</div>
+</div>
+<div class="shot">
+<div class="label">拖动跳转</div>
+<div class="phone dark"><div class="video"></div>
+  <div class="hud" style="bottom:110px"><b>1:02:15</b> <span>/ 2:30:19</span><div style="font-size:14px;color:rgba(255,255,255,.7);margin-top:3px;font-variant-numeric:tabular-nums">+3:20</div></div>
+  <div class="line"><i></i></div>
+</div>
+<div class="caption"><b>目标时间加上差值，白和灰两种</b>。去掉：<span class="cut">浅蓝色的差值</span>、<span class="cut">「上滑取消跳转」提示</span>。手势不变，上滑照样能取消。</div>
+</div>
+<div class="shot">
+<div class="label">上滑取消</div>
+<div class="phone dark"><div class="video"></div>
+  <div class="hud" style="bottom:110px;font-size:16px;font-weight:600"><i class="ti ti-arrow-up"></i> 松手取消</div>
+  <div class="line"><i style="width:30%"></i></div>
+</div>
+<div class="caption"><b>同一种玻璃胶囊，只换文字</b>。去掉：<span class="cut">红色底色</span>、<span class="cut">红色描边</span>、<span class="cut">浅红色文字</span>。</div>
+</div>
+</div>
+
+<h2>二、心愿单</h2>
+<div class="phones">
+<div class="shot">
+<div class="label">保留两列时间线，只留封面和标题</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span></span></div>
+  <div class="nav"><i class="ti ti-chevron-left l"></i><b>心愿单</b><span class="r btn">清除已入库</span></div>
+  <div class="wlh"><span>DLsite</span><span>FANZA</span></div>
+  <div class="wl" style="height:470px">
+    <div class="trunk"></div>
+    <div class="col l" style="top:0"><div class="cov land"></div><div class="ttl">示例音声作品标题，标题可以占两行</div></div>
+    <div class="col r" style="top:44px"><div class="cov post"></div><div class="ttl">示例 FANZA 作品标题</div></div>
+    <div class="col l owned" style="top:170px"><div class="cov land"><span class="tick"><i class="ti ti-check"></i></span></div><div class="ttl">已入库的作品变淡，右上角一个对勾</div></div>
+    <div class="col r" style="top:270px"><div class="cov post"></div><div class="ttl">另一部 FANZA 作品</div></div>
+  </div>
+</div>
+<div class="caption"><b>保留左右交错、按时间往下长的结构</b>，中线改成一条细灰线。去掉：<span class="cut">树枝和圆点（粉 / 绿）</span>、<span class="cut">顶上的粉色爱心和数量</span>、<span class="cut">封面上的编号角标</span>、<span class="cut">绿色「已入库」胶囊</span>、<span class="cut">标题下面的社团和加入时间</span>。已入库的整张变淡，加一个黑底白勾。</div>
+</div>
+</div>
+
+<h2>三、资料更新</h2>
+<div class="phones">
+<div class="shot">
+<div class="label">闲着时</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span></span></div>
+  <div class="nav"><i class="ti ti-chevron-left l"></i><b>资料更新</b></div>
+  <div class="sh">资料</div>
+  <div class="sec"><div class="group">
+    <div class="cell"><span class="t btn">补全资料</span><span class="v">12 部</span></div>
+    <div class="cell"><span class="t btn">更新到新版解析</span><span class="v">8 部</span></div>
+  </div></div>
+  <div class="sh">统计数据</div>
+  <div class="sec"><div class="group">
+    <div class="cell"><span class="t btn">更新统计数据</span><span class="v">3 天前</span></div>
+  </div></div>
+  <div class="sh">全部刷新</div>
+  <div class="sec"><div class="group">
+    <div class="cell"><span class="t btn">刷新 DLsite 资料</span><span class="v">326 部</span></div>
+    <div class="cell"><span class="t btn">刷新 FANZA 资料</span><span class="v">48 部</span></div>
+  </div></div>
+</div>
+<div class="caption"><b>每件事一行</b>，标题就是按钮（朱红），部数和时间写在行尾。没有要补全、要升级的作品时，那一行直接不出现，整组都没有就不显示这一组。去掉：<span class="cut">「DLsite 12 部 · FANZA 3 部」小字</span>、<span class="cut">行内带边框的小按钮</span>、<span class="cut">绿色「全部已是最新」</span>。「忽略剩余项」挪进这一行的长按菜单。</div>
+</div>
+<div class="shot">
+<div class="label">正在更新 / 有失败</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span></span></div>
+  <div class="nav"><i class="ti ti-chevron-left l"></i><b>资料更新</b></div>
+  <div class="sh">资料</div>
+  <div class="sec"><div class="group">
+    <div class="cell"><span class="t">正在更新</span><span class="v" style="font-variant-numeric:tabular-nums">3 / 8</span></div>
+    <div class="pbar"><i style="width:38%"></i></div>
+    <div class="cell"><span class="t btn">暂停</span></div>
+  </div></div>
+  <div class="sec"><div class="group">
+    <div class="cell"><span class="t">失败</span><span class="v">2 部</span><i class="ti ti-chevron-right chev"></i></div>
+  </div></div>
+</div>
+<div class="caption"><b>进度是一行加一条灰色细条</b>，暂停、继续是下面单独一行按钮。失败的写成一行「失败 2 部 ›」，点进去看是哪几部、重试或忽略。去掉：<span class="cut">橙色警告和失败编号长串</span>、<span class="cut">「正在补全 RJxxxx（3/12）」小字</span>。</div>
+</div>
+</div>
+
+<h2>四、媒体来源</h2>
+<div class="phones">
+<div class="shot">
+<div class="label">列表</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span></span></div>
+  <div class="nav"><i class="ti ti-chevron-left l"></i><b>媒体来源</b><span class="r btn">全部检查</span></div>
+  <div class="sec"><div class="group">
+    <div class="cell"><i class="ti ti-cloud ic"></i><span class="t">115 · ASMR</span><span class="v">126</span></div>
+    <div class="cell"><i class="ti ti-cloud ic"></i><span class="t">WebDAV · AV</span><span class="v">48</span></div>
+    <div class="cell"><i class="ti ti-folder ic"></i><span class="t">本机 · 下载</span><span class="v">5</span></div>
+  </div></div>
+</div>
+<div class="caption"><b>一行：图标、名字、作品数</b>。长按弹菜单（检查新增 / 重扫全部作品文件 / 删除来源），左滑删除；点按不做事（菜单按钮按下即弹、没有长按震动，故改用系统长按菜单）。去掉：<span class="cut">名字下面的说明小字</span>、<span class="cut">行尾的 ⋯ 圆钮</span>、<span class="cut">蓝色的右滑「检查新增」</span>。</div>
+</div>
+<div class="shot">
+<div class="label">重扫进行中 / 已暂停</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span></span></div>
+  <div class="nav"><i class="ti ti-chevron-left l"></i><b>媒体来源</b><span class="r btn">全部检查</span></div>
+  <div class="sh">正在重扫</div>
+  <div class="sec"><div class="group">
+    <div class="cell"><span class="t">115 · ASMR</span><span class="v" style="font-variant-numeric:tabular-nums">23 / 126</span></div>
+    <div class="pbar"><i style="width:18%"></i></div>
+    <div class="cell"><span class="t btn">继续</span></div>
+    <div class="cell"><span class="t" style="color:var(--seal)">取消重扫</span></div>
+  </div></div>
+</div>
+<div class="caption"><b>和资料更新同一个样子</b>：一行进度加细条，下面是按钮行（运行中是「暂停」，暂停后是「继续」「取消重扫」）。去掉：<span class="cut">橙色「已暂停」</span>、<span class="cut">并排的带边框小按钮</span>。暂停原因只在弹出的提示里说。</div>
+</div>
+</div>
+
+<h2>五、导入菜单（前几轮我加的）</h2>
+<div class="phones">
+<div class="shot">
+<div class="label">文件夹长按</div>
+<div class="phone">
+  <div class="dim"></div>
+  <div class="menu" style="top:120px">
+    <div class="hd">导入「ABCD-123」</div>
+    <div class="it"><i class="ti ti-movie"></i><span class="tx">按 FANZA 作品导入</span></div>
+    <div class="it off"><i class="ti ti-headphones"></i><span class="tx">按 DLsite 作品导入</span></div>
+  </div>
+  <div class="menu" style="top:330px">
+    <div class="hd">从「文件」导入</div>
+    <div class="it"><i class="ti ti-headphones"></i><span class="tx">DLsite 作品</span></div>
+    <div class="it"><i class="ti ti-movie"></i><span class="tx">FANZA 作品</span></div>
+    <div class="it"><i class="ti ti-video"></i><span class="tx">视频</span></div>
+  </div>
+</div>
+<div class="caption"><b>菜单项只留名字</b>：认出编号的那一种照旧排第一、另一种灰掉，标题里已经写着编号，不用再解释。去掉：<span class="cut">「认出 ABCD-123」「名字里没有 RJ 编号」「找里面带…的文件夹」「选文件夹，认…」「选视频文件，可多选…」</span>。工具栏「导入此文件夹」只留数量，写成「按 DLsite 作品导入（2）」。</div>
+</div>
+</div>
+
+</main></body>
+</html>

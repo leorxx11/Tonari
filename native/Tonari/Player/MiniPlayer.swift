@@ -149,14 +149,16 @@ private struct AudioMiniPlayer: View {
         if let work = player.work {
             Button("查看作品", systemImage: "info.circle") { model.openWork(work.productId) }
         }
+        if let origin = player.origin {
+            Button("查看所在文件夹", systemImage: "folder") { model.openFolder(origin) }
+        }
     }
 }
 
 /// The video in front: a 16:9 frame, title and play; long-press to set
-/// the sleep timer or speed, or to end the video.
+/// the sleep timer or speed, or find the video's work or folder.
 private struct VideoMiniPlayer: View {
     @Environment(VideoController.self) private var video
-    @Environment(NowPlaying.self) private var nowPlaying
     @Environment(AppModel.self) private var model
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
     @State private var showingSleep = false
@@ -193,7 +195,12 @@ private struct VideoMiniPlayer: View {
                 Label("播放速度 · \(video.rate.formatted())x", systemImage: "gauge.with.dots.needle.67percent")
             }
             .pickerStyle(.menu)
-            Button("结束播放", systemImage: "xmark", role: .destructive) { nowPlaying.closeVideo() }
+            if let workId = video.workId {
+                Button("查看作品", systemImage: "info.circle") { model.openWork(workId) }
+            }
+            if let origin = video.origin {
+                Button("查看所在文件夹", systemImage: "folder") { model.openFolder(origin) }
+            }
         } preview: {
             MiniPlayerPreview(title: video.title, detail: video.sourceName) {
                 VideoThumbnail(coverPath: video.cover, seed: video.video?.id)

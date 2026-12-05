@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 import UIKit
 
@@ -93,12 +94,16 @@ final class ThumbnailCache {
     /// Bumped when images on disk are replaced, so views reload them.
     private(set) var generation = 0
     @ObservationIgnored private var keys: Set<String> = []
+    @ObservationIgnored private var sizes: [String: CGSize] = [:]
 
     /// Drops cached thumbnails of files under `prefix`, e.g. `images/RJ01234567/`.
     func evict(prefix: String) {
         for key in keys where key.hasPrefix(prefix) {
             cache.removeObject(forKey: key as NSString)
             keys.remove(key)
+        }
+        for path in sizes.keys where path.hasPrefix(prefix) {
+            sizes[path] = nil
         }
         generation += 1
     }
@@ -107,6 +112,19 @@ final class ThumbnailCache {
     /// size decodes, e.g. the library thumbnail on the way into a detail page.
     func anySize(path: String?) -> UIImage? {
         path.flatMap { cache.object(forKey: $0 as NSString) }
+    }
+
+    /// Pixel size of an image under Documents, read from its header alone.
+    func pixelSize(path: String) -> CGSize? {
+        if let size = sizes[path] { return size }
+        let url = URL.documentsDirectory.appending(path: path)
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int else { return nil }
+        let size = CGSize(width: width, height: height)
+        sizes[path] = size
+        return size
     }
 
     func fitted(path: String, width: CGFloat, scale: CGFloat) async -> UIImage? {
