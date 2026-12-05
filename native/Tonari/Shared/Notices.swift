@@ -52,17 +52,19 @@ struct NoticeBanner: View {
     }
 }
 
-/// Hosts the banner in a window of its own above sheets and full-screen
-/// players, which cover anything drawn in the main window. Touches outside
-/// the banner fall through to the app.
+/// Hosts the banner, and the alerts of failed playback, in a window of its
+/// own above sheets and full-screen players, which cover anything drawn in
+/// the main window: UIKit refuses an alert from a view something is already
+/// presented over, and the refused one blocks every later sheet there.
+/// Touches outside the banner and alerts fall through to the app.
 final class NoticeWindow: UIWindow {
     private static var shared: NoticeWindow?
 
-    static func install(_ notices: Notices) {
+    static func install(_ notices: Notices, player: PlaybackController, video: VideoController) {
         guard shared == nil else { return }
         let window = NoticeWindow(windowScene: UIApplication.shared.connectedScenes.first as! UIWindowScene)
         window.windowLevel = .alert
-        let host = UIHostingController(rootView: NoticeHost(notices: notices))
+        let host = UIHostingController(rootView: NoticeHost(notices: notices, player: player, video: video))
         host.view.backgroundColor = .clear
         window.rootViewController = host
         window.isHidden = false
@@ -77,12 +79,31 @@ final class NoticeWindow: UIWindow {
 
 private struct NoticeHost: View {
     let notices: Notices
+    let player: PlaybackController
+    let video: VideoController
     @AppStorage(Appearance.preferenceKey) private var appearance = Appearance.system
 
     var body: some View {
         Color.clear
             .overlay(alignment: .top) {
                 NoticeBanner(notices: notices).animation(.snappy, value: notices.current)
+            }
+            .alert(
+                "无法播放视频",
+                isPresented: Binding(get: { video.errorMessage != nil }, set: { if !$0 { video.errorMessage = nil } })
+            ) {
+                if video.offersTranscode {
+                    Button("播放转码版") { video.setTranscode(true) }
+                    Button("取消", role: .cancel) {}
+                }
+            } message: {
+                Text(video.offersTranscode ? "\(video.errorMessage ?? "")\n可以改播 115 的转码版，画质和音质会低一些。" : video.errorMessage ?? "")
+            }
+            .alert(
+                "无法播放",
+                isPresented: Binding(get: { player.errorMessage != nil }, set: { if !$0 { player.errorMessage = nil } })
+            ) {} message: {
+                Text(player.errorMessage ?? "")
             }
             .preferredColorScheme(appearance.colorScheme)
     }

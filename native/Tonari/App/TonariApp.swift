@@ -107,7 +107,6 @@ struct RootView: View {
     @Environment(PlaybackController.self) private var player
     @Environment(VideoController.self) private var video
     @Environment(NowPlaying.self) private var nowPlaying
-    @Environment(\.appDatabase) private var database
     @Namespace private var playerTransition
 
     var body: some View {
@@ -134,7 +133,7 @@ struct RootView: View {
             }
         }
         .background { SubtitlePiPHost(pip: player.pip).frame(width: 1, height: 1) }
-        .onAppear { NoticeWindow.install(model.notices) }
+        .onAppear { NoticeWindow.install(model.notices, player: player, video: video) }
         .tabBarMinimizeBehavior(.onScrollDown)
         .tabViewBottomAccessory(isEnabled: nowPlaying.front == .video ? video.hasCurrent : player.hasCurrent) {
             MiniPlayer().matchedTransitionSource(id: "player", in: playerTransition)
@@ -145,41 +144,43 @@ struct RootView: View {
         .fullScreenCover(isPresented: $model.showingVideo) {
             VideoPlayerView().navigationTransition(.zoom(sourceID: "player", in: playerTransition))
         }
-        .alert(
-            "无法播放视频",
-            isPresented: Binding(get: { video.errorMessage != nil }, set: { if !$0 { video.errorMessage = nil } })
-        ) {
-            if video.offersTranscode {
-                Button("播放转码版") { video.setTranscode(true) }
-                Button("取消", role: .cancel) {}
-            }
-        } message: {
-            Text(video.offersTranscode ? "\(video.errorMessage ?? "")\n可以改播 115 的转码版，画质和音质会低一些。" : video.errorMessage ?? "")
-        }
-        .alert(
-            "无法播放",
-            isPresented: Binding(get: { player.errorMessage != nil }, set: { if !$0 { player.errorMessage = nil } })
-        ) {} message: {
-            Text(player.errorMessage ?? "")
-        }
-        .sheet(item: $model.collectionPicker) { CollectionPickerSheet(member: $0) }
+        .modifier(WorkPrompts(isActive: !model.showingSettings))
         .sheet(isPresented: $model.showingSettings) {
-            SettingsView().sheet(isPresented: $model.showingDLsiteLogin) { DLsiteLoginSheet() }
+            SettingsView()
+                .sheet(isPresented: $model.showingDLsiteLogin) { DLsiteLoginSheet() }
+                .modifier(WorkPrompts(isActive: true))
         }
         .sheet(isPresented: Binding(
             get: { model.showingDLsiteLogin && !model.showingSettings },
             set: { model.showingDLsiteLogin = $0 }
         )) { DLsiteLoginSheet() }
-        .alert(
-            "从媒体库移除",
-            isPresented: Binding(get: { model.removingWork != nil }, set: { if !$0 { model.removingWork = nil } })
-        ) {
-            Button("取消", role: .cancel) {}
-            Button("移除", role: .destructive) {
-                try! database.removeWork(model.removingWork!.productId)
+    }
+}
+
+/// Adding a work to a group and removing it, asked from work pages and
+/// lists. The settings sheet shows those too (its offline downloads open
+/// work pages), and a sheet or alert only comes up from what's on top, so
+/// while it's showing it asks instead of the root.
+private struct WorkPrompts: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.appDatabase) private var database
+    let isActive: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: Binding(get: { isActive ? model.collectionPicker : nil }, set: { model.collectionPicker = $0 })) {
+                CollectionPickerSheet(member: $0)
             }
-        } message: {
-            Text("将清除该作品在 App 内的快照（音轨、文件、字幕），云盘/本地的原文件不受影响。重新导入可找回。")
-        }
+            .alert(
+                "从媒体库移除",
+                isPresented: Binding(get: { isActive && model.removingWork != nil }, set: { if !$0 { model.removingWork = nil } })
+            ) {
+                Button("取消", role: .cancel) {}
+                Button("移除", role: .destructive) {
+                    try! database.removeWork(model.removingWork!.productId)
+                }
+            } message: {
+                Text("将清除该作品在 App 内的快照（音轨、文件、字幕），云盘/本地的原文件不受影响。重新导入可找回。")
+            }
     }
 }
