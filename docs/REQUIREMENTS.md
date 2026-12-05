@@ -103,7 +103,7 @@ iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单
 
 远程作品与本地作品一样有 RJ 卡片、元数据和曲目列表，远程目录结构按「根目录 → RJ 子目录」处理。
 
-- **115 网盘**：TV 端二维码扫码登录拿 Cookie（115 OpenAPI 已对个人开发者关停）。请求串行、间隔不少于 1.2 秒，子文件夹不预读内容，以免触发风控。播放时把签名直链和请求头（登录 Cookie、防盗链 Cookie、Referer）直接交给播放器，不经本地代理。音频直链在过期前 2 分钟重取，播放中出错或卡住时重取一次。
+- **115 网盘**：TV 端二维码扫码登录拿 Cookie（115 OpenAPI 已对个人开发者关停）。请求串行、间隔不少于 1.2 秒，子文件夹不预读内容，以免触发风控。播放时把签名直链和请求头（登录 Cookie、防盗链 Cookie、Referer）直接交给播放器，不经本地代理。音频直链在过期前 2 分钟重取，播放中出错或卡住时重取一次。视频播放中断开（链接过期，或拖动时读取失败、被播放器当成播到结尾，离片尾 10 秒以外的「结束」都算断开）时，重取直链从原位置接着播；重开后一分钟内又断才停下提示「播放中断」。
 - **Google 云端硬盘**：iOS OAuth 客户端，系统网页登录（`ASWebAuthenticationSession` + PKCE，无 client secret），只申请 `drive.readonly`；Google 项目是「正式版、未验证」，登录页有未验证警告，项目终身 100 个用户上限。Keychain 只存 refresh token，access token（1 小时）放内存，提前 5 分钟刷新。目录按文件夹 id 列，根目录是「我的云端硬盘」，快捷方式按目标处理，Google 文档等原生文件不显示。播放用 `files/<id>?alt=media` 加 `Authorization: Bearer` 头直连，链接随 token 过期，复用音频过期重取。国内需要代理，连不上时提示检查网络或代理。暂不支持离线下载。
 - **百度网盘**：开放平台应用（个人使用），设备码登录：显示授权码和二维码，「在本机授权」用 App 内浏览器打开带授权码的百度授权页，或另一台设备扫码，轮询到授权后把 access / refresh token 存 Keychain；access token 30 天，到期前一天用 refresh token 换新（会换发新 refresh token）。AppKey / SecretKey 不进仓库，放 gitignore 的 `Secrets.xcconfig`，经 Info.plist 读取，缺失时提示没有配置密钥。目录按路径列（`xpan/file?method=list`），文件按 fs_id 记录（改名移动不变）。播放先用 `filemetas` 取 dlink，带 access token 发 HEAD 不跟随跳转拿到 CDN 直链交给播放器；百度 CDN 签名绑定请求 dlink 时的 User-Agent，所以所有请求和播放器都用 `pan.baidu.com`。链接 8 小时有效，复用音频过期重取。速度受账号会员等级限速。退出登录时一并清掉 App 内浏览器的网站数据，否则下次授权页会以原账号自动通过，换不了账号。暂不支持离线下载。
 - **WebDAV**：标准 PROPFIND，只支持 Basic 认证，密码存 Keychain；文件 URL 加 `Authorization` 头直连播放，链接不过期。http 服务器依赖 ATS 例外（`NSAllowsArbitraryLoads`）。

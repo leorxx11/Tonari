@@ -61,8 +61,8 @@ final class VideoController: SleepTarget {
     @ObservationIgnored private var expiresAt: Date?
     /// The imported folder a `folder` video plays from, held open meanwhile.
     @ObservationIgnored private var scopedFolder: URL?
-    /// A video gets one fresh link after failing mid-play.
-    @ObservationIgnored private var retried = false
+    /// When the stream was last reopened after breaking off.
+    @ObservationIgnored private var reopenedAt: Date?
     @ObservationIgnored private var pausedByUser = true
     @ObservationIgnored private var seekingUntil: Date?
     @ObservationIgnored private var lastSave = Date.distantPast
@@ -112,7 +112,7 @@ final class VideoController: SleepTarget {
         positionMs = resume
         durationMs = 0
         videoSize = nil
-        retried = false
+        reopenedAt = nil
         usesTranscode = Self.transcodedVideos.contains(video.id)
         DiagnosticLog.shared.write("video", "play", ["file": video.fileName, "source": video.sourceKind, "resumeMs": resume])
         load(from: resume, andPlay: true)
@@ -166,7 +166,7 @@ final class VideoController: SleepTarget {
         var remembered = Self.transcodedVideos
         if on { remembered.insert(video!.id) } else { remembered.remove(video!.id) }
         UserDefaults.standard.set(Array(remembered), forKey: Self.transcodedKey)
-        retried = false
+        reopenedAt = nil
         DiagnosticLog.shared.write("video", "transcode", ["on": on])
         load(from: positionMs, andPlay: !pausedByUser)
     }
@@ -407,20 +407,30 @@ final class VideoController: SleepTarget {
         }
         isBuffering = !isLoading && !status.contains(.end) && (status.contains(.buffering) || status.contains(.stalled))
         if added.contains(.end) {
-            DiagnosticLog.shared.write("video", "end", ["positionMs": positionMs, "engineMs": engine?.positionMs ?? -1, "durationMs": durationMs])
+            let engineMs = Int(engine?.positionMs ?? 0)
+            DiagnosticLog.shared.write("video", "end", ["positionMs": positionMs, "engineMs": engineMs, "durationMs": durationMs])
+            // A read that fails during a seek reaches mdk as the end of the file.
+            guard engineMs >= durationMs - PlaybackStore.videoEndSlackMs else { return reopen("end") }
             positionMs = durationMs
             saveProgress()
             if sleep.trackCompleted() { pause() }
             pausedByUser = true
         } else if added.contains(.invalid), !isLoading {
             // Mid-play failure: most likely the 115 link expired.
-            DiagnosticLog.shared.write("video", "invalid", ["retried": retried, "positionMs": positionMs])
-            if !retried {
-                retried = true
-                load(from: positionMs, andPlay: true)
-            } else {
-                Task { await fail(VideoError.interrupted) }
-            }
+            reopen("invalid")
+        }
+    }
+
+    /// Picks up where the stream broke off; opening fetches a new link.
+    /// Breaking off again within a minute means reopening does not help.
+    private func reopen(_ cause: String) {
+        let again = reopenedAt.map { Date.now.timeIntervalSince($0) < 60 } ?? false
+        DiagnosticLog.shared.write("video", "interrupted", ["cause": cause, "again": again, "positionMs": positionMs])
+        if again {
+            Task { await fail(VideoError.interrupted) }
+        } else {
+            reopenedAt = .now
+            load(from: positionMs, andPlay: !pausedByUser)
         }
     }
 
