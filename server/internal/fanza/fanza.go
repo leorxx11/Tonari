@@ -3,7 +3,9 @@ package fanza
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -223,7 +225,7 @@ func (c *Client) Work(ctx context.Context, cid string) (*Work, error) {
 		CID:             p.ID,
 		Number:          p.MakerContentID,
 		Title:           p.Title,
-		Description:     p.Description,
+		Description:     plainText(p.Description),
 		Exclusive:       p.IsExclusiveDelivery,
 		ContentType:     contentTypes[p.ContentType],
 		DeliveryStartAt: p.DeliveryStartDate.UTC(),
@@ -335,4 +337,17 @@ func orEmpty[T any](s []T) []T {
 		return []T{}
 	}
 	return s
+}
+
+var (
+	lineBreak  = regexp.MustCompile(`(?i)[ \t]*<br\s*/?>[ \t]*`)
+	blankLines = regexp.MustCompile(`\n{3,}`)
+)
+
+// plainText turns a FANZA description, which breaks lines with <br> tags and
+// pads paragraphs with runs of them, into text with at most one blank line
+// between paragraphs.
+func plainText(description string) string {
+	text := lineBreak.ReplaceAllString(description, "\n")
+	return strings.TrimSpace(blankLines.ReplaceAllString(text, "\n\n"))
 }

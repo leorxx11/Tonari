@@ -52,7 +52,7 @@ FANZA 前端发布频繁（2026-12-03 取到的构建就是当天打的），Gra
 
 | FANZA | works 列 |
 |---|---|
-| title / description | title / description_html（纯文本） |
+| title / description | title / description_html。FANZA 原文用 `<br>` 换行、常一连十几个；服务端转成换行、连续空行压成一行，接口给纯文本 |
 | makerReleasedAt（商品发售日） | release_date |
 | actresses 名字 | voice_actors |
 | maker | circle_id / circle_name |

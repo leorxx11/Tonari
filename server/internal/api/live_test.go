@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/leorxx11/Tonari/server/internal/fanza"
@@ -59,6 +60,13 @@ func TestLive(t *testing.T) {
 		if !ok {
 			t.Errorf("work ssis00001: %s missing", field)
 		}
+	}
+
+	// FANZA breaks description lines with <br>; the API gives plain text.
+	var broken fanza.Work
+	get("/v1/fanza/works/mida00359", &broken)
+	if strings.Contains(broken.Description, "<br") || !strings.Contains(broken.Description, "\n") {
+		t.Errorf("work mida00359 description: %q", broken.Description)
 	}
 
 	var reviews fanza.ReviewPage

@@ -47,7 +47,7 @@ S1 的 FANZA 接口：
 | 接口 | 说明 |
 |---|---|
 | `GET /v1/fanza/match?number=SSIS-001` | 番号匹配，返回 `candidates`：全部命中的作品（cid、品番、标题、正封、配信开始日、女优名），配信开始日新的在前；空数组表示没有数字版。番号不分大小写，格式不对返回 400 |
-| `GET /v1/fanza/works/{cid}` | 作品详情，字段见 FANZA.md 第 4 节：`releaseStatus` 为 `preOrder`（配信前）/ `new`（新作）/ null，`contentType` 为 `2d` / `vr`，`rating.distribution` 依次是 1–5 星的人数，`hasSampleMovie` 表示有没有样片 |
+| `GET /v1/fanza/works/{cid}` | 作品详情，字段见 FANZA.md 第 4 节；`description` 是纯文本（原文的 `<br>` 转成换行，连续空行压成一行）；`releaseStatus` 为 `preOrder`（配信前）/ `new`（新作）/ null，`contentType` 为 `2d` / `vr`，`rating.distribution` 依次是 1–5 星的人数，`hasSampleMovie` 表示有没有样片 |
 | `GET /v1/fanza/works/{cid}/reviews?sort=&page=` | 评价列表，每页 10 条，`hasMore` 表示还有下一页；`sort` 取 `helpful`（默认）/ `newest` / `rating`，`page` 从 1 开始 |
 | `GET /v1/fanza/works/{cid}/sample` | 样片 mp4 链接 `url`，带签名，每次现取；没有样片时返回 404 |
 
