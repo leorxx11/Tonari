@@ -144,6 +144,32 @@ public actor MetadataEnrichment {
         return failed
     }
 
+    /// `refreshMetadata` over every enriched work of `catalog`; a work whose
+    /// image addresses changed, as FANZA's did when its main image became
+    /// the poster, fetches its images again. Returns how many failed.
+    public func refreshAllMetadata(of catalog: Catalog, onProgress: @Sendable (Int, Int) -> Void) async -> Int {
+        let works = try! await database.reader.read { db in
+            try Work.filter(Column("is_removed") == false && Column("scraped_at") != nil)
+                .filter(catalog: catalog).order(Column("product_id")).fetchAll(db)
+        }
+        var failed = 0
+        for (index, work) in works.enumerated() {
+            onProgress(index, works.count)
+            do {
+                try await refreshMetadata(work.productId)
+                let refreshed = try await row(work.productId)!
+                if refreshed.mainImageUrl != work.mainImageUrl || refreshed.sampleImageUrls != work.sampleImageUrls {
+                    try await refreshImages(work.productId)
+                }
+            } catch {
+                failed += 1
+                DiagnosticLog.shared.write("metadata", "metadata_refresh_failed", ["productId": work.productId, "error": "\(error)"])
+            }
+        }
+        onProgress(works.count, works.count)
+        return failed
+    }
+
     // MARK: - Internals
 
     func serially(_ body: @escaping @Sendable () async throws -> Void) async throws {

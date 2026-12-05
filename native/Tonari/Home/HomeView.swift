@@ -103,7 +103,7 @@ struct HomeView: View {
                 if case .video(let progress) = resume {
                     // On the card already, so not again in the row.
                     watching.progress.removeAll { $0.id == progress.id }
-                    resumeCover = try VideoItem.fetchOne(db, key: progress.id)?.coverPath
+                    resumeCover = try VideoQueries.covers([(progress.id, progress.video.path)], db)[progress.id]
                 }
                 return Content(
                     resume: resume,

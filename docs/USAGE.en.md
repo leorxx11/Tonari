@@ -6,7 +6,7 @@ The app's interface is in Chinese; labels are quoted as they appear in the app, 
 
 ## Which folder to import
 
-Pick a folder in the Files app after choosing the kind of works it holds: DLsite 作品 (DLsite works) are found by RJ number, FANZA 作品 (FANZA works) by product code (see FANZA works and the server below). Later rescans of the folder use the kind chosen most recently.
+Tap ＋ in the 资料库 (Library) tab, then 从「文件」导入 (Import from Files), and choose what to pick in the Files app: DLsite 作品 (DLsite works) takes a folder and finds works by RJ number, FANZA 作品 (FANZA works) takes a folder and finds them by product code (see FANZA works and the server below), and 视频 (Videos) takes video files for the video library. Later rescans of the folder use the kind chosen most recently.
 
 A DLsite work's folder name needs `RJ` plus 6–8 digits anywhere in it, in any letter case, for example `RJ01234567 Title` or `[Circle] RJ01234567`.
 
@@ -36,7 +36,7 @@ ASMR/  ← pick this to import 3 works
     └── RJ01234569 Title/
 ```
 
-Folders on 115, Google Drive, Baidu Netdisk and WebDAV follow the same rules: open the folder in the 浏览 (Browse) tab, tap 导入此文件夹 (Import This Folder), then 按 DLsite 导入 (Import as DLsite) or 按 FANZA 导入 (Import as FANZA). Works already in the library are skipped, so after adding new works to a folder, just import it again.
+Folders on 115, Google Drive, Baidu Netdisk and WebDAV follow the same rules: in the 浏览 (Browse) tab, long-press a folder and choose 按 DLsite 作品导入 (Import as DLsite works) or 按 FANZA 作品导入 (Import as FANZA works); a folder whose name carries a number lists its kind first. Or open the folder and tap 导入此文件夹 (Import This Folder) at the top right, whose menu says how many RJ and product-code folders this level holds. Long-press a single video to add it to the video library (加入视频库). Works already in the library are skipped, so after adding new works to a folder, just import it again; long-press an imported work's folder to rescan it (重新扫描此作品).
 
 To sign out of 115, Google Drive or Baidu Netdisk, swipe left on it or long-press it in the 浏览 (Browse) tab and tap 退出登录 (Sign Out), or sign out from its page under 设置 → 网盘 (Settings → Cloud Drives).
 

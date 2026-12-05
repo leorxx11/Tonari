@@ -304,6 +304,31 @@ public enum WorkQueries {
 }
 
 public enum VideoQueries {
+    /// The picture each video shows: the cover picked for it in the video
+    /// library, else the cover of the library work it belongs to, matched
+    /// by its path as `recordVideo` matches it. Videos with neither are
+    /// left out, for the default cover.
+    public static func covers(_ videos: [(id: String, path: String?)], _ db: Database) throws -> [String: String] {
+        var covers: [String: String] = [:]
+        let paths = videos.compactMap(\.path)
+        if !paths.isEmpty {
+            let files = try Row.fetchAll(db, sql: """
+                SELECT file_path, work_id FROM work_files
+                WHERE file_kind = 'video' AND file_path IN (\(databaseQuestionMarks(count: paths.count)))
+                """, arguments: StatementArguments(paths))
+            let works = try Work.filter(keys: Set(files.map { $0["work_id"] as String })).filter(Column("is_removed") == false).fetchAll(db)
+            let coverOfWork = Dictionary(uniqueKeysWithValues: works.compactMap { work in work.pageCoverPath.map { (work.productId, $0) } })
+            let byPath = Dictionary(files.compactMap { file in coverOfWork[file["work_id"]].map { (file["file_path"] as String, $0) } }) { first, _ in first }
+            for video in videos {
+                if let cover = video.path.flatMap({ byPath[$0] }) { covers[video.id] = cover }
+            }
+        }
+        for item in try VideoItem.filter(keys: videos.map(\.id)).fetchAll(db) {
+            if let cover = item.coverPath { covers[item.id] = cover }
+        }
+        return covers
+    }
+
     /// The video library: what the user kept, `local` being the copies
     /// imported from Files and `remote` the 115 ones.
     public static func library(sort: VideoSort, source: SourceFilter) -> QueryInterfaceRequest<VideoItem> {
@@ -315,5 +340,13 @@ public enum VideoQueries {
         case .remote: request = request.filter(kind != "local")
         }
         return request.order(sort.ordering, Column("id"))
+    }
+}
+
+extension Work {
+    /// The picture the work's page opens with: a FANZA work's whole jacket,
+    /// the first of its gallery, else the main image.
+    public var pageCoverPath: String? {
+        Catalog.of(productId) == .fanza ? sampleImageLocalPaths.first : mainImageLocalPath
     }
 }

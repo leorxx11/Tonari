@@ -163,7 +163,7 @@ private struct VideoMiniPlayer: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            VideoThumbnail(coverPath: video.libraryItem?.coverPath, seed: video.video?.id, cornerRadius: 5)
+            VideoThumbnail(coverPath: video.cover, seed: video.video?.id, cornerRadius: 5)
                 .frame(width: 48)
             VStack(alignment: .leading, spacing: 1) {
                 Text(video.title).font(.subheadline.weight(.medium)).lineLimit(1)
@@ -196,7 +196,7 @@ private struct VideoMiniPlayer: View {
             Button("结束播放", systemImage: "xmark", role: .destructive) { nowPlaying.closeVideo() }
         } preview: {
             MiniPlayerPreview(title: video.title, detail: video.sourceName) {
-                VideoThumbnail(coverPath: video.libraryItem?.coverPath, seed: video.video?.id)
+                VideoThumbnail(coverPath: video.cover, seed: video.video?.id)
                     .frame(width: 80)
             }
         }

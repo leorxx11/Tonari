@@ -53,18 +53,17 @@ struct LibraryView: View {
             .toolbar {
                 DownloadsToolbarButton()
                 Menu("添加", systemImage: "plus") {
-                    LocalFolderImportMenu { catalog in
+                    LocalImportMenu { catalog in
                         importCatalog = catalog
                         importingVideos = false
+                        importing = true
+                    } pickVideos: {
+                        importingVideos = true
                         importing = true
                     }
                     Button("从 115 导入", systemImage: "icloud.and.arrow.down") { model.openP115() }
                     Button("从 Google 云端硬盘导入", systemImage: "cloud") { model.openGDrive() }
                     Button("从百度网盘导入", systemImage: "externaldrive.badge.icloud") { model.openBaidu() }
-                    Button("从「文件」导入视频", systemImage: "film") {
-                        importingVideos = true
-                        importing = true
-                    }
                 }
                 .disabled(model.tasks.isBusy)
             }
@@ -295,35 +294,56 @@ struct CollageCover: View {
 }
 
 
-/// 导入本地文件夹, asking first which catalog its works belong to; FANZA
-/// needs the server set, which `pick` is only called once it is.
-struct LocalFolderImportMenu<MenuLabel: View>: View {
+/// 从「文件」导入: works of a catalog from a folder and, where `pickVideos`
+/// is given, loose videos into the video library. FANZA needs the server
+/// set, which `pickFolder` is only called once it is.
+struct LocalImportMenu<MenuLabel: View>: View {
     @Environment(AppModel.self) private var model
-    let pick: (Catalog) -> Void
+    let pickFolder: (Catalog) -> Void
+    var pickVideos: (() -> Void)?
     @ViewBuilder let label: () -> MenuLabel
 
     var body: some View {
         Menu {
-            Button { choose(.dlsite) } label: {
-                Text("DLsite 作品")
-                Text("文件夹名含 RJ 编号")
+            ForEach(Catalog.allCases, id: \.self) { catalog in
+                Button { if model.canImport(catalog) { pickFolder(catalog) } } label: {
+                    Label("\(catalog.label) 作品", systemImage: catalog.systemImage)
+                    Text("选文件夹，认\(catalog.idName)")
+                }
             }
-            Button { choose(.fanza) } label: {
-                Text("FANZA 作品")
-                Text("文件夹名含番号，如 SSIS-001")
+            if let pickVideos {
+                Button(action: pickVideos) {
+                    Label("视频", systemImage: "film")
+                    Text("选视频文件，可多选，加入视频库")
+                }
             }
         } label: {
             label()
         }
     }
+}
 
-    private func choose(_ catalog: Catalog) {
-        if model.canImport(catalog) { pick(catalog) }
+extension LocalImportMenu where MenuLabel == Label<Text, Image> {
+    init(pickFolder: @escaping (Catalog) -> Void, pickVideos: (() -> Void)? = nil) {
+        self.init(pickFolder: pickFolder, pickVideos: pickVideos) { Label("从「文件」导入", systemImage: "iphone") }
     }
 }
 
-extension LocalFolderImportMenu where MenuLabel == Label<Text, Image> {
-    init(pick: @escaping (Catalog) -> Void) {
-        self.init(pick: pick) { Label("导入本地文件夹", systemImage: "folder.badge.plus") }
+extension Catalog {
+    /// The library row's symbol.
+    var systemImage: String {
+        switch self {
+        case .dlsite: "headphones"
+        case .fanza: "film.stack"
+        }
+    }
+
+    /// What a folder name carries for this catalog, written to follow
+    /// Chinese text directly: `RJ` takes the space before it.
+    var idName: String {
+        switch self {
+        case .dlsite: " RJ 编号"
+        case .fanza: "番号"
+        }
     }
 }

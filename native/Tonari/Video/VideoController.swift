@@ -14,6 +14,8 @@ final class VideoController: SleepTarget {
     /// The library row for the current video, when it has one: custom
     /// title, cover, favorite.
     private(set) var libraryItem: VideoItem?
+    /// The picture the video shows: its own cover, else its work page's.
+    private(set) var cover: String?
     /// The 115 folders the video was opened from, to find it again.
     private(set) var origin: [RemoteEntry]?
     private(set) var isPlaying = false
@@ -283,14 +285,19 @@ final class VideoController: SleepTarget {
         scopedFolder = nil
     }
 
-    /// Follows the library row, so renames and new covers show at once.
+    /// Follows the library row and the cover, so renames and new covers
+    /// show at once.
     private func observeLibrary() {
         libraryTask?.cancel()
         libraryItem = nil
-        let id = video!.id
+        cover = nil
+        let (id, path) = (video!.id, video!.path)
         libraryTask = Task { [weak self, database] in
-            await database.observe({ db in try VideoItem.fetchOne(db, key: id) }) {
-                self?.libraryItem = $0
+            await database.observe({ db in
+                (try VideoItem.fetchOne(db, key: id), try VideoQueries.covers([(id, path)], db)[id])
+            }) {
+                self?.libraryItem = $0.0
+                self?.cover = $0.1
                 self?.publishNowPlaying()
             }
         }
@@ -524,7 +531,7 @@ final class VideoController: SleepTarget {
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(rate) : 0,
             MPNowPlayingInfoPropertyDefaultPlaybackRate: Double(rate),
         ]
-        let cover = libraryItem?.coverPath ?? UserDefaults.standard.string(forKey: VideoThumbnail.defaultCoverKey)
+        let cover = cover ?? UserDefaults.standard.string(forKey: VideoThumbnail.defaultCoverKey)
         if let cover, let artwork, artwork.path == cover {
             info[MPMediaItemPropertyArtwork] = artwork.artwork
         } else if let cover {

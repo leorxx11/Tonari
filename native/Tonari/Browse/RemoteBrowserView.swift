@@ -18,7 +18,6 @@ struct RemoteBrowserView: View {
     @State private var loaded = false
     @State private var loading = false
     @State private var error: Error?
-    @State private var confirmingImport = false
     @State private var imported: [String: Work] = [:]
     /// Ids of this folder's videos that are in the video library.
     @State private var keptVideos: Set<String> = []
@@ -68,7 +67,7 @@ struct RemoteBrowserView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 sortMenu
                 // Kept out of the list, where it was easy to hit by accident.
-                Button("导入此文件夹", systemImage: "square.and.arrow.down") { confirmingImport = true }
+                Menu("导入此文件夹", systemImage: "square.and.arrow.down") { currentFolderImports }
                     .disabled(!loaded || model.tasks.isBusy)
                 if stack.count > 1 {
                     Button("回到浏览首页", systemImage: "house") {
@@ -76,17 +75,6 @@ struct RemoteBrowserView: View {
                     }
                 }
             }
-        }
-        .alert("导入到媒体库", isPresented: $confirmingImport) {
-            ForEach(Catalog.allCases, id: \.self) { catalog in
-                Button("按 \(catalog.label) 导入") { startImport(current, catalog: catalog) }
-            }
-            Button("取消", role: .cancel) {}
-        } message: {
-            let ids = entries.filter(\.isFolder).compactMap { Catalog.anyId($0.name) }
-            let rj = ids.count { Catalog.of($0) == .dlsite }
-            let progress = ids.isEmpty ? "" : "这里有 \(rj) 个 RJ 文件夹、\(ids.count - rj) 个番号文件夹，已导入 \(ids.count { imported[$0] != nil }) 个。\n"
-            Text("扫描「\(current.name)」下的作品并导入媒体库？DLsite 认 RJ 编号，FANZA 认番号。\n\(progress)导入在后台进行，可以继续浏览。")
         }
         .sheet(item: $subtitlePreview) { SubtitlePreviewSheet(source: $0) }
         .sheet(item: $textPreview) { TextPreviewSheet(file: $0) }
@@ -187,13 +175,55 @@ struct RemoteBrowserView: View {
         .contextMenu {
             if let work {
                 Button("打开作品", systemImage: "music.note.list") { model.browsePath.append(Route.work(work.productId)) }
+                Button("重新扫描此作品", systemImage: "arrow.clockwise") { rescan(work) }
+                    .disabled(model.tasks.isBusy)
+            } else {
+                Section("导入「\(workId ?? entry.name)」") {
+                    ForEach(Self.catalogs(first: workId.map(Catalog.of)), id: \.self) { catalog in
+                        Button { startImport(entry, catalog: catalog) } label: {
+                            Label("按 \(catalog.label) 作品导入", systemImage: catalog.systemImage)
+                            Text(workId.map { Catalog.of($0) == catalog ? "认出 \($0)" : "名字里没有\(catalog.idName)" } ?? "找里面带\(catalog.idName)的文件夹")
+                        }
+                        .disabled(model.tasks.isBusy || workId.map { Catalog.of($0) != catalog } == true)
+                    }
+                }
             }
         }
-        .swipeActions(edge: .trailing) {
-            if let workId, work == nil {
-                Button("导入", systemImage: "square.and.arrow.down") { startImport(entry, catalog: Catalog.of(workId)) }
-                    .tint(.blue)
-                    .disabled(model.tasks.isBusy)
+    }
+
+    /// The current folder's imports, with how many works each would find
+    /// one level down; a folder that is itself a work offers its catalog.
+    @ViewBuilder private var currentFolderImports: some View {
+        let own = Catalog.anyId(current.name)
+        let ids = entries.filter(\.isFolder).compactMap { Catalog.anyId($0.name) }
+        let counts = Dictionary(grouping: ids, by: Catalog.of)
+        Section("导入「\(own ?? current.name)」") {
+            ForEach(Self.catalogs(first: own.map(Catalog.of) ?? counts.max { $0.value.count < $1.value.count }?.key), id: \.self) { catalog in
+                Button { startImport(current, catalog: catalog) } label: {
+                    Label("按 \(catalog.label) 作品导入", systemImage: catalog.systemImage)
+                    if let own {
+                        Text(Catalog.of(own) == catalog ? "认出 \(own)" : "名字里没有\(catalog.idName)")
+                    } else if let found = counts[catalog] {
+                        Text("\(found.count) 个\(catalog.idName)文件夹，已导入 \(found.count { imported[$0] != nil }) 个")
+                    } else {
+                        Text("这一层没有\(catalog.idName)文件夹，会再找下一层")
+                    }
+                }
+                .disabled(own.map { Catalog.of($0) != catalog } == true)
+            }
+        }
+    }
+
+    /// `first` leads, the other follows.
+    private static func catalogs(first: Catalog?) -> [Catalog] {
+        first.map { lead in [lead] + Catalog.allCases.filter { $0 != lead } } ?? Catalog.allCases
+    }
+
+    private func rescan(_ work: Work) {
+        Task {
+            await model.tasks.run("重新扫描作品", detail: work.productId) {
+                let summary = try await model.reimport(work, database: database)
+                return "作品已重新扫描：\(summary.tracksTotal) 个音轨"
             }
         }
     }
@@ -243,6 +273,7 @@ struct RemoteBrowserView: View {
             }
             .tint(.primary)
             .contextMenu {
+                Button("播放", systemImage: "play") { model.playVideo(playable, origin: stack, with: video) }
                 if kept {
                     Button("移出视频库", systemImage: "minus.circle") { try! database.removeVideo(playable.id) }
                 } else {

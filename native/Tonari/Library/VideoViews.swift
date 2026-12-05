@@ -198,11 +198,7 @@ nonisolated struct ContinueWatching: Sendable {
 
     static func fetch(_ db: Database) throws -> ContinueWatching {
         let progress = try PlaybackStore.continueWatching(limit: 12, db)
-        let rows = try VideoItem.filter(keys: progress.map(\.id)).fetchAll(db)
-        return ContinueWatching(
-            progress: progress,
-            covers: Dictionary(uniqueKeysWithValues: rows.compactMap { row in row.coverPath.map { (row.id, $0) } })
-        )
+        return ContinueWatching(progress: progress, covers: try VideoQueries.covers(progress.map { ($0.id, $0.video.path) }, db))
     }
 }
 

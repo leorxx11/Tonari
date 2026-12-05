@@ -16,13 +16,12 @@ nonisolated struct RecentItem: Identifiable, Sendable {
         let entries = try CollectionQueries.recentlyPlayed(limit: limit, db)
         let works = try Work.filter(keys: entries.compactMap(\.workId)).filter(Column("is_removed") == false).fetchAll(db)
         let worksById = Dictionary(uniqueKeysWithValues: works.map { ($0.productId, $0) })
-        let videos = try VideoItem.filter(keys: entries.map(\.id)).fetchAll(db)
-        let coversById = Dictionary(uniqueKeysWithValues: videos.map { ($0.id, $0.coverPath) })
+        let covers = try VideoQueries.covers(entries.filter { $0.kind == "video" }.map { ($0.id, $0.path) }, db)
         return try entries.map { entry in
             if entry.kind == "work", let work = entry.workId.flatMap({ worksById[$0] }) {
                 RecentItem(entry: entry, coverPath: work.mainImageLocalPath, workId: work.productId, trackNumber: try HomeQueries.trackNumber(of: work, db))
             } else {
-                RecentItem(entry: entry, coverPath: coversById[entry.id] ?? nil, workId: nil, trackNumber: nil)
+                RecentItem(entry: entry, coverPath: covers[entry.id], workId: nil, trackNumber: nil)
             }
         }
     }

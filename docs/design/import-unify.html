@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>导入入口统一</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+<style>
+:root{--surface-0:#f5f5f4;--surface-2:#fff;--border:rgba(0,0,0,.1);--text-primary:#1a1a19;--text-secondary:#5f5e5a;--text-muted:#888780;
+--phone:#fff;--cell:#f2f2f7;--phone-text:#111;--phone-sub:#8a8a8e;--sep:rgba(60,60,67,.18);--seal:#e0493f;--tint:#0a84ff;--menu:rgba(250,250,252,.96);--dim:rgba(0,0,0,.18)}
+@media (prefers-color-scheme:dark){:root{--surface-0:#161615;--surface-2:#2c2c2a;--border:rgba(255,255,255,.1);--text-primary:#f1efe8;--text-secondary:#b4b2a9;--text-muted:#888780;
+--phone:#000;--cell:#1c1c1e;--phone-text:#f5f5f7;--phone-sub:#8e8e93;--sep:rgba(84,84,88,.6);--seal:#ff5a4f;--menu:rgba(44,44,46,.96);--dim:rgba(0,0,0,.45)}}
+body{margin:0;padding:24px 16px;background:var(--surface-0);color:var(--text-primary);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans",sans-serif}
+main{max-width:1240px;margin:0 auto}
+h1{font-size:18px;font-weight:600;margin:0 0 4px}
+h2{font-size:15px;font-weight:600;margin:30px 0 6px}
+.meta{font-size:13px;color:var(--text-secondary);margin:0 0 16px;line-height:1.65}
+.card{background:var(--surface-2);border:0.5px solid var(--border);border-radius:16px;padding:16px 18px;margin-bottom:10px}
+.card p,.card li{font-size:13px;color:var(--text-secondary);line-height:1.7;margin:0}
+.card ul{margin:0;padding-left:20px}
+.card b{color:var(--text-primary);font-weight:600}
+table.map{width:100%;border-collapse:collapse;font-size:13px}
+table.map td,table.map th{padding:7px 6px;border-bottom:0.5px solid var(--border);vertical-align:top;text-align:left;color:var(--text-secondary)}
+table.map th{color:var(--text-primary);font-weight:600}
+table.map td:first-child{white-space:nowrap;color:var(--text-primary)}
+.bad{color:var(--seal)}
+.phones{display:flex;gap:28px;flex-wrap:wrap;margin-top:12px}
+.shot{display:flex;flex-direction:column;align-items:center}
+.label{font-size:13px;font-weight:600;margin-bottom:12px;align-self:flex-start}
+.label .rec{color:var(--seal);margin-left:6px}
+.phone{position:relative;width:375px;height:640px;border-radius:44px 44px 18px 18px;background:var(--phone);color:var(--phone-text);overflow:hidden;box-shadow:0 0 0 8px #1d1d1f,0 10px 30px rgba(0,0,0,.18);font-size:15px}
+.caption{font-size:12px;color:var(--text-muted);margin-top:14px;width:375px;line-height:1.6}
+.caption b{color:var(--text-secondary);font-weight:600}
+.status{height:50px;display:flex;justify-content:space-between;align-items:center;padding:0 30px;font-size:15px;font-weight:600}
+.nav{display:flex;align-items:center;gap:10px;height:44px;margin:0 16px 6px}
+.nav b{font-size:16px;flex:1}
+.gb{width:40px;height:40px;border-radius:50%;background:var(--cell);display:flex;align-items:center;justify-content:center;font-size:19px}
+.list{padding:0 16px}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:0.5px solid var(--sep)}
+.row i.ic{font-size:26px;width:30px;text-align:center}
+.row .t{flex:1;min-width:0}
+.row .t div{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t span{font-size:12px;color:var(--phone-sub)}
+.blue{color:#0a84ff}.purple{color:#8e5cf7}.gray{color:var(--phone-sub)}
+.thumb{width:56px;height:42px;border-radius:6px;background:linear-gradient(135deg,#d8c3bd,#9c7f7a);flex:none}
+.dimmed{position:absolute;inset:0;background:var(--dim);backdrop-filter:blur(3px)}
+.lifted{position:absolute;left:16px;right:16px;background:var(--phone);border-radius:14px;padding:0 14px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.lifted .row{border:0}
+.menu{position:absolute;left:16px;width:280px;background:var(--menu);border-radius:22px;box-shadow:0 10px 40px rgba(0,0,0,.25);overflow:hidden;font-size:15px}
+.menu .hd{padding:10px 16px 6px;font-size:12px;color:var(--phone-sub)}
+.menu .it{display:flex;align-items:center;gap:12px;padding:11px 16px;border-top:0.5px solid var(--sep)}
+.menu .it:first-child{border-top:0}
+.menu .it i{font-size:20px;width:22px;text-align:center}
+.menu .it .tx{flex:1}
+.menu .it .tx span{display:block;font-size:12px;color:var(--phone-sub);margin-top:1px}
+.menu .it.on .tx{font-weight:600}
+.menu .it.off{opacity:.35}
+.menu .gap{height:8px;background:var(--sep);opacity:.5}
+.menu .it.red{color:var(--seal)}
+.chev{color:var(--phone-sub);font-size:14px}
+.pill{font-size:11px;font-weight:600;color:var(--seal);border:1px solid var(--seal);border-radius:4px;padding:0 4px;margin-left:6px}
+.big{font-size:30px;font-weight:700;margin:4px 16px 10px}
+</style>
+</head>
+<body><main>
+<h1>导入入口统一：三种类型、一律长按</h1>
+<p class="meta">2026-12-05 定：＋ 菜单用 B1；去掉左滑导入，只留长按；文件夹菜单不放「视频加入视频库」，视频只能长按单个文件加入（图中文件夹菜单里的这一项不做）· 375pt 原尺寸；文件夹名、作品都是示例数据。范围：浏览页（115、Google 云端硬盘、百度网盘、WebDAV）的长按菜单、工具栏「导入此文件夹」、浏览首页「本机文件夹」，以及资料库右上角 ＋。</p>
+
+<div class="card">
+<p><b>三种导入</b>：</p>
+<ul>
+<li><b>DLsite 作品</b>：文件夹，认 RJ 编号；所选文件夹本身、子文件夹、孙文件夹都能认。</li>
+<li><b>FANZA 作品</b>：文件夹，认番号，规则同上。</li>
+<li><b>视频</b>：零散视频加入「视频」库，不认编号；单个视频文件只能是这一种。</li>
+</ul>
+</div>
+
+<div class="card">
+<p><b>现状</b>（标红的是这次要理顺的）：</p>
+<table class="map">
+<tr><th>位置</th><th>操作</th><th>能导入成</th></tr>
+<tr><td>浏览 · 视频文件</td><td>长按</td><td>视频（加入 / 移出视频库）</td></tr>
+<tr><td>浏览 · 文件夹</td><td class="bad">左滑「导入」；长按只有「打开作品」（已导入时）</td><td class="bad">只有名字里认得出编号的单部作品，按编号自动定类型；普通文件夹不能单独导入</td></tr>
+<tr><td>浏览 · 工具栏「导入此文件夹」</td><td>弹窗</td><td class="bad">DLsite / FANZA 二选一，没有「视频」</td></tr>
+<tr><td>浏览首页 · 本机文件夹</td><td>点按弹菜单</td><td class="bad">DLsite / FANZA，没有「视频」</td></tr>
+<tr><td>资料库 · ＋</td><td>菜单</td><td class="bad">「导入本地文件夹 ›」和「从『文件』导入视频」同是本机，却分成两项</td></tr>
+<tr><td>DLsite / FANZA 墙 · ⋯</td><td>菜单</td><td>只导入这面墙的类型（不变）</td></tr>
+<tr><td>视频库 · ⋯</td><td>菜单</td><td>从「文件」导入视频（不变）</td></tr>
+</table>
+</div>
+
+<h2>一、浏览页长按菜单</h2>
+<div class="phones">
+
+<div class="shot">
+<div class="label">A1 · 普通文件夹</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span><i class="ti ti-wifi"></i> <i class="ti ti-battery-3"></i></span></div>
+  <div class="nav"><span class="gb"><i class="ti ti-chevron-left"></i></span><b>115 网盘</b><span class="gb"><i class="ti ti-arrows-sort"></i></span><span class="gb"><i class="ti ti-download"></i></span></div>
+  <div class="list">
+    <div class="row"><i class="ti ti-folder-filled ic blue"></i><span class="t"><div>ASMR 合集</div><span>文件夹</span></span></div>
+    <div class="row"><i class="ti ti-folder-filled ic blue"></i><span class="t"><div>视频</div><span>文件夹</span></span></div>
+  </div>
+  <div class="dimmed"></div>
+  <div class="lifted" style="top:150px"><div class="row"><i class="ti ti-folder-filled ic blue"></i><span class="t"><div>ASMR 合集</div><span>文件夹</span></span></div></div>
+  <div class="menu" style="top:222px">
+    <div class="hd">导入「ASMR 合集」</div>
+    <div class="it"><i class="ti ti-headphones"></i><span class="tx">按 DLsite 作品导入<span>找里面带 RJ 编号的文件夹</span></span></div>
+    <div class="it"><i class="ti ti-movie"></i><span class="tx">按 FANZA 作品导入<span>找里面带番号的文件夹</span></span></div>
+    <div class="it"><i class="ti ti-video-plus"></i><span class="tx">视频加入视频库<span>这一层的视频，不含子文件夹</span></span></div>
+  </div>
+</div>
+<div class="caption"><b>三种都给</b>，各带一行说明，告诉你这一种会怎么找。点开文件夹前不知道里面有什么，所以不显示数量。</div>
+</div>
+
+<div class="shot">
+<div class="label">A2 · 名字认得出编号的文件夹</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span><i class="ti ti-wifi"></i> <i class="ti ti-battery-3"></i></span></div>
+  <div class="nav"><span class="gb"><i class="ti ti-chevron-left"></i></span><b>FANZA</b><span class="gb"><i class="ti ti-arrows-sort"></i></span><span class="gb"><i class="ti ti-download"></i></span></div>
+  <div class="list">
+    <div class="row"><i class="ti ti-folder-filled ic blue"></i><span class="t"><div>hhd800.com@ABCD-123</div><span>ABCD-123 · 未导入</span></span></div>
+  </div>
+  <div class="dimmed"></div>
+  <div class="lifted" style="top:100px"><div class="row"><i class="ti ti-folder-filled ic blue"></i><span class="t"><div>hhd800.com@ABCD-123</div><span>ABCD-123 · 未导入</span></span></div></div>
+  <div class="menu" style="top:172px">
+    <div class="hd">导入「ABCD-123」</div>
+    <div class="it on"><i class="ti ti-movie"></i><span class="tx">按 FANZA 作品导入<span>认出番号 ABCD-123</span></span></div>
+    <div class="it off"><i class="ti ti-headphones"></i><span class="tx">按 DLsite 作品导入<span>名字里没有 RJ 编号</span></span></div>
+    <div class="it"><i class="ti ti-video-plus"></i><span class="tx">视频加入视频库<span>这一层的视频</span></span></div>
+  </div>
+</div>
+<div class="caption"><b>认出的那一种排第一、加粗</b>，写明认出的编号；对不上的一种灰掉（单部作品文件夹里不会再有别的编号）。替代现在的左滑「导入」。</div>
+</div>
+
+<div class="shot">
+<div class="label">A3 · 已导入的作品文件夹</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span><i class="ti ti-wifi"></i> <i class="ti ti-battery-3"></i></span></div>
+  <div class="nav"><span class="gb"><i class="ti ti-chevron-left"></i></span><b>ASMR 合集</b><span class="gb"><i class="ti ti-arrows-sort"></i></span><span class="gb"><i class="ti ti-download"></i></span></div>
+  <div class="list">
+    <div class="row"><span class="thumb"></span><span class="t"><div>示例作品标题</div><span>RJ01234567 · 已导入</span></span></div>
+  </div>
+  <div class="dimmed"></div>
+  <div class="lifted" style="top:100px"><div class="row"><span class="thumb"></span><span class="t"><div>示例作品标题</div><span>RJ01234567 · 已导入</span></span></div></div>
+  <div class="menu" style="top:176px">
+    <div class="it"><i class="ti ti-playlist"></i><span class="tx">打开作品</span></div>
+    <div class="it"><i class="ti ti-refresh"></i><span class="tx">重新扫描此作品<span>文件有增减时用</span></span></div>
+    <div class="gap"></div>
+    <div class="it"><i class="ti ti-video-plus"></i><span class="tx">视频加入视频库<span>这一层的视频</span></span></div>
+  </div>
+</div>
+<div class="caption"><b>已经是作品</b>：打开、重新扫描排前面；不再列「按 DLsite / FANZA 导入」。</div>
+</div>
+
+<div class="shot">
+<div class="label">A4 · 视频文件</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span><i class="ti ti-wifi"></i> <i class="ti ti-battery-3"></i></span></div>
+  <div class="nav"><span class="gb"><i class="ti ti-chevron-left"></i></span><b>视频</b><span class="gb"><i class="ti ti-arrows-sort"></i></span><span class="gb"><i class="ti ti-download"></i></span></div>
+  <div class="list">
+    <div class="row"><i class="ti ti-movie ic purple"></i><span class="t"><div>示例视频.mp4</div><span>1.2 GB</span></span></div>
+  </div>
+  <div class="dimmed"></div>
+  <div class="lifted" style="top:100px"><div class="row"><i class="ti ti-movie ic purple"></i><span class="t"><div>示例视频.mp4</div><span>1.2 GB</span></span></div></div>
+  <div class="menu" style="top:172px">
+    <div class="it"><i class="ti ti-player-play"></i><span class="tx">播放</span></div>
+    <div class="it"><i class="ti ti-video-plus"></i><span class="tx">加入视频库</span></div>
+  </div>
+</div>
+<div class="caption"><b>单个视频只有「视频」一种</b>，和现在一样；已在视频库时是「移出视频库」。</div>
+</div>
+
+<div class="shot">
+<div class="label">A5 · 工具栏「导入此文件夹」</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span><i class="ti ti-wifi"></i> <i class="ti ti-battery-3"></i></span></div>
+  <div class="nav"><span class="gb"><i class="ti ti-chevron-left"></i></span><b>ASMR 合集</b><span class="gb"><i class="ti ti-arrows-sort"></i></span><span class="gb" style="box-shadow:0 0 0 2px var(--seal)"><i class="ti ti-download"></i></span></div>
+  <div class="list">
+    <div class="row"><i class="ti ti-folder-filled ic blue"></i><span class="t"><div>RJ01234567 示例</div><span>RJ01234567 · 未导入</span></span></div>
+    <div class="row"><i class="ti ti-folder-filled ic blue"></i><span class="t"><div>RJ01234568 示例</div><span>RJ01234568 · 未导入</span></span></div>
+    <div class="row"><i class="ti ti-movie ic purple"></i><span class="t"><div>花絮.mp4</div><span>300 MB</span></span></div>
+  </div>
+  <div class="menu" style="top:96px;left:79px">
+    <div class="hd">导入「ASMR 合集」</div>
+    <div class="it on"><i class="ti ti-headphones"></i><span class="tx">按 DLsite 作品导入<span>2 个 RJ 文件夹，已导入 0 个</span></span></div>
+    <div class="it off"><i class="ti ti-movie"></i><span class="tx">按 FANZA 作品导入<span>没有番号文件夹</span></span></div>
+    <div class="it"><i class="ti ti-video-plus"></i><span class="tx">视频加入视频库<span>这一层 1 个视频</span></span></div>
+  </div>
+</div>
+<div class="caption"><b>弹窗换成同样的菜单</b>：当前文件夹已经列出来了，所以能写数量；有对应文件夹的那一种加粗，一个都没有的灰掉（孙文件夹里可能有，所以仍可点）。</div>
+</div>
+
+</div>
+
+<h2>二、资料库右上角 ＋</h2>
+<div class="phones">
+
+<div class="shot">
+<div class="label">B1 · 本机合成一项，下分三类<span class="rec">推荐</span></div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span><i class="ti ti-wifi"></i> <i class="ti ti-battery-3"></i></span></div>
+  <div class="nav"><b></b><span class="gb"><i class="ti ti-plus"></i></span></div>
+  <div class="big">资料库</div>
+  <div class="dimmed"></div>
+  <div class="menu" style="top:96px;left:79px">
+    <div class="it on"><i class="ti ti-device-mobile"></i><span class="tx">从「文件」导入</span><i class="ti ti-chevron-right chev"></i></div>
+    <div class="it"><i class="ti ti-cloud-download"></i><span class="tx">从 115 导入</span></div>
+    <div class="it"><i class="ti ti-cloud"></i><span class="tx">从 Google 云端硬盘导入</span></div>
+    <div class="it"><i class="ti ti-server"></i><span class="tx">从百度网盘导入</span></div>
+  </div>
+  <div class="menu" style="top:330px;left:40px;width:300px;box-shadow:0 14px 50px rgba(0,0,0,.35)">
+    <div class="hd">从「文件」导入</div>
+    <div class="it"><i class="ti ti-headphones"></i><span class="tx">DLsite 作品<span>选文件夹，认 RJ 编号</span></span></div>
+    <div class="it"><i class="ti ti-movie"></i><span class="tx">FANZA 作品<span>选文件夹，认番号</span></span></div>
+    <div class="it"><i class="ti ti-video-plus"></i><span class="tx">视频<span>选视频文件，可多选，加入视频库</span></span></div>
+  </div>
+</div>
+<div class="caption"><b>先选来源，本机再选类型</b>：「导入本地文件夹」和「从『文件』导入视频」合成「从『文件』导入 ›」。网盘几项照旧跳到「浏览」，类型在那边长按时选，不在这里重复问。浏览首页的「本机文件夹」用同一个三项菜单。</div>
+</div>
+
+<div class="shot">
+<div class="label">B2 · 先选类型，再选来源</div>
+<div class="phone">
+  <div class="status"><span>9:41</span><span><i class="ti ti-wifi"></i> <i class="ti ti-battery-3"></i></span></div>
+  <div class="nav"><b></b><span class="gb"><i class="ti ti-plus"></i></span></div>
+  <div class="big">资料库</div>
+  <div class="dimmed"></div>
+  <div class="menu" style="top:96px;left:79px">
+    <div class="it on"><i class="ti ti-headphones"></i><span class="tx">DLsite 作品</span><i class="ti ti-chevron-right chev"></i></div>
+    <div class="it"><i class="ti ti-movie"></i><span class="tx">FANZA 作品</span><i class="ti ti-chevron-right chev"></i></div>
+    <div class="it"><i class="ti ti-video-plus"></i><span class="tx">视频</span><i class="ti ti-chevron-right chev"></i></div>
+  </div>
+  <div class="menu" style="top:330px;left:40px;width:300px;box-shadow:0 14px 50px rgba(0,0,0,.35)">
+    <div class="hd">DLsite 作品</div>
+    <div class="it"><i class="ti ti-device-mobile"></i><span class="tx">从「文件」</span></div>
+    <div class="it"><i class="ti ti-cloud-download"></i><span class="tx">从 115</span></div>
+    <div class="it"><i class="ti ti-cloud"></i><span class="tx">从 Google 云端硬盘</span></div>
+    <div class="it"><i class="ti ti-server"></i><span class="tx">从百度网盘</span></div>
+  </div>
+</div>
+<div class="caption"><b>按类型分</b>，结构最整齐；但网盘几项只是跳到「浏览」，到了那边长按还要再选一次类型，等于问两遍。</div>
+</div>
+
+</div>
+
+<div class="card" style="margin-top:20px">
+<p><b>不变的</b>：DLsite / FANZA 作品墙 ⋯ 里的导入只导这面墙的类型；视频库 ⋯ 的「从『文件』导入视频」；单个视频点按照旧直接播放。</p>
+</div>
+
+</main></body>
+</html>

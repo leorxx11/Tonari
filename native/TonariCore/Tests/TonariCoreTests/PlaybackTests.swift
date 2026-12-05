@@ -148,6 +148,35 @@ struct PlaybackStoreTests {
         #expect(PlayableVideo(file: file, source: nil) == nil)
     }
 
+    /// A FANZA work's page opens with its whole jacket, a DLsite work's with
+    /// its main image; a cover picked for the video wins over either.
+    @Test func aWorkVideoShowsItsWorkPageCoverUnlessItHasOne() throws {
+        let (database, _) = try database()
+        var fanza = Fixtures.work("SSIS-001")
+        fanza.mainImageLocalPath = "images/SSIS-001/main.jpg"
+        fanza.sampleImageLocalPaths = ["images/SSIS-001/smp1.jpg", "images/SSIS-001/smp2.jpg"]
+        var dlsite = Fixtures.work("RJ01000009")
+        dlsite.mainImageLocalPath = "images/RJ01000009/main.jpg"
+        let files = [("SSIS-001", "pc1"), ("SSIS-001", "pc2"), ("RJ01000009", "pc4")].map { work, path in
+            WorkFile(id: "\(work)|\(path).mp4", workId: work, filePath: path, relativePath: "\(path).mp4", fileName: "\(path).mp4",
+                     fileKind: "video", fileSizeBytes: 3, createdAt: .now, updatedAt: .now)
+        }
+        try database.writer.write { db in
+            try fanza.insert(db)
+            try dlsite.insert(db)
+            for file in files { try file.insert(db) }
+        }
+        let videos = ["pc1", "pc2", "pc3", "pc4"].map { PlayableVideo(p115Pickcode: $0, fileName: "\($0).mp4", size: 3) }
+        try database.addVideo(videos[1])
+        try database.setVideoCover(videos[1].id, path: "video_covers/pc2.png")
+        let covers = try database.reader.read { try VideoQueries.covers(videos.map { ($0.id, $0.path) }, $0) }
+        #expect(covers == [
+            "p115:pc1": "images/SSIS-001/smp1.jpg",
+            "p115:pc2": "video_covers/pc2.png",
+            "p115:pc4": "images/RJ01000009/main.jpg",
+        ])
+    }
+
     @Test func videoLibraryAddsRenamesGroupsAndRemoves() throws {
         let (database, _) = try database()
         let video = PlayableVideo(localPath: "videos/abc/clip.mp4", fileName: "clip.mp4", size: 5)

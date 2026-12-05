@@ -77,6 +77,27 @@ struct FanzaEnrichmentTests {
         #expect(work.fanzaDetail?.actresses.map(\.id) == ["1006229", "1060823"])
     }
 
+    @Test func refreshingAllRefetchesImagesOnlyWhereTheirAddressesChanged() async throws {
+        let db = try AppDatabase.inMemory()
+        try await importShell("SSIS-001", db)
+        try await importShell("MIDV-001", db)
+        try await importShell("RJ01000001", db)
+        let downloads = MetadataEnrichmentTests.Downloads()
+        let service = service(db, downloads: downloads)
+        try await service.enrich("SSIS-001")
+        try await service.enrich("MIDV-001")
+        #expect(downloads.count == 24)
+        // Imported before the poster became the main image.
+        try await db.writer.write {
+            try $0.execute(sql: "UPDATE works SET main_image_url = 'jacket', description_html = 'a&lt;br&gt;b' WHERE product_id = 'MIDV-001'")
+        }
+
+        #expect(await service.refreshAllMetadata(of: .fanza) { _, _ in } == 0)
+        #expect(downloads.count == 36)
+        let midv = try await work("MIDV-001", db)
+        #expect(midv.mainImageUrl!.hasSuffix("ps.jpg") && midv.descriptionHtml == "description 1")
+    }
+
     @Test func latestDeliveredCandidateWins() async throws {
         let db = try AppDatabase.inMemory()
         try await importShell("MIDV-001", db)

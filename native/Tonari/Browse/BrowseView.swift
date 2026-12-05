@@ -19,6 +19,8 @@ struct BrowseView: View {
     @State private var servers: [WebdavServer] = []
     @State private var serverStacks: [String: [RemoteEntry]] = [:]
     @State private var pickingFolder = false
+    /// One importer serves both kinds: SwiftUI honors only one per view.
+    @State private var importingVideos = false
     @State private var importCatalog = Catalog.dlsite
 
     var body: some View {
@@ -67,8 +69,12 @@ struct BrowseView: View {
                             Button("编辑服务器", systemImage: "pencil") { model.browsePath.append(Route.webdavServer(server.id)) }
                         }
                     }
-                    LocalFolderImportMenu { catalog in
+                    LocalImportMenu { catalog in
                         importCatalog = catalog
+                        importingVideos = false
+                        pickingFolder = true
+                    } pickVideos: {
+                        importingVideos = true
                         pickingFolder = true
                     } label: {
                         FileRow(icon: "iphone", tint: .gray, title: "本机文件夹", detail: "从「文件」App 选取并导入")
@@ -84,9 +90,17 @@ struct BrowseView: View {
             .logoutConfirmation($loggingOut) { loadAccounts() }
             .appDestinations()
             .safeAreaInset(edge: .bottom) { TaskBanner() }
-            .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
-                guard case .success(let url) = result else { return }
-                Task { await model.importLocalFolder(url, catalog: importCatalog, database: database, enrichment: enrichment) }
+            .fileImporter(
+                isPresented: $pickingFolder,
+                allowedContentTypes: importingVideos ? LocalVideoImport.contentTypes : [.folder],
+                allowsMultipleSelection: importingVideos
+            ) { result in
+                guard case .success(let urls) = result, !urls.isEmpty else { return }
+                if importingVideos {
+                    Task { await model.importVideos(urls, database: database) }
+                } else {
+                    Task { await model.importLocalFolder(urls[0], catalog: importCatalog, database: database, enrichment: enrichment) }
+                }
             }
             .onAppear {
                 loadAccounts()
