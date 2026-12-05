@@ -66,6 +66,17 @@ struct FanzaEnrichmentTests {
         #expect(!MetadataEnrichment.needsEnrichment(work, documents: documents))
     }
 
+    @Test func onlineWorkReadsLikeALibraryRow() throws {
+        let fanza = try TonariServer.decoder.decode(FanzaWork.self, from: try ServerSamples.data("fanza/work-ssis00001.json"))
+        let work = Work.fanzaOnline(fanza)
+        #expect(work.productId == "SSIS-001")
+        #expect(work.fanzaContentId == "ssis00001")
+        #expect(work.mainImageUrl!.hasSuffix("ssis00001ps.jpg") && work.mainImageLocalPath == nil)
+        #expect(work.sampleImageUrls.first!.hasSuffix("ssis00001pl.jpg") && work.sampleImageUrls.count == 11)
+        #expect(work.voiceActors.count == 2 && work.rating == 4.22)
+        #expect(work.fanzaDetail?.actresses.map(\.id) == ["1006229", "1060823"])
+    }
+
     @Test func latestDeliveredCandidateWins() async throws {
         let db = try AppDatabase.inMemory()
         try await importShell("MIDV-001", db)

@@ -2,8 +2,8 @@ import SwiftUI
 import TonariCore
 
 /// FANZA's 商品情報 table, row for row, labels in Chinese; a missing value
-/// reads `----` as on FANZA. Genres, cast, series and maker open the
-/// library's works sharing them.
+/// reads `----` as on FANZA. Genres, series and maker open the library's
+/// works sharing them; each of the cast opens her page.
 struct FanzaInfoTable: View {
     let work: Work
 
@@ -15,7 +15,7 @@ struct FanzaInfoTable: View {
             Text("作品信息").font(.title3.bold())
             VStack(spacing: 0) {
                 row("类型", chips: work.genreNames.map { WorkChip(.genre, $0) }, extra: detail?.relatedTags.map(Self.tagLabel) ?? [])
-                row("出演", chips: work.voiceActors.map { WorkChip(.voiceActor, $0) })
+                actressRow(detail?.actresses ?? [])
                 row("系列", chips: [work.seriesName].compactMap(\.self).map { WorkChip(.series, $0) })
                 row("片商", chips: [work.circleName].compactMap(\.self).map { WorkChip(.circle, $0) })
                 row("厂牌", detail?.label?.name)
@@ -62,6 +62,21 @@ struct FanzaInfoTable: View {
         }
     }
 
+    @ViewBuilder private func actressRow(_ actresses: [FanzaActress]) -> some View {
+        cell("出演") {
+            if actresses.isEmpty {
+                Text("----").foregroundStyle(.secondary)
+            } else {
+                FlowLayout(spacing: 6, lineSpacing: 6) {
+                    ForEach(actresses) { actress in
+                        Button(actress.name) { model.push(.fanzaActress(actress)) }
+                            .buttonStyle(FanzaChipStyle())
+                    }
+                }
+            }
+        }
+    }
+
     private func cell(_ label: String, @ViewBuilder value: () -> some View) -> some View {
         HStack(alignment: .top, spacing: 0) {
             Text(label)
@@ -102,7 +117,7 @@ private struct FanzaChipStyle: ButtonStyle {
 }
 
 /// Each actress with her photo, loaded online, and reading: a row for one,
-/// a strip of faces from two up. Tapping one opens her works in the library.
+/// a strip of faces from two up. Tapping one opens her page.
 struct FanzaCastSection: View {
     let work: Work
 
@@ -172,7 +187,7 @@ struct FanzaCastSection: View {
     }
 
     private func open(_ actress: FanzaActress) {
-        model.push(.chip(WorkChip(.voiceActor, actress.name)))
+        model.push(.fanzaActress(actress))
     }
 
     @ViewBuilder private func avatar(_ actress: FanzaActress, size: CGFloat) -> some View {
@@ -484,6 +499,89 @@ struct FanzaRematchSheet: View {
                 ThumbnailCache.shared.evict(prefix: "images/\(productId)/")
                 return "已换成 \(candidate.cid)"
             }
+        }
+    }
+}
+
+/// 独占, 配信前 / 新作 and VR, outlined in seal red over the title.
+struct FanzaBadges: View {
+    let detail: FanzaDetail?
+
+    var body: some View {
+        let badges = Self.badges(detail)
+        if !badges.isEmpty {
+            HStack(spacing: 6) {
+                ForEach(badges, id: \.self) { badge in
+                    Text(badge)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.seal)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.seal, lineWidth: 1))
+                }
+            }
+        }
+    }
+
+    private static func badges(_ detail: FanzaDetail?) -> [String] {
+        guard let detail else { return [] }
+        var badges: [String] = []
+        if detail.exclusive { badges.append("独占") }
+        switch detail.releaseStatus {
+        case "preOrder": badges.append("配信前")
+        case "new": badges.append("新作")
+        default: break
+        }
+        if detail.contentType == "vr" { badges.append("VR") }
+        return badges
+    }
+}
+
+/// Rating, favorites and the best rank within the top 100, on one line.
+struct FanzaMetaRow: View {
+    let work: Work
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let rating = work.rating {
+                RatingStars(rating: rating, size: 12)
+                Text(rating.formatted(.number.precision(.fractionLength(2))) + "（\(Formatting.count(work.ratingCount!))）")
+            } else if work.scrapedAt != nil {
+                Text("暂无评分").foregroundStyle(.secondary)
+            }
+            if let wishlist = work.wishlistCount {
+                Text("·").foregroundStyle(.secondary)
+                Label(Formatting.count(wishlist), systemImage: "heart")
+                    .labelStyle(.titleAndIcon)
+                    .foregroundStyle(.secondary)
+            }
+            if let rank = bestRank {
+                Text("·").foregroundStyle(.secondary)
+                Label(rank, systemImage: "crown").foregroundStyle(Color.seal)
+            }
+        }
+        .font(.subheadline)
+        .lineLimit(1)
+    }
+
+    private var bestRank: String? {
+        [("周榜", work.rankWeek), ("月榜", work.rankMonth)]
+            .compactMap { label, rank in rank.flatMap { $0 <= 100 ? (label, $0) : nil } }
+            .min { $0.1 < $1.1 }
+            .map { "\($0.0) \($0.1) 位" }
+    }
+}
+
+/// FANZA's preview movie: a fresh signed link each time, checked before the
+/// player opens since its CDN serves only Japanese IPs.
+enum FanzaPreview {
+    static func play(_ cid: String, model: AppModel, nowPlaying: NowPlaying) async {
+        do {
+            let url = try await TonariServer.configured().sampleURL(cid)
+            try await Fanza.checkSample(url)
+            SamplePlayer.present(url, yielding: nowPlaying)
+        } catch {
+            model.notices.show(error.localizedDescription, .failure)
         }
     }
 }

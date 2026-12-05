@@ -1,14 +1,17 @@
 import SwiftUI
 import TonariCore
 
-/// What's new on DLsite: the top five of a ranking, new releases and what's
-/// on sale, voice works on the chosen floor. Works already in the library
-/// are marked.
+/// What's new on DLsite or FANZA, switched at the top: the top five of a
+/// ranking, then rows of new releases and what's on sale; DLsite also
+/// lists popular voice works on the chosen floor. Works already in the
+/// library are marked.
 struct DiscoverView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.appDatabase) private var database
+    @AppStorage("discover.site") private var site = Catalog.dlsite
     @AppStorage(DiscoverStore.floorKey) private var floor = DLsiteFloor.maniax
     @AppStorage("discover.rankingTerm") private var term = CatalogQuery.Term.day
+    @AppStorage(FanzaDiscoverSections.termKey) private var fanzaTerm = FanzaRankingTerm.daily
     @State private var owned: Set<String> = []
 
     private static let rankingPreview = 5
@@ -18,22 +21,43 @@ struct DiscoverView: View {
         NavigationStack(path: $model.discoverPath) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
-                    rankingSection
-                    rowSection(.all(.popular), title: "音声・ASMR 人气作品")
-                    rowSection(.newReleases, title: "新作")
-                    rowSection(.onSale, title: "特价中")
+                    Picker("站点", selection: $site) {
+                        ForEach(Catalog.allCases, id: \.self) { Text($0.label) }
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal, 16)
+                    switch site {
+                    case .dlsite:
+                        rankingSection
+                        rowSection(.all(.popular), title: "音声・ASMR 人气作品")
+                        rowSection(.newReleases, title: "新作")
+                        rowSection(.onSale, title: "特价中")
+                    case .fanza:
+                        FanzaDiscoverSections()
+                    }
                 }
                 .padding(.vertical, 8)
             }
-            .refreshable { await load(refresh: true) }
+            .refreshable {
+                switch site {
+                case .dlsite: await load(refresh: true)
+                case .fanza: await FanzaDiscoverSections.refresh(model.fanzaDiscover, term: fanzaTerm)
+                }
+            }
             .navigationTitle("发现")
             .toolbar {
-                NavigationLink(value: Route.catalogSearch) { Label("搜索 DLsite", systemImage: "magnifyingglass") }
-                NavigationLink(value: Route.wishlist) { Label("愿望单", systemImage: "heart") }
-                Menu("筛选", systemImage: "line.3.horizontal.decrease") {
-                    Picker("分区", selection: $floor) {
-                        ForEach(DLsiteFloor.allCases, id: \.self) { Text($0.label) }
+                switch site {
+                case .dlsite:
+                    NavigationLink(value: Route.catalogSearch) { Label("搜索 DLsite", systemImage: "magnifyingglass") }
+                    NavigationLink(value: Route.wishlist) { Label("愿望单", systemImage: "heart") }
+                    Menu("筛选", systemImage: "line.3.horizontal.decrease") {
+                        Picker("分区", selection: $floor) {
+                            ForEach(DLsiteFloor.allCases, id: \.self) { Text($0.label) }
+                        }
                     }
+                case .fanza:
+                    NavigationLink(value: Route.fanzaSearch) { Label("搜索 FANZA", systemImage: "magnifyingglass") }
+                    NavigationLink(value: Route.wishlist) { Label("待入库", systemImage: "tray") }
                 }
             }
             .appDestinations()

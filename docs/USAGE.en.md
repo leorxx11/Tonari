@@ -49,6 +49,7 @@ A FANZA work's details (title, cover, actresses, rating, reviews, preview) are l
 - After import, each product code is matched to its FANZA digital release. When a code matches several (for example the same code reused in different years), the latest release is used; if it picks the wrong one, choose ⋯ → 重新匹配 (Rematch) on the work page. A code with no digital release on FANZA is reported, and the work still plays.
 - 预览 (Preview), beside the play button on the work page, plays straight from FANZA, which serves previews to Japanese IP addresses only. The phone needs a Japanese exit; otherwise the app says the preview needs a Japanese network.
 - FANZA works can't be downloaded to the device (下载到本机) yet.
+- Switch the top of the 发现 (Discover) tab to FANZA for its rankings, new releases, sales and search; this needs the server set up too.
 
 ### Deploying your own server
 

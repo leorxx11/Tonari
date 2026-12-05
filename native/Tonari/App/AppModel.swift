@@ -58,6 +58,13 @@ enum Route: Hashable {
     case serverSettings
     /// A FANZA work's reviews, page after page.
     case fanzaReviews(productId: String, cid: String)
+    /// A FANZA ranking, new releases or sales in full.
+    case fanzaList(FanzaList)
+    case fanzaSearch
+    /// A FANZA work read live, in the library or not.
+    case fanzaOnlineWork(FanzaWorkRef)
+    /// An actress's works in the library and on FANZA.
+    case fanzaActress(FanzaActress)
 }
 
 /// App-wide navigation plus the library's filter and display preferences,
@@ -104,6 +111,7 @@ final class AppModel {
     let tasks: LibraryTasks
     let notices: Notices
     let discover = DiscoverStore()
+    let fanzaDiscover = FanzaDiscoverStore()
     let wishlist: WishlistStore
     var homePath = NavigationPath()
     var discoverPath = NavigationPath()
@@ -288,6 +296,10 @@ extension View {
             case .catalogSearch: CatalogSearchView()
             case .serverSettings: ServerSettingsView()
             case .fanzaReviews(let productId, let cid): FanzaReviewsView(productId: productId, cid: cid)
+            case .fanzaList(let list): FanzaListView(list: list)
+            case .fanzaSearch: FanzaSearchView()
+            case .fanzaOnlineWork(let ref): FanzaOnlineWorkView(ref: ref)
+            case .fanzaActress(let actress): FanzaActressView(actress: actress)
             }
         }
     }

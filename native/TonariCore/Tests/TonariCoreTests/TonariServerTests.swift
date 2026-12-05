@@ -76,6 +76,37 @@ struct TonariServerTests {
         #expect(try await server.sampleURL("ssis00001").host() == "tencc3001.dmm.co.jp")
     }
 
+    @Test func decodesLists() async throws {
+        let server = ServerSamples.server([
+            "/v1/fanza/ranking?page=1&term=daily": ("fanza/ranking-daily.json", 200),
+            "/v1/fanza/new?page=1": ("fanza/new.json", 200),
+            "/v1/fanza/sale?page=2": ("fanza/sale.json", 200),
+            "/v1/fanza/search?page=1&q=4K&sort=newest": ("fanza/search-4K.json", 200),
+            "/v1/fanza/actresses/1006229/works?page=1": ("fanza/actress-works.json", 200),
+        ])
+        let ranking = try await server.list(.ranking(.daily), page: 1)
+        #expect(ranking.items.map(\.rank) == (1...20).map { $0 })
+        #expect(ranking.items[0].number == "SNOS-540")
+        #expect(ranking.items[0].frontCoverUrl.hasSuffix("snos00540ps.jpg"))
+        #expect(ranking.items.contains { $0.number == nil })
+        #expect(ranking.items.filter { $0.contentType == "vr" }.count == 2)
+        #expect(ranking.hasMore && ranking.total == nil)
+
+        let new = try await server.list(.newReleases, page: 1)
+        #expect(new.items.allSatisfy { $0.releaseStatus != "preOrder" && $0.rank == nil })
+
+        let sale = try await server.list(.sale, page: 2)
+        #expect(sale.items.allSatisfy { $0.price!.saleEndsAt != nil && $0.price!.effective < $0.price!.regular })
+
+        let search = try await server.list(.search("4K", .newest), page: 1)
+        #expect(search.total == 31889)
+        #expect(search.items[0].releaseStatus == "preOrder" && search.items[0].rating.total == 0)
+
+        let actress = try await server.list(.actress(id: "1006229"), page: 1)
+        #expect(actress.total == 165 && actress.hasMore)
+        #expect(actress.items[0].rating == .init(average: 4.5, total: 20))
+    }
+
     @Test func mapsErrors() async throws {
         let server = ServerSamples.server([
             "/v1/fanza/match?number=x": ("errors/bad-request.json", 400),

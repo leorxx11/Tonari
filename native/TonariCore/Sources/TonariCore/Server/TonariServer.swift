@@ -69,6 +69,11 @@ public struct TonariServer: Sendable {
         try await get("v1/fanza/works/\(cid)/reviews", ["sort": sort.rawValue, "page": "\(page)"], as: FanzaReviewPage.self)
     }
 
+    /// Twenty works of `list` a page; `page` starts at 1.
+    public func list(_ list: FanzaList, page: Int) async throws -> FanzaListPage {
+        try await get(list.path, list.query.merging(["page": "\(page)"]) { $1 }, as: FanzaListPage.self)
+    }
+
     /// A signed mp4 link, fresh on every call; it plays only from a Japanese IP.
     public func sampleURL(_ cid: String) async throws -> URL {
         try await get("v1/fanza/works/\(cid)/sample", as: FanzaSample.self).url

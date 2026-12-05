@@ -39,7 +39,7 @@ struct FanzaWorkDetailView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         cover(work)
                         titleBlock(work)
-                        metaRow(work)
+                        FanzaMetaRow(work: work)
                     }
                     .padding(.horizontal, 16)
                     if loaded {
@@ -155,19 +155,7 @@ struct FanzaWorkDetailView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            let badges = badges(work)
-            if !badges.isEmpty {
-                HStack(spacing: 6) {
-                    ForEach(badges, id: \.self) { badge in
-                        Text(badge)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.seal)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.seal, lineWidth: 1))
-                    }
-                }
-            }
+            FanzaBadges(detail: work.fanzaDetail)
             Text(showsOriginal ? work.title : work.displayTitle)
                 .font(.title3.bold())
                 .lineLimit(titleExpanded ? nil : 2)
@@ -176,52 +164,6 @@ struct FanzaWorkDetailView: View {
                     Button("拷贝标题", systemImage: "doc.on.doc") { UIPasteboard.general.string = work.title }
                 }
         }
-    }
-
-    private func badges(_ work: Work) -> [String] {
-        guard let detail = work.fanzaDetail else { return [] }
-        var badges: [String] = []
-        if detail.exclusive { badges.append("独占") }
-        switch detail.releaseStatus {
-        case "preOrder": badges.append("配信前")
-        case "new": badges.append("新作")
-        default: break
-        }
-        if detail.contentType == "vr" { badges.append("VR") }
-        return badges
-    }
-
-    /// Rating, the first actress and a jump to the whole cast; favorites and
-    /// the best rank within the top 100.
-    /// Rating, favorites and the best rank on one line.
-    private func metaRow(_ work: Work) -> some View {
-        HStack(spacing: 6) {
-            if let rating = work.rating {
-                RatingStars(rating: rating, size: 12)
-                Text(rating.formatted(.number.precision(.fractionLength(2))) + "（\(Formatting.count(work.ratingCount!))）")
-            } else if work.scrapedAt != nil {
-                Text("暂无评分").foregroundStyle(.secondary)
-            }
-            if let wishlist = work.wishlistCount {
-                Text("·").foregroundStyle(.secondary)
-                Label(Formatting.count(wishlist), systemImage: "heart")
-                    .labelStyle(.titleAndIcon)
-                    .foregroundStyle(.secondary)
-            }
-            if let rank = bestRank(work) {
-                Text("·").foregroundStyle(.secondary)
-                Label(rank, systemImage: "crown").foregroundStyle(Color.seal)
-            }
-        }
-        .font(.subheadline)
-        .lineLimit(1)
-    }
-
-    private func bestRank(_ work: Work) -> String? {
-        [("周榜", work.rankWeek), ("月榜", work.rankMonth)]
-            .compactMap { label, rank in rank.flatMap { $0 <= 100 ? (label, $0) : nil } }
-            .min { $0.1 < $1.1 }
-            .map { "\($0.0) \($0.1) 位" }
     }
 
     // MARK: - Local videos
@@ -334,16 +276,9 @@ struct FanzaWorkDetailView: View {
     /// Fetches a fresh signed link each time; the CDN serves only Japanese
     /// IPs, which is checked before the player opens.
     private func playSample() {
-        let cid = work!.fanzaContentId!
         loadingSample = true
         Task {
-            do {
-                let url = try await TonariServer.configured().sampleURL(cid)
-                try await Fanza.checkSample(url)
-                SamplePlayer.present(url, yielding: nowPlaying)
-            } catch {
-                model.notices.show(error.localizedDescription, .failure)
-            }
+            await FanzaPreview.play(work!.fanzaContentId!, model: model, nowPlaying: nowPlaying)
             loadingSample = false
         }
     }

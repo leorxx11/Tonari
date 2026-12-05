@@ -85,12 +85,13 @@ struct WishlistView: View {
 
     private var wantedList: some View {
         ForEach(wanted) { entry in
-            NavigationLink(value: entry.imported ? Route.work(entry.id) : Route.onlineWork(entry.id)) {
+            let catalog = Catalog.of(entry.id)
+            NavigationLink(value: entry.imported ? Route.work(entry.id) : catalog == .fanza ? Route.fanzaOnlineWork(.number(entry.id)) : Route.onlineWork(entry.id)) {
                 HStack(spacing: 12) {
-                    RemoteCover(url: URL(string: entry.work.coverUrl)!).frame(width: 96)
+                    RemoteCover(url: URL(string: entry.work.coverUrl)!, poster: catalog == .fanza).frame(width: 96)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(entry.work.title).font(.subheadline.weight(.medium)).lineLimit(2)
-                        Text(([entry.work.circle].compactMap(\.self) + [entry.work.addedAt.formatted(.relative(presentation: .named)) + "加入"]).joined(separator: " · "))
+                        Text(([catalog.label] + [entry.work.circle].compactMap(\.self) + [entry.work.addedAt.formatted(.relative(presentation: .named)) + "加入"]).joined(separator: " · "))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)

@@ -3,7 +3,7 @@ import Foundation
 extension Fanza {
     public struct Failure: LocalizedError {
         public let errorDescription: String?
-        init(_ message: String) { errorDescription = message }
+        public init(_ message: String) { errorDescription = message }
     }
 
     /// The sample CDN answers only Japanese IPs. Reading just the response
@@ -137,4 +137,16 @@ extension FanzaWork {
     /// A FANZA work's main image is its poster, for cards and players; its
     /// gallery opens with the whole jacket, then the sample images.
     var galleryUrls: [String] { [coverUrl] + sampleImages.map(\.url) }
+}
+
+extension Work {
+    /// A FANZA work read live, filled in like a library row so the work
+    /// page's sections can show it. Its images stay remote; its id is the
+    /// 番号 the library would file it under, else FANZA's maker code.
+    public static func fanzaOnline(_ fanza: FanzaWork) -> Work {
+        var row = Work.shell(FanzaNumber.extract(fanza.number) ?? fanza.number, folderPath: "", folderId: nil, at: .now)
+        MetadataEnrichment.apply(fanza, to: &row)
+        row.scrapedAt = .now
+        return row
+    }
 }
