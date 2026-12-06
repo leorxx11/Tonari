@@ -53,6 +53,10 @@ final class PlaybackController: SleepTarget {
     /// Set by the user's pause so an interruption ending doesn't resume.
     @ObservationIgnored private var pausedByUser = true
     @ObservationIgnored private var lastListenTick: Date?
+    /// Played or moved since the position was last saved. Saving also marks
+    /// the audio as played just now, so audio sitting paused behind a video
+    /// must not be saved again, or the next launch brings it back instead.
+    @ObservationIgnored private var unsaved = false
     /// While a seek is in flight the clock still reports the old time;
     /// ignore it so the slider doesn't jump back.
     @ObservationIgnored private var seeking = false
@@ -231,6 +235,7 @@ final class PlaybackController: SleepTarget {
         if needsLoad || linkExpiring {
             load(from: positionMs, andPlay: true)
         } else {
+            unsaved = true
             player.play()
         }
     }
@@ -239,6 +244,8 @@ final class PlaybackController: SleepTarget {
         pausedByUser = true
         player.pause()
         savePosition()
+        // The player reports this pause a moment later, with nothing to add.
+        unsaved = false
     }
 
     func startSubtitlePiP() {
@@ -259,6 +266,7 @@ final class PlaybackController: SleepTarget {
 
     func seek(to ms: Int) {
         positionMs = max(0, durationMs > 0 ? min(ms, durationMs) : ms)
+        unsaved = true
         guard !needsLoad else { return }
         seeking = true
         seekGeneration += 1
@@ -446,12 +454,13 @@ final class PlaybackController: SleepTarget {
     }
 
     func savePosition() {
-        guard !needsLoad else { return }
+        guard unsaved, !needsLoad else { return }
         if let track = currentTrack, let work {
             try! store.savePosition(positionMs, of: track, in: work)
         } else if let file = currentFile {
             try! store.saveFilePosition(positionMs, durationMs: durationMs, of: file)
         }
+        unsaved = isPlaying
     }
 
     /// Brings back what was playing last in the mini player, paused where
@@ -508,7 +517,7 @@ final class PlaybackController: SleepTarget {
                 isPlaying = playing
                 pip.playbackStateChanged(isPlaying: playing)
                 DiagnosticLog.shared.write("player", "state", ["playing": playing, "positionMs": positionMs])
-                if !playing { savePosition() }
+                if playing { unsaved = true } else { savePosition() }
                 publishNowPlaying()
             }
             .store(in: &subscriptions)
