@@ -33,7 +33,7 @@ enum MediaSuggestions {
             } catch {
                 DiagnosticLog.shared.write("siri", "donate_failed", ["work": productId, "error": "\(error)"])
             }
-            let recent = try! await WorkEntityQuery.recentlyPlayed(in: database)
+            let recent = try! await WorkEntityQuery.recentlyPlayed(in: database, audioOnly: true)
             INUpcomingMediaManager.shared.setSuggestedMediaIntents(NSOrderedSet(array: recent.map(intent(for:))))
         }
     }

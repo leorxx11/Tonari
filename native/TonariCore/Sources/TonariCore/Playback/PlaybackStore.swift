@@ -214,15 +214,7 @@ public struct PlaybackStore: Sendable {
                 ]
             )
             try db.execute(sql: "UPDATE video_items SET last_played_at = ? WHERE id = ?", arguments: [date.unixSeconds, video.id])
-            // A video kept in a work counts as playing that work, which a
-            // FANZA work only ever is.
-            try db.execute(
-                sql: """
-                    UPDATE works SET last_played_at = ?
-                    WHERE product_id IN (SELECT work_id FROM work_files WHERE file_path = ? AND file_kind = 'video')
-                    """,
-                arguments: [date.unixSeconds, video.path]
-            )
+            try markWorkPlayed(by: video, at: date, db)
             try trimHistory(db)
         }
     }
@@ -233,7 +225,20 @@ public struct PlaybackStore: Sendable {
                 sql: "UPDATE play_history_entries SET position_ms = ?, duration_ms = ?, played_at = ? WHERE id = ?",
                 arguments: [positionMs, durationMs, date.unixSeconds, video.id]
             )
+            try markWorkPlayed(by: video, at: date, db)
         }
+    }
+
+    /// A video kept in a work counts as playing that work, which a FANZA
+    /// work only ever is.
+    private func markWorkPlayed(by video: PlayableVideo, at date: Date, _ db: Database) throws {
+        try db.execute(
+            sql: """
+                UPDATE works SET last_played_at = ?
+                WHERE product_id IN (SELECT work_id FROM work_files WHERE file_path = ? AND file_kind = 'video')
+                """,
+            arguments: [date.unixSeconds, video.path]
+        )
     }
 
     /// Where to pick a video up: its saved position, or the start when it

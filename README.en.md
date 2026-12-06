@@ -38,7 +38,7 @@ The app's interface is in Chinese.
 - **Video**: decoded by mdk-sdk, so MKV, HEVC and 10-bit files play.
 - **DLsite online**: browse rankings, new releases and sales, open live work pages with chobit previews, and save works to the local wishlist.
 - **Translation**: plug in any OpenAI-compatible service to translate titles, descriptions and track names into Chinese.
-- **More**: favorite groups, listening stats, Shortcuts and Siri, background blur, full backup and restore.
+- **More**: favorite groups, playback stats, Shortcuts and Siri, background blur, full backup and restore.
 
 The full spec (in Chinese) is in [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 

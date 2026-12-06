@@ -145,55 +145,64 @@ struct PlaybackStoreTests {
         #expect(video.isInFolder)
         try store.recordVideo(video, at: Fixtures.date)
         #expect(try database.reader.read { try Work.fetchOne($0, key: "SSIS-001")!.lastPlayedAt } == Fixtures.date)
+        let later = Fixtures.date.addingTimeInterval(600)
+        try store.saveVideoPosition(600_000, durationMs: 2_000_000, of: video, at: later)
+        #expect(try database.reader.read { try Work.fetchOne($0, key: "SSIS-001")!.lastPlayedAt } == later)
         #expect(PlayableVideo(file: file, source: nil) == nil)
     }
 
     /// A FANZA work's page opens with its whole jacket, a DLsite work's with
-    /// its main image; a cover picked for the video wins over either.
-    @Test func aWorkVideoShowsItsWorkPageCoverUnlessItHasOne() throws {
+    /// its main image; a name or cover given to the video wins over either.
+    @Test func aWorkVideoIsShownAsItsWork() throws {
         let (database, _) = try database()
-        var fanza = Fixtures.work("SSIS-001")
-        fanza.mainImageLocalPath = "images/SSIS-001/main.jpg"
-        fanza.sampleImageLocalPaths = ["images/SSIS-001/smp1.jpg", "images/SSIS-001/smp2.jpg"]
+        var single = Fixtures.work("SSIS-001")
+        single.titleZh = "单文件"
+        single.voiceActors = ["甲", "乙", "丙"]
+        single.sampleImageLocalPaths = ["images/SSIS-001/smp1.jpg", "images/SSIS-001/smp2.jpg"]
+        let parts = Fixtures.work("SSIS-002")
         var dlsite = Fixtures.work("RJ01000009")
         dlsite.mainImageLocalPath = "images/RJ01000009/main.jpg"
-        let files = [("SSIS-001", "pc1"), ("SSIS-001", "pc2"), ("RJ01000009", "pc4")].map { work, path in
+        var removed = Fixtures.work("SSIS-003")
+        removed.isRemoved = true
+        let files = [("SSIS-001", "pc1"), ("SSIS-002", "pc2"), ("SSIS-002", "pc3"), ("RJ01000009", "pc4"), ("SSIS-003", "pc5")].map { work, path in
             WorkFile(id: "\(work)|\(path).mp4", workId: work, filePath: path, relativePath: "\(path).mp4", fileName: "\(path).mp4",
                      fileKind: "video", fileSizeBytes: 3, createdAt: .now, updatedAt: .now)
         }
         try database.writer.write { db in
-            try fanza.insert(db)
-            try dlsite.insert(db)
+            for work in [single, parts, dlsite, removed] { try work.insert(db) }
             for file in files { try file.insert(db) }
         }
-        let videos = ["pc1", "pc2", "pc3", "pc4"].map { PlayableVideo(p115Pickcode: $0, fileName: "\($0).mp4", size: 3) }
-        try database.addVideo(videos[1])
-        try database.setVideoCover(videos[1].id, path: "video_covers/pc2.png")
-        let covers = try database.reader.read { try VideoQueries.covers(videos.map { ($0.id, $0.path) }, $0) }
-        #expect(covers == [
-            "p115:pc1": "images/SSIS-001/smp1.jpg",
-            "p115:pc2": "video_covers/pc2.png",
-            "p115:pc4": "images/RJ01000009/main.jpg",
-        ])
+        let videos = (1...6).map { PlayableVideo(p115Pickcode: "pc\($0)", fileName: "pc\($0).mp4", size: 3) }
+        try database.addVideo(videos[2])
+        try database.renameVideo(videos[2].id, to: "下集")
+        try database.setVideoCover(videos[2].id, path: "video_covers/pc3.png")
+        let labels = try database.reader.read { try VideoQueries.labels(videos, $0) }
+        let shown = videos.map { labels[$0.id]! }
+        #expect(shown.map(\.title) == ["单文件", "作品 SSIS-002", "下集", "pc4", "pc5", "pc6"])
+        #expect(shown.map(\.detail) == ["SSIS-001 · 甲、乙 等", "pc2", "pc3", "作品 RJ01000009", "115 网盘", "115 网盘"])
+        #expect(shown.map(\.cover) == ["images/SSIS-001/smp1.jpg", nil, "video_covers/pc3.png", "images/RJ01000009/main.jpg", nil, nil])
+        #expect(shown.map(\.workId) == ["SSIS-001", "SSIS-002", "SSIS-002", "RJ01000009", nil, nil])
     }
 
-    @Test func aWorkVideoLeadsToItsWorkUnlessTheWorkIsRemoved() throws {
-        let (database, _) = try database()
-        var removed = Fixtures.work("RJ01000009")
-        removed.isRemoved = true
-        let files = [("SSIS-001", "pc1"), ("RJ01000009", "pc2")].map { work, path in
-            WorkFile(id: "\(work)|\(path).mp4", workId: work, filePath: path, relativePath: "\(path).mp4", fileName: "\(path).mp4",
-                     fileKind: "video", fileSizeBytes: 3, createdAt: .now, updatedAt: .now)
-        }
+    /// The lock screen suggests works with audio only; Shortcuts offers both.
+    @Test func recentWorksCountVideosUnlessAudioOnly() throws {
+        let (database, store) = try database()
         try database.writer.write { db in
             try Fixtures.work("SSIS-001").insert(db)
-            try removed.insert(db)
-            for file in files { try file.insert(db) }
+            try WorkFile(id: "SSIS-001|1.mp4", workId: "SSIS-001", filePath: "pc1", relativePath: "1.mp4", fileName: "1.mp4",
+                         fileKind: "video", fileSizeBytes: 3, createdAt: .now, updatedAt: .now).insert(db)
         }
-        let works = try database.reader.read { db in
-            try ["pc1", "pc2", "pc3"].map { try VideoQueries.workId(ofPath: $0, db) }
+        let queue = try store.queue(for: "RJ01000001", folder: [])
+        try store.trackStarted(queue.tracks[0], of: queue.work, at: Fixtures.date)
+        for (index, pickcode) in ["pc1", "loose"].enumerated() {
+            let video = PlayableVideo(p115Pickcode: pickcode, fileName: "1.mp4", size: 3)
+            try store.recordVideo(video, at: Fixtures.date.addingTimeInterval(Double(index) + 1))
         }
-        #expect(works == ["SSIS-001", nil, nil])
+        let recent = { audioOnly in
+            try database.reader.read { try CollectionQueries.recentlyPlayedWorks(audioOnly: audioOnly, limit: 1, $0) }.map(\.productId)
+        }
+        #expect(try recent(false) == ["SSIS-001"])
+        #expect(try recent(true) == ["RJ01000001"])
     }
 
     /// A work's play picks up the video left midway, else starts the first
@@ -313,5 +322,23 @@ struct ListenStatsTests {
         #expect(stats.topVoiceActors.map(\.item) == ["甲", "乙"])
         #expect(stats.topVoiceActors[0].ms == 105_000)
         #expect(stats.topCircles.map(\.item) == ["社团A"])
+    }
+
+    @Test func splitsTimeByCatalog() throws {
+        let database = try AppDatabase.inMemory()
+        try database.writer.write { db in
+            var fanza = Fixtures.work("SSIS-001")
+            fanza.voiceActors = ["女优A"]
+            try fanza.insert(db)
+            try Fixtures.work("RJ01000001").insert(db)
+            try ListenLog(day: "2026-09-23", workId: "SSIS-001", listenedMs: 3_000).insert(db)
+            try ListenLog(day: "2026-09-23", workId: "RJ01000001", listenedMs: 500).insert(db)
+        }
+        let (fanza, dlsite, both) = try database.reader.read { db in
+            (try ListenStats.fetch(.fanza, db), try ListenStats.fetch(.dlsite, db), try ListenStats.fetch(nil, db))
+        }
+        #expect(fanza.totalMs == 3_000 && dlsite.totalMs == 500 && both.totalMs == 3_500)
+        #expect(fanza.topVoiceActors.map(\.item) == ["女优A"])
+        #expect(dlsite.topWorks.map(\.item.productId) == ["RJ01000001"])
     }
 }

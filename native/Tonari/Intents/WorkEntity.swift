@@ -42,17 +42,13 @@ struct WorkEntityQuery: EntityStringQuery {
     }
 
     func suggestedEntities() async throws -> [WorkEntity] {
-        try await Self.recentlyPlayed(in: database)
+        try await Self.recentlyPlayed(in: database, audioOnly: false)
     }
 
-    /// The works played last, newest first.
-    static func recentlyPlayed(in database: AppDatabase) async throws -> [WorkEntity] {
-        try await database.reader.read { db in
-            let ids = try CollectionQueries.recentlyPlayed(limit: 10, db).compactMap(\.workId)
-            let works = try Work.filter(keys: ids).filter(Column("is_removed") == false).fetchAll(db)
-            return ids.compactMap { id in works.first { $0.productId == id } }
-        }
-        .map(WorkEntity.init)
+    /// The ten works played last, newest first.
+    static func recentlyPlayed(in database: AppDatabase, audioOnly: Bool) async throws -> [WorkEntity] {
+        try await database.reader.read { try CollectionQueries.recentlyPlayedWorks(audioOnly: audioOnly, limit: 10, $0) }
+            .map(WorkEntity.init)
     }
 
     /// The library search's own matching, the first twenty hits.

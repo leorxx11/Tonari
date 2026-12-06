@@ -108,7 +108,7 @@ struct LibraryView: View {
                         videos: try VideoItem.fetchCount(db),
                         favorites: try Work.filter(Column("is_favorite") == true && Column("is_removed") == false).fetchCount(db)
                             + VideoItem.filter(Column("is_favorite") == true).fetchCount(db),
-                        weekMs: try ListenStats.fetch(db).weekMs
+                        weekMs: try ListenStats.fetch(nil, db).weekMs
                     ),
                     try CollectionQueries.summaries(db),
                     try HomeQueries.recentlyAdded(limit: 8, db),
@@ -139,7 +139,7 @@ struct LibraryView: View {
             categoryRow("声优", systemImage: "music.mic", detail: nil, route: .categories(.voiceActor, .dlsite))
             categoryRow("女优", systemImage: "person.crop.circle", detail: nil, route: .categories(.voiceActor, .fanza))
             categoryRow("播放历史", systemImage: "clock.arrow.circlepath", detail: nil, route: .playHistory)
-            categoryRow("收听统计", systemImage: "chart.bar.xaxis", detail: "本周 \(Formatting.listening(ms: counts.weekMs))", route: .listenStats, last: true)
+            categoryRow("播放统计", systemImage: "chart.bar.xaxis", detail: "本周 \(Formatting.listening(ms: counts.weekMs))", route: .listenStats, last: true)
         }
         .padding(.horizontal, 16)
     }
@@ -266,7 +266,7 @@ struct LibraryView: View {
 /// A group's cover: four covers in a grid once it has four, else the one
 /// added last, else a placeholder.
 struct CollageCover: View {
-    let covers: [String]
+    let covers: [CollectionQueries.Cover]
     var cornerRadius: CGFloat = 8
 
     var body: some View {
@@ -274,16 +274,16 @@ struct CollageCover: View {
             if covers.count >= 4 {
                 Grid(horizontalSpacing: 1, verticalSpacing: 1) {
                     GridRow {
-                        LocalImage(path: covers[0])
-                        LocalImage(path: covers[1])
+                        artwork(covers[0])
+                        artwork(covers[1])
                     }
                     GridRow {
-                        LocalImage(path: covers[2])
-                        LocalImage(path: covers[3])
+                        artwork(covers[2])
+                        artwork(covers[3])
                     }
                 }
             } else if let cover = covers.first {
-                LocalImage(path: cover)
+                artwork(cover)
             } else {
                 ZStack {
                     Color(.secondarySystemBackground)
@@ -293,6 +293,10 @@ struct CollageCover: View {
         }
         .aspectRatio(4 / 3, contentMode: .fit)
         .clipShape(.rect(cornerRadius: cornerRadius))
+    }
+
+    private func artwork(_ cover: CollectionQueries.Cover) -> some View {
+        WorkArtwork(productId: cover.productId, path: cover.path)
     }
 }
 

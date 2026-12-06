@@ -39,16 +39,20 @@ struct LibrarySearchTests {
             $0.circleName = "つばめ工房"
             $0.genresJson = [.init(id: "1", name: "耳かき")]
         }
-        let b = work("RJ01000002") { $0.voiceActors = ["他の人"] }
+        let b = work("SSIS-001") {
+            $0.voiceActors = ["つばめA"]
+            $0.circleName = "他の会社"
+        }
         let stats = LibraryStats([a, b])
         let result = LibrarySearch("つばめ", works: [a, b], stats: stats)
-        #expect(result.works.map(\.productId) == ["RJ01000001"])
-        #expect(result.voiceActors.map(\.name) == ["柚木つばめ"])
-        #expect(result.circles.map(\.name) == ["つばめ工房"])
-        #expect(result.genres.isEmpty)
+        #expect(result.works.map(\.productId) == ["RJ01000001", "SSIS-001"])
+        #expect(result[.voiceActors].map(\.name) == ["柚木つばめ"])
+        #expect(result[.actresses].map(\.name) == ["つばめA"])
+        #expect(result[.circles].map(\.name) == ["つばめ工房"])
+        #expect(result[.makers].isEmpty && result[.genres].isEmpty)
         let tags = LibrarySearch("#耳", works: [a, b], stats: stats)
-        #expect(tags.voiceActors.isEmpty && tags.circles.isEmpty)
-        #expect(tags.genres.map(\.name) == ["耳かき"])
+        #expect(tags[.voiceActors].isEmpty && tags[.circles].isEmpty)
+        #expect(tags[.genres].map(\.name) == ["耳かき"])
         #expect(LibrarySearch("", works: [a, b], stats: stats).isEmpty)
     }
 
@@ -113,7 +117,7 @@ struct WorkQueryTests {
             let picked = try db.reader.read { try WorkQueries.random(in: .dlsite, $0)! }
             #expect(Catalog.of(picked.productId) == .dlsite)
         }
-        let actresses = try db.reader.read { LibraryStats(try Work.all().filter(catalog: .fanza).fetchAll($0)).entries(for: .voiceActor) }
+        let actresses = try db.reader.read { LibraryStats(try Work.fetchAll($0))[LibraryStats.Category(.voiceActor, .fanza)] }
         #expect(actresses.map(\.name) == ["女优A", "女优B"])
     }
 
@@ -194,6 +198,7 @@ struct WorkQueryTests {
         let summaries = try db.reader.read { try CollectionQueries.summaries($0) }
         let busySummary = summaries.first { $0.id == busy }!
         #expect(busySummary.covers.count == 4)
+        #expect(busySummary.covers.allSatisfy { $0.path == "images/\($0.productId)/main.jpg" })
         #expect(CollectionSort.name.sorted(summaries).map(\.id) == [busy, quiet])
         #expect(CollectionSort.recentlyAdded.sorted(summaries).map(\.id) == [quiet, busy])
 
@@ -319,8 +324,11 @@ struct LibraryStatsTests {
     @Test func ranksByCountThenName() {
         var a = Fixtures.work("RJ1"); a.voiceActors = ["B", "A"]
         var b = Fixtures.work("RJ2"); b.voiceActors = ["B"]
-        let stats = LibraryStats([a, b])
-        #expect(stats.voiceActors.map(\.name) == ["B", "A"])
-        #expect(stats.circles == [.init(name: "社团", count: 2)])
+        var fanza = Fixtures.work("SSIS-001"); fanza.voiceActors = ["A"]
+        let stats = LibraryStats([a, b, fanza])
+        #expect(stats[.voiceActors].map(\.name) == ["B", "A"])
+        #expect(stats[.circles] == [.init(name: "社团", count: 2)])
+        #expect(stats[.actresses] == [.init(name: "A", count: 1)])
+        #expect(stats[.makers] == [.init(name: "社团", count: 1)])
     }
 }

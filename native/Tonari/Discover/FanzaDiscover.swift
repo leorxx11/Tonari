@@ -2,8 +2,9 @@ import Observation
 import SwiftUI
 import TonariCore
 
-/// FANZA lists read through the Tonari server, kept for the session; the
-/// server caches them for an hour.
+/// FANZA lists read through the Tonari server, kept for the session. The
+/// discover tab's own lists are saved too, so a cold start shows the last
+/// ones at once, as `DiscoverStore` does for DLsite.
 @Observable
 final class FanzaDiscoverStore {
     struct List {
@@ -19,6 +20,18 @@ final class FanzaDiscoverStore {
     /// FANZA works opened live this session, by how they were opened, so
     /// opening one again shows it at once; pulling down fetches it afresh.
     private(set) var works: [FanzaWorkRef: Work] = [:]
+    private var saved: [String: SavedList]
+
+    init() {
+        let file = Self.file
+        saved = FileManager.default.fileExists(atPath: file.path)
+            ? (try? JSONDecoder().decode([String: SavedList].self, from: Data(contentsOf: file))) ?? [:]
+            : [:]
+        for (name, list) in Self.keptLists {
+            guard let page = saved[name]?.page else { continue }
+            lists[list] = List(items: page.items, total: page.total, pages: 1, hasMore: page.hasMore)
+        }
+    }
 
     func list(_ list: FanzaList) -> List {
         lists[list] ?? List()
@@ -44,6 +57,14 @@ final class FanzaDiscoverStore {
         await fetch(list, replacing: false)
     }
 
+    /// At launch: refetches, one after another, the saved lists older than
+    /// `DiscoverStore.staleAfter`.
+    func refreshStale(now: Date = .now) async {
+        guard TonariServer.isConfigured else { return }
+        let stale = saved.filter { now.timeIntervalSince($0.value.fetchedAt) > DiscoverStore.staleAfter }
+        for name in stale.keys { await refresh(Self.keptLists[name]!) }
+    }
+
     private func fetch(_ list: FanzaList, replacing: Bool) async {
         var state = lists[list] ?? List()
         state.loading = true
@@ -58,11 +79,38 @@ final class FanzaDiscoverStore {
             state.total = result.total
             state.pages = page
             state.hasMore = result.hasMore
+            if replacing { save(list, result) }
         } catch {
             state.error = error.localizedDescription
         }
         state.loading = false
         lists[list] = state
+    }
+
+    // MARK: - Saved lists
+
+    private struct SavedList: Codable {
+        let page: FanzaListPage
+        let fetchedAt: Date
+    }
+
+    nonisolated static let file = URL.cachesDirectory.appending(path: "discover_fanza.json")
+
+    /// The discover tab's own lists, the only ones kept, by the name each is
+    /// saved under.
+    private static let keptLists: [String: FanzaList] = [
+        "ranking.daily": .ranking(.daily), "ranking.weekly": .ranking(.weekly), "ranking.monthly": .ranking(.monthly),
+        "new": .newReleases, "sale": .sale,
+    ]
+
+    private func save(_ list: FanzaList, _ page: FanzaListPage) {
+        guard let name = Self.keptLists.first(where: { $0.value == list })?.key else { return }
+        saved[name] = SavedList(page: page, fetchedAt: .now)
+        do {
+            try JSONEncoder().encode(saved).write(to: Self.file, options: .atomic)
+        } catch {
+            DiagnosticLog.shared.write("discover", "save_failed", ["error": "\(error)"])
+        }
     }
 }
 

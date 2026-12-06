@@ -2,16 +2,26 @@ import SwiftUI
 import TonariCore
 
 /// The search tab, after Apple Music, in three states: browsing circles,
-/// voice actors and tags before the field is touched; recent searches
+/// voice actors, actresses, makers and tags before the field is touched; recent searches
 /// once it is focused; works and names grouped by kind once something is
 /// typed, with the scope bar appearing only then.
 struct SearchView: View {
     enum Scope: String, CaseIterable {
         case all = "全部"
         case works = "作品"
-        case voiceActors = "声优"
-        case circles = "社团"
+        case people = "人物"
+        case makers = "制作方"
         case genres = "标签"
+
+        func contains(_ category: LibraryStats.Category) -> Bool {
+            switch self {
+            case .all: true
+            case .works: false
+            case .people: category.kind == .voiceActor
+            case .makers: category.kind == .circle
+            case .genres: category.kind == .genre
+            }
+        }
     }
 
     @Environment(AppModel.self) private var model
@@ -21,10 +31,8 @@ struct SearchView: View {
     @State private var works: [Work] = []
     @State private var stats = LibraryStats([])
     @State private var recents = RecentSearches()
-    @State private var browseKind = WorkChip.Kind.circle
+    @State private var browsed = LibraryStats.Category.circles
     @State private var browseByName = false
-
-    private static let browseKinds: [WorkChip.Kind] = [.circle, .voiceActor, .genre]
 
     var body: some View {
         @Bindable var model = model
@@ -42,7 +50,7 @@ struct SearchView: View {
             }
             .listStyle(.plain)
             .navigationTitle("搜索")
-            .searchable(text: $query, isPresented: $model.searchPresented, prompt: "作品、声优、社团、#标签")
+            .searchable(text: $query, isPresented: $model.searchPresented, prompt: "作品、番号、人物、#标签")
             .searchScopes($scope, activation: .onTextEntry) {
                 ForEach(Scope.allCases, id: \.self) { Text($0.rawValue) }
             }
@@ -67,7 +75,7 @@ struct SearchView: View {
 
     @ViewBuilder private var recent: some View {
         if recents.items.isEmpty {
-            Text("输入作品名、RJ 号、声优、社团，或用 # 搜标签")
+            Text("输入作品名、RJ 号、番号、声优、女优、社团、片商，或用 # 搜标签")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
@@ -93,7 +101,7 @@ struct SearchView: View {
     private var browse: some View {
         Section {
             ForEach(browseEntries, id: \.name) { entry in
-                chipRow(WorkChip(browseKind, entry.name), count: entry.count, showsKind: false)
+                chipRow(WorkChip(browsed.kind, entry.name), count: entry.count)
             }
         } header: {
             VStack(spacing: 10) {
@@ -102,8 +110,8 @@ struct SearchView: View {
                     Spacer()
                     Button(browseByName ? "按作品数" : "按名称") { browseByName.toggle() }.font(.body)
                 }
-                Picker("分类", selection: $browseKind) {
-                    ForEach(Self.browseKinds, id: \.self) { Text($0.label) }
+                Picker("分类", selection: $browsed) {
+                    ForEach(LibraryStats.Category.allCases, id: \.self) { Text($0.label) }
                 }
                 .pickerStyle(.segmented)
             }
@@ -113,7 +121,7 @@ struct SearchView: View {
     }
 
     private var browseEntries: [LibraryStats.Entry] {
-        let entries = stats.entries(for: browseKind)
+        let entries = stats[browsed]
         return browseByName ? entries.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending } : entries
     }
 
@@ -137,7 +145,9 @@ struct SearchView: View {
         case .work(let productId, let title, let cover):
             workRow(productId: productId, title: title, cover: cover, detail: "作品 · \(productId)")
         case .chip(let chip):
-            chipRow(chip, count: stats.entries(for: chip.kind).first { $0.name == chip.value }?.count, showsKind: true)
+            let found = LibraryStats.Category.allCases.lazy.filter { $0.kind == chip.kind }
+                .compactMap { category in stats[category].first { $0.name == chip.value }.map { (category, $0.count) } }.first
+            chipRow(chip, count: found?.1, kindLabel: found?.0.label ?? chip.kind.label)
         }
     }
 
@@ -145,17 +155,13 @@ struct SearchView: View {
 
     @ViewBuilder private var results: some View {
         let result = LibrarySearch(query, works: works, stats: stats)
-        let shown = [
-            scope == .all || scope == .works ? !result.works.isEmpty : false,
-            scope == .all || scope == .voiceActors ? !result.voiceActors.isEmpty : false,
-            scope == .all || scope == .circles ? !result.circles.isEmpty : false,
-            scope == .all || scope == .genres ? !result.genres.isEmpty : false,
-        ]
-        if !shown.contains(true) {
+        let showsWorks = (scope == .all || scope == .works) && !result.works.isEmpty
+        let categories = LibraryStats.Category.allCases.filter { scope.contains($0) && !result[$0].isEmpty }
+        if !showsWorks && categories.isEmpty {
             ContentUnavailableView.search(text: query)
                 .listRowSeparator(.hidden)
         }
-        if shown[0] {
+        if showsWorks {
             Section("作品") {
                 ForEach(result.works) { work in
                     workRow(
@@ -165,15 +171,11 @@ struct SearchView: View {
                 }
             }
         }
-        if shown[1] { names("声优", result.voiceActors, kind: .voiceActor) }
-        if shown[2] { names("社团", result.circles, kind: .circle) }
-        if shown[3] { names("标签", result.genres, kind: .genre) }
-    }
-
-    private func names(_ title: String, _ entries: [LibraryStats.Entry], kind: WorkChip.Kind) -> some View {
-        Section(title) {
-            ForEach(entries, id: \.name) { entry in
-                chipRow(WorkChip(kind, entry.name), count: entry.count, showsKind: false)
+        ForEach(categories, id: \.self) { category in
+            Section(category.label) {
+                ForEach(result[category], id: \.name) { entry in
+                    chipRow(WorkChip(category.kind, entry.name), count: entry.count)
+                }
             }
         }
     }
@@ -186,7 +188,7 @@ struct SearchView: View {
             model.searchPath.append(Route.work(productId))
         } label: {
             HStack(spacing: 14) {
-                LocalImage(path: cover, seed: productId)
+                WorkArtwork(productId: productId, path: cover)
                     .frame(width: 48, height: 48)
                     .clipShape(.rect(cornerRadius: 6))
                 VStack(alignment: .leading, spacing: 2) {
@@ -201,7 +203,7 @@ struct SearchView: View {
         .buttonStyle(.plain)
     }
 
-    private func chipRow(_ chip: WorkChip, count: Int?, showsKind: Bool) -> some View {
+    private func chipRow(_ chip: WorkChip, count: Int?, kindLabel: String? = nil) -> some View {
         Button {
             recents.record(.chip(chip))
             model.searchPath.append(Route.chip(chip))
@@ -214,7 +216,7 @@ struct SearchView: View {
                     .background(Color(.tertiarySystemFill), in: .circle)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(chip.value).lineLimit(1)
-                    let detail = [showsKind ? chip.kind.label : nil, count.map { "\($0) 部作品" }].compactMap(\.self)
+                    let detail = [kindLabel, count.map { "\($0) 部作品" }].compactMap(\.self)
                     if !detail.isEmpty {
                         Text(detail.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
                     }

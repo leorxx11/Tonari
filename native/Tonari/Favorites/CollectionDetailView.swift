@@ -107,7 +107,7 @@ struct CollectionDetailView: View {
 
     private var header: some View {
         VStack(spacing: 12) {
-            CollageCover(covers: Array(works.compactMap(\.mainImageLocalPath).prefix(4)), cornerRadius: 12)
+            CollageCover(covers: Array(works.compactMap(CollectionQueries.Cover.init).prefix(4)), cornerRadius: 12)
                 .frame(width: 240)
                 .shadow(color: .black.opacity(0.15), radius: 12, y: 6)
             VStack(spacing: 4) {

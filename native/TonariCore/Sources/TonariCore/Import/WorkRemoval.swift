@@ -36,6 +36,20 @@ extension AppDatabase {
         return ids.count
     }
 
+    /// Deletes the images of works the library no longer has a row for.
+    /// Removed works keep their row, and with it their images.
+    public func pruneImages(in documents: URL) throws {
+        let images = documents.appending(path: "images")
+        guard FileManager.default.fileExists(atPath: images.path) else { return }
+        // Folders before rows: a work gets its row before any image, so one
+        // imported meanwhile can't look orphaned.
+        let folders = try FileManager.default.contentsOfDirectory(at: images, includingPropertiesForKeys: nil)
+        let ids = try reader.read { try Set(String.fetchAll($0, Work.select(Column("product_id")))) }
+        for folder in folders where !ids.contains(folder.lastPathComponent) {
+            try FileManager.default.removeItem(at: folder)
+        }
+    }
+
     private static func deleteSnapshot(of productIds: [String], _ db: Database) throws {
         let trackIds = try String.fetchAll(db, Track.filter(productIds.contains(Column("work_id"))).select(Column("id")))
         try Subtitle.filter(trackIds.contains(Column("track_id"))).deleteAll(db)

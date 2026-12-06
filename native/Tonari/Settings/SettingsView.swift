@@ -12,7 +12,7 @@ struct SettingsView: View {
     @Environment(\.appDatabase) private var database
     @State private var unread = 0
     @State private var outdated = 0
-    @State private var library = LibrarySummary(works: 0, durationMs: 0, monthListenedMs: 0)
+    @State private var library = LibrarySummary(works: 0, durationMs: 0, monthPlayedMs: 0)
     @AppStorage(Appearance.preferenceKey) private var appearance = Appearance.system
     @AppStorage(PrivacyShield.preferenceKey) private var blur = true
     @AppStorage(LibraryUpdate.statsRefreshedKey) private var statsRefreshedAt = 0.0
@@ -39,7 +39,7 @@ struct SettingsView: View {
                         Divider()
                         summary("总时长", Formatting.hours(ms: library.durationMs))
                         Divider()
-                        summary("本月收听", Formatting.hours(ms: library.monthListenedMs))
+                        summary("本月播放", Formatting.hours(ms: library.monthPlayedMs))
                     }
                     .padding(.vertical, 2)
                 }
@@ -173,8 +173,9 @@ private struct SealBadge: View {
 
 private nonisolated struct LibrarySummary: Equatable, Sendable {
     let works: Int
+    /// The audio tracks and FANZA's running times.
     let durationMs: Int
-    let monthListenedMs: Int
+    let monthPlayedMs: Int
 
     static func fetch(_ db: Database) throws -> LibrarySummary {
         let row = try Row.fetchOne(db, sql: """
@@ -182,6 +183,11 @@ private nonisolated struct LibrarySummary: Equatable, Sendable {
             FROM works w LEFT JOIN tracks t ON t.work_id = w.product_id
             WHERE w.is_removed = 0
             """)!
-        return LibrarySummary(works: row["works"], durationMs: row["duration"], monthListenedMs: try ListenStats.fetch(db).monthMs)
+        let fanzaSeconds = try Int.fetchOne(db, sql: """
+            SELECT COALESCE(SUM(json_extract(fanza_detail, '$.durationSeconds')), 0) FROM works WHERE is_removed = 0
+            """)!
+        return LibrarySummary(
+            works: row["works"], durationMs: row["duration"] + fanzaSeconds * 1000, monthPlayedMs: try ListenStats.fetch(nil, db).monthMs
+        )
     }
 }

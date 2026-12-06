@@ -53,15 +53,15 @@ public enum FanzaSearchSort: String, CaseIterable, Sendable, Hashable {
 }
 
 /// A work as a FANZA list shows it, before its page is opened.
-public struct FanzaListItem: Decodable, Sendable, Hashable, Identifiable {
-    public struct Rating: Decodable, Sendable, Hashable {
+public struct FanzaListItem: Codable, Sendable, Hashable, Identifiable {
+    public struct Rating: Codable, Sendable, Hashable {
         public let average: Double
         public let total: Int
     }
 
     /// The lowest across qualities, tax included; `effective` drops below
     /// `regular` while a sale runs, until `saleEndsAt`.
-    public struct Price: Decodable, Sendable, Hashable {
+    public struct Price: Codable, Sendable, Hashable {
         public let regular: Int
         public let effective: Int
         public let saleEndsAt: Date?
@@ -86,7 +86,7 @@ public struct FanzaListItem: Decodable, Sendable, Hashable, Identifiable {
     public var id: String { cid }
 }
 
-public struct FanzaListPage: Decodable, Sendable {
+public struct FanzaListPage: Codable, Sendable {
     public let items: [FanzaListItem]
     public let hasMore: Bool
     /// Every work of a search or an actress; nil for rankings and the

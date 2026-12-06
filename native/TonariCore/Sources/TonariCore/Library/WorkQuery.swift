@@ -207,6 +207,13 @@ extension Work {
         if let titleZh, !titleZh.isEmpty { titleZh } else { title }
     }
 
+    /// Up to two voice actors, the circle when none are known.
+    public var castLine: String? {
+        guard !voiceActors.isEmpty else { return circleName }
+        let names = voiceActors.prefix(2).joined(separator: "、")
+        return voiceActors.count > 2 ? names + " 等" : names
+    }
+
     /// Search as the Flutter build did it: `#tag` looks at tag names only,
     /// anything else at every field a work is remembered by.
     public func matches(search query: String) -> Bool {
@@ -309,30 +316,49 @@ public enum WorkQueries {
     }
 }
 
+/// How the player, the lock screen and the lists show a video.
+public struct VideoLabel: Sendable, Equatable {
+    /// The name given in the video library, else the FANZA work's title,
+    /// else the file's name.
+    public let title: String
+    /// The line under the title: what tells a FANZA work's video apart, the
+    /// DLsite work a video comes with, or where a loose one is kept.
+    public let detail: String
+    /// The cover picked in the video library, else the work's; nil for the
+    /// default cover.
+    public let cover: String?
+    /// The library work the video belongs to.
+    public let workId: String?
+
+    init(_ video: PlayableVideo, item: VideoItem?, work: Work?, isOnly: Bool) {
+        let fanza = work.flatMap { Catalog.of($0.productId) == .fanza ? $0 : nil }
+        title = item?.customTitle ?? fanza?.displayTitle ?? video.title
+        detail = if let fanza {
+            isOnly ? [fanza.productId, fanza.castLine].compactMap(\.self).joined(separator: " · ") : video.title
+        } else {
+            work?.displayTitle ?? video.sourceName
+        }
+        cover = item?.coverPath ?? work?.pageCoverPath
+        workId = work?.productId
+    }
+}
+
 public enum VideoQueries {
-    /// The picture each video shows: the cover picked for it in the video
-    /// library, else the cover of the library work it belongs to, matched
-    /// by its path as `recordVideo` matches it. Videos with neither are
-    /// left out, for the default cover.
-    public static func covers(_ videos: [(id: String, path: String?)], _ db: Database) throws -> [String: String] {
-        var covers: [String: String] = [:]
-        let paths = videos.compactMap(\.path)
-        if !paths.isEmpty {
-            let files = try Row.fetchAll(db, sql: """
-                SELECT file_path, work_id FROM work_files
-                WHERE file_kind = 'video' AND file_path IN (\(databaseQuestionMarks(count: paths.count)))
-                """, arguments: StatementArguments(paths))
-            let works = try Work.filter(keys: Set(files.map { $0["work_id"] as String })).filter(Column("is_removed") == false).fetchAll(db)
-            let coverOfWork = Dictionary(uniqueKeysWithValues: works.compactMap { work in work.pageCoverPath.map { (work.productId, $0) } })
-            let byPath = Dictionary(files.compactMap { file in coverOfWork[file["work_id"]].map { (file["file_path"] as String, $0) } }) { first, _ in first }
-            for video in videos {
-                if let cover = video.path.flatMap({ byPath[$0] }) { covers[video.id] = cover }
-            }
-        }
-        for item in try VideoItem.filter(keys: videos.map(\.id)).fetchAll(db) {
-            if let cover = item.coverPath { covers[item.id] = cover }
-        }
-        return covers
+    /// How each video is shown, by its id. A video belongs to the library
+    /// work holding a file at its path, as `recordVideo` matches it.
+    public static func labels(_ videos: [PlayableVideo], _ db: Database) throws -> [String: VideoLabel] {
+        let items = Dictionary(uniqueKeysWithValues: try VideoItem.filter(keys: videos.map(\.id)).fetchAll(db).map { ($0.id, $0) })
+        let isVideo = Column("file_kind") == FileKind.video.rawValue
+        let files = try WorkFile.filter(isVideo && videos.map(\.path).contains(Column("file_path"))).fetchAll(db)
+        let works = try Work.filter(keys: Set(files.map(\.workId))).filter(Column("is_removed") == false).fetchAll(db)
+        let worksById = Dictionary(uniqueKeysWithValues: works.map { ($0.productId, $0) })
+        let workByPath = Dictionary(files.compactMap { file in worksById[file.workId].map { (file.filePath, $0) } }) { first, _ in first }
+        let siblings = try String.fetchAll(db, WorkFile.filter(isVideo && worksById.keys.contains(Column("work_id"))).select(Column("work_id")))
+        let videoCounts = Dictionary(siblings.map { ($0, 1) }, uniquingKeysWith: +)
+        return Dictionary(videos.map { video in
+            let work = workByPath[video.path]
+            return (video.id, VideoLabel(video, item: items[video.id], work: work, isOnly: work.map { videoCounts[$0.productId] == 1 } ?? true))
+        }) { first, _ in first }
     }
 
     /// The video a work's play button plays: the one watched last while it
@@ -348,15 +374,6 @@ public enum VideoQueries {
             return videos.first { $0.id == last.id }
         }
         return videos.first
-    }
-
-    /// The library work a video belongs to, matched by its path as `covers`
-    /// matches it.
-    public static func workId(ofPath path: String, _ db: Database) throws -> String? {
-        try String.fetchOne(db, sql: """
-            SELECT work_files.work_id FROM work_files JOIN works ON works.product_id = work_files.work_id
-            WHERE work_files.file_kind = 'video' AND work_files.file_path = ? AND works.is_removed = 0
-            """, arguments: [path])
     }
 
     /// The video library: what the user kept, `local` being the copies

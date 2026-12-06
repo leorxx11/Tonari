@@ -50,7 +50,7 @@ struct PlayHistoryView: View {
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 NavigationLink(value: Route.listenStats) {
-                    Label("收听统计", systemImage: "chart.bar.xaxis")
+                    Label("播放统计", systemImage: "chart.bar.xaxis")
                 }
                 Button("清空历史", systemImage: "trash") { confirmingClear = true }
                     .disabled(items.isEmpty)
@@ -60,7 +60,7 @@ struct PlayHistoryView: View {
             Button("取消", role: .cancel) {}
             Button("清空", role: .destructive) { try! PlaybackStore(database: database).clearHistory() }
         } message: {
-            Text("删除所有历史记录？此操作不可撤销。收听统计不受影响。")
+            Text("删除所有历史记录？此操作不可撤销。播放统计不受影响。")
         }
         .task {
             await database.observe({ db in try RecentItem.fetch(limit: PlaybackStore.maxHistoryEntries, db) }) {
@@ -103,7 +103,7 @@ private struct HistoryRow: View {
                 .clipShape(.rect(cornerRadius: 6))
                 .frame(height: 52)
             VStack(alignment: .leading, spacing: 3) {
-                Text(item.entry.title).font(.subheadline).lineLimit(2)
+                Text(item.title).font(.subheadline).lineLimit(2)
                 Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
         }
@@ -111,13 +111,15 @@ private struct HistoryRow: View {
 
     private var detail: String {
         let entry = item.entry
-        var parts = [entry.kind == "work" ? "作品" : entry.kind == "video" ? "视频" : "音频"]
+        let playedAt = entry.playedAt.formatted(.relative(presentation: .named))
+        if let label = item.label {
+            let watched = entry.durationMs.flatMap { $0 > 0 && entry.positionMs > 0 ? "看到 \(min(100, entry.positionMs * 100 / $0))%" : nil }
+            return [playedAt, watched, label.detail].compactMap(\.self).joined(separator: " · ")
+        }
+        var parts = [entry.kind == "work" ? "作品" : "音频"]
         if entry.kind == "work" && item.workId == nil { parts.append("已不在媒体库") }
         if let source = entry.sourceName, !source.isEmpty { parts.append(source) }
-        parts.append(entry.playedAt.formatted(.relative(presentation: .named)))
-        if entry.kind == "video", let duration = entry.durationMs, duration > 0, entry.positionMs > 0 {
-            parts.append("看到 \(min(100, entry.positionMs * 100 / duration))%")
-        }
+        parts.append(playedAt)
         return parts.joined(separator: " · ")
     }
 }

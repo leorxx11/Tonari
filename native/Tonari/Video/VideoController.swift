@@ -14,10 +14,8 @@ final class VideoController: SleepTarget {
     /// The library row for the current video, when it has one: custom
     /// title, cover, favorite.
     private(set) var libraryItem: VideoItem?
-    /// The picture the video shows: its own cover, else its work page's.
-    private(set) var cover: String?
-    /// The library work the video belongs to, when it is one's file.
-    private(set) var workId: String?
+    /// The title, second line, cover and work the video shows.
+    private(set) var label: VideoLabel?
     /// The 115 folders the video was opened from, to find it again.
     private(set) var origin: [RemoteEntry]?
     private(set) var isPlaying = false
@@ -43,8 +41,10 @@ final class VideoController: SleepTarget {
     var errorMessage: String?
 
     var hasCurrent: Bool { video != nil }
-    var title: String { libraryItem?.displayTitle ?? video?.title ?? "" }
-    var sourceName: String { video?.sourceName ?? "" }
+    var title: String { label?.title ?? "" }
+    var detail: String { label?.detail ?? "" }
+    var cover: String? { label?.cover }
+    var workId: String? { label?.workId }
 
     /// Set while this player owns Now Playing and the remote commands.
     @ObservationIgnored var isFront = false
@@ -66,6 +66,9 @@ final class VideoController: SleepTarget {
     @ObservationIgnored private var pausedByUser = true
     @ObservationIgnored private var seekingUntil: Date?
     @ObservationIgnored private var lastSave = Date.distantPast
+    @ObservationIgnored private var lastTick: Date?
+    /// Seconds played since the last save, for the work's playing time.
+    @ObservationIgnored private var watched: TimeInterval = 0
     @ObservationIgnored private var lastStatus: MDKPlayer.MediaStatus = []
     @ObservationIgnored private var artwork: (path: String, artwork: MPMediaItemArtwork)?
 
@@ -203,6 +206,7 @@ final class VideoController: SleepTarget {
         libraryTask?.cancel()
         video = nil
         libraryItem = nil
+        label = nil
         origin = nil
         isPlaying = false
         isBuffering = false
@@ -301,21 +305,20 @@ final class VideoController: SleepTarget {
         scopedFolder = nil
     }
 
-    /// Follows the library row and the cover, so renames and new covers
-    /// show at once.
+    /// Follows the library row and the label, so renames and new covers
+    /// show at once. The first label is read in place: the file's name would
+    /// flash by otherwise.
     private func observeLibrary() {
         libraryTask?.cancel()
         libraryItem = nil
-        cover = nil
-        workId = nil
-        let (id, path) = (video!.id, video!.path)
+        let video = video!
+        label = try! database.reader.read { try VideoQueries.labels([video], $0)[video.id] }
         libraryTask = Task { [weak self, database] in
             await database.observe({ db in
-                (try VideoItem.fetchOne(db, key: id), try VideoQueries.covers([(id, path)], db)[id], try VideoQueries.workId(ofPath: path, db))
+                (try VideoItem.fetchOne(db, key: video.id), try VideoQueries.labels([video], db)[video.id])
             }) {
                 self?.libraryItem = $0.0
-                self?.cover = $0.1
-                self?.workId = $0.2
+                self?.label = $0.1
                 self?.publishNowPlaying()
             }
         }
@@ -436,6 +439,7 @@ final class VideoController: SleepTarget {
 
     private func startClock() {
         clock?.cancel()
+        lastTick = nil
         clock = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
@@ -446,7 +450,14 @@ final class VideoController: SleepTarget {
 
     private func tick() {
         // While loading, the engine may still be playing the previous video.
-        guard let engine, isPlaying, !isLoading else { return }
+        guard let engine, isPlaying, !isLoading else {
+            lastTick = nil
+            return
+        }
+        let now = Date.now
+        // A longer gap means the app was suspended; don't guess.
+        if !isBuffering, let lastTick, now.timeIntervalSince(lastTick) <= 15 { watched += now.timeIntervalSince(lastTick) }
+        lastTick = now
         if let seekingUntil, Date.now < seekingUntil { return }
         seekingUntil = nil
         positionMs = Int(engine.positionMs)
@@ -454,10 +465,14 @@ final class VideoController: SleepTarget {
         if Date.now.timeIntervalSince(lastSave) > 5 { saveProgress() }
     }
 
+    /// Without an engine nothing has played since the last save; a restored
+    /// video isn't played by being replaced.
     private func saveProgress() {
-        guard let video, durationMs > 0 else { return }
+        guard let video, engine != nil, durationMs > 0 else { return }
         lastSave = .now
         try! store.saveVideoPosition(positionMs, durationMs: durationMs, of: video)
+        if watched > 0, let workId { try! store.addListening(Int(watched * 1000), to: workId, at: .now) }
+        watched = 0
     }
 
     // MARK: - Background
@@ -555,7 +570,7 @@ final class VideoController: SleepTarget {
         }
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: title,
-            MPMediaItemPropertyArtist: sourceName,
+            MPMediaItemPropertyArtist: detail,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.video.rawValue,
             MPMediaItemPropertyPlaybackDuration: Double(durationMs) / 1000,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: Double(positionMs) / 1000,

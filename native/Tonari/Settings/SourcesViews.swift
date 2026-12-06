@@ -71,6 +71,7 @@ struct MediaSourcesView: View {
             Button("删除", role: .destructive) {
                 if sync.rescan?.folder.id == deleting!.id { sync.cancelRescan() }
                 try! database.deleteSource(deleting!.id)
+                Task { await WorkImages.prune(database) }
             }
         } message: {
             if let deleting {
@@ -226,6 +227,7 @@ struct RemovedWorksView: View {
             Button("取消", role: .cancel) {}
             Button("彻底移除", role: .destructive) {
                 try! database.deleteWorkPermanently(forgetting!.productId)
+                Task { await WorkImages.prune(database) }
             }
         } message: {
             if let forgetting {

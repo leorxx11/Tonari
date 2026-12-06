@@ -213,6 +213,7 @@ private struct WebdavServerDeletion: ViewModifier {
             Button("取消", role: .cancel) {}
             Button("删除", role: .destructive) {
                 try! database.deleteWebdavServer(server.id)
+                Task { await WorkImages.prune(database) }
                 BrowseLocation.forget(server.id)
                 onDeleted()
             }

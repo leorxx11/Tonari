@@ -18,14 +18,15 @@ struct HomeView: View {
 
     nonisolated private struct Content: Sendable {
         var resume: HomeQueries.Resume?
-        /// The resume card's video cover, when it is a video with one.
-        var resumeCover: String?
+        /// How the resume card's video is shown, when it is a video.
+        var resumeLabel: VideoLabel?
         var recent: [RecentItem] = []
         var watching = ContinueWatching()
         var forgotten: [Work] = []
         var unplayed: [Work] = []
         var added: [Work] = []
         var voiceActors: [String] = []
+        var actresses: [FanzaActress] = []
         var trackCounts: [String: Int] = [:]
         var videoWorks: Set<String> = []
         var hasWorks = false
@@ -50,25 +51,26 @@ struct HomeView: View {
                     if !content.forgotten.isEmpty {
                         section(HomeShelf.forgotten.title, route: .shelf(.forgotten)) {
                             row(content.forgotten) { work in
-                                WorkTile(work: work, caption: work.lastPlayedAt!.formatted(.relative(presentation: .named)), trackCount: content.trackCounts[work.productId], hasVideo: content.videoWorks.contains(work.productId))
+                                WorkTile(work: work, caption: work.lastPlayedAt!.formatted(.relative(presentation: .named)), trackCount: content.trackCounts[work.productId] ?? 0, hasVideo: content.videoWorks.contains(work.productId))
                             }
                         }
                     }
                     if !content.unplayed.isEmpty {
                         section(HomeShelf.unplayed.title, route: .shelf(.unplayed)) {
                             row(content.unplayed) { work in
-                                WorkTile(work: work, caption: "\(work.localImportedAt.formatted(.relative(presentation: .named)))添加", trackCount: content.trackCounts[work.productId], hasVideo: content.videoWorks.contains(work.productId))
+                                WorkTile(work: work, caption: "\(work.localImportedAt.formatted(.relative(presentation: .named)))添加", trackCount: content.trackCounts[work.productId] ?? 0, hasVideo: content.videoWorks.contains(work.productId))
                             }
                         }
                     }
                     if !content.added.isEmpty {
                         section("最近添加", action: showAllAdded) {
                             row(content.added) { work in
-                                WorkTile(work: work, caption: work.creditLine(), trackCount: content.trackCounts[work.productId], hasVideo: content.videoWorks.contains(work.productId))
+                                WorkTile(work: work, caption: work.creditLine(), trackCount: content.trackCounts[work.productId] ?? 0, hasVideo: content.videoWorks.contains(work.productId))
                             }
                         }
                     }
                     if !content.voiceActors.isEmpty { voiceActorSection }
+                    if !content.actresses.isEmpty { actressSection }
                 }
                 .padding(.vertical, 8)
             }
@@ -77,7 +79,7 @@ struct HomeView: View {
                     ContentUnavailableView {
                         Label("还没有作品", systemImage: "music.note")
                     } description: {
-                        Text("到「资料库」点 ＋ 导入包含 RJ 编号的文件夹")
+                        Text("到「资料库」点 ＋ 导入包含 RJ 编号或番号的文件夹")
                     }
                 }
             }
@@ -100,21 +102,22 @@ struct HomeView: View {
             await database.observe({ db in
                 let resume = try HomeQueries.resume(db)
                 var watching = try ContinueWatching.fetch(db)
-                var resumeCover: String?
+                var resumeLabel: VideoLabel?
                 if case .video(let progress) = resume {
                     // On the card already, so not again in the row.
                     watching.progress.removeAll { $0.id == progress.id }
-                    resumeCover = try VideoQueries.covers([(progress.id, progress.video.path)], db)[progress.id]
+                    resumeLabel = try VideoQueries.labels([progress.video], db)[progress.id]
                 }
                 return Content(
                     resume: resume,
-                    resumeCover: resumeCover,
+                    resumeLabel: resumeLabel,
                     recent: try RecentItem.fetch(limit: Self.rowLimit, db),
                     watching: watching,
                     forgotten: try HomeQueries.forgotten(limit: Self.rowLimit, db),
                     unplayed: try HomeQueries.unplayed(limit: Self.rowLimit, db),
                     added: try HomeQueries.recentlyAdded(limit: Self.rowLimit, db),
                     voiceActors: try HomeQueries.topVoiceActors(limit: 8, db),
+                    actresses: try HomeQueries.topActresses(limit: 8, db),
                     trackCounts: try WorkQueries.trackCounts(db),
                     videoWorks: try WorkQueries.videoWorkIds(db),
                     hasWorks: try Work.filter(Column("is_removed") == false).fetchCount(db) > 0
@@ -128,7 +131,7 @@ struct HomeView: View {
     @ViewBuilder private var resumeCard: some View {
         switch content.resume {
         case .work(let resume): ResumeCard(resume: resume)
-        case .video(let progress): VideoResumeCard(progress: progress, cover: content.resumeCover)
+        case .video(let progress): VideoResumeCard(progress: progress, label: content.resumeLabel!)
         case nil: EmptyView()
         }
     }
@@ -235,23 +238,41 @@ struct HomeView: View {
 
     private var voiceActorSection: some View {
         section("常听声优", route: nil) {
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 16) {
-                    ForEach(content.voiceActors, id: \.self) { name in
-                        NavigationLink(value: Route.chip(WorkChip(.voiceActor, name))) {
-                            VStack(spacing: 6) {
-                                Monogram(name: name).frame(width: 64, height: 64)
-                                Text(name).font(.caption).lineLimit(1)
-                            }
-                            .frame(width: 72)
-                        }
-                        .buttonStyle(.plain)
-                    }
+            people {
+                ForEach(content.voiceActors, id: \.self) { name in
+                    person(name, route: .chip(WorkChip(.voiceActor, name))) { Monogram(name: name).frame(width: 64, height: 64) }
                 }
             }
-            .scrollIndicators(.hidden)
-            .contentMargins(.horizontal, 16, for: .scrollContent)
         }
+    }
+
+    private var actressSection: some View {
+        section("常看女优", route: nil) {
+            people {
+                ForEach(content.actresses) { actress in
+                    person(actress.name, route: .fanzaActress(actress)) { FanzaAvatar(actress: actress, size: 64) }
+                }
+            }
+        }
+    }
+
+    private func people(@ViewBuilder content: () -> some View) -> some View {
+        ScrollView(.horizontal) {
+            LazyHStack(alignment: .top, spacing: 16, content: content)
+        }
+        .scrollIndicators(.hidden)
+        .contentMargins(.horizontal, 16, for: .scrollContent)
+    }
+
+    private func person(_ name: String, route: Route, @ViewBuilder avatar: () -> some View) -> some View {
+        NavigationLink(value: route) {
+            VStack(spacing: 6) {
+                avatar()
+                Text(name).font(.caption).lineLimit(1)
+            }
+            .frame(width: 72)
+        }
+        .buttonStyle(.plain)
     }
 
     /// 最近添加's arrow opens the wall of both catalogs sorted by when works
@@ -323,7 +344,7 @@ private struct ResumeCard: View {
 /// it up where it was left, or opens the player when it is the one playing.
 private struct VideoResumeCard: View {
     let progress: VideoProgress
-    let cover: String?
+    let label: VideoLabel
     @Environment(AppModel.self) private var model
     @Environment(VideoController.self) private var video
 
@@ -332,7 +353,7 @@ private struct VideoResumeCard: View {
         Button {
             if playing { model.showingVideo = true } else { model.playVideo(progress.video, with: video) }
         } label: {
-            VideoThumbnail(coverPath: cover, seed: progress.id, cornerRadius: 14)
+            VideoThumbnail(coverPath: label.cover, seed: progress.id, cornerRadius: 14)
                 .overlay(alignment: .bottom) {
                     LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom)
                         .frame(height: 120)
@@ -341,9 +362,9 @@ private struct VideoResumeCard: View {
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("继续观看").font(.caption).opacity(0.8)
-                        Text(progress.video.title).font(.headline).lineLimit(2)
-                        Text("\(progress.video.sourceName) · 剩 \(ContinueWatchingRow.remaining(progress))")
-                            .font(.caption).opacity(0.85)
+                        Text(label.title).font(.headline).lineLimit(2)
+                        Text("剩 \(ContinueWatchingRow.remaining(progress)) · \(label.detail)")
+                            .font(.caption).opacity(0.85).lineLimit(1)
                     }
                     .foregroundStyle(.white)
                     .padding(.leading, 14)
@@ -369,7 +390,7 @@ private struct VideoResumeCard: View {
 private struct WorkTile: View {
     let work: Work
     let caption: String
-    let trackCount: Int?
+    let trackCount: Int
     let hasVideo: Bool
 
     var body: some View {

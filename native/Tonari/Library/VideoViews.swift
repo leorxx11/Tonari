@@ -194,11 +194,11 @@ struct VideoLibraryView: View {
 /// Videos half watched, library or not, straight from the play history.
 nonisolated struct ContinueWatching: Sendable {
     var progress: [VideoProgress] = []
-    var covers: [String: String] = [:]
+    var labels: [String: VideoLabel] = [:]
 
     static func fetch(_ db: Database) throws -> ContinueWatching {
         let progress = try PlaybackStore.continueWatching(limit: 12, db)
-        return ContinueWatching(progress: progress, covers: try VideoQueries.covers(progress.map { ($0.id, $0.video.path) }, db))
+        return ContinueWatching(progress: progress, labels: try VideoQueries.labels(progress.map(\.video), db))
     }
 }
 
@@ -212,13 +212,14 @@ struct ContinueWatchingRow: View {
         ScrollView(.horizontal) {
             LazyHStack(alignment: .top, spacing: 12) {
                 ForEach(watching.progress) { item in
+                    let label = watching.labels[item.id]!
                     Button { model.playVideo(item.video, with: video) } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            VideoThumbnail(coverPath: watching.covers[item.id], seed: item.id)
+                            VideoThumbnail(coverPath: label.cover, seed: item.id)
                                 .overlay(alignment: .bottom) { progressBar(item) }
                                 .padding(.bottom, 4)
-                            Text(item.video.title).font(.subheadline).lineLimit(1)
-                            Text("\(item.video.sourceName) · 剩 \(Self.remaining(item))")
+                            Text(label.title).font(.subheadline).lineLimit(1)
+                            Text("剩 \(Self.remaining(item)) · \(label.detail)")
                                 .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         }
                         .frame(width: 220)

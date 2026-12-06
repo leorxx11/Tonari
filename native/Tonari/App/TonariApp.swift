@@ -50,9 +50,11 @@ struct TonariApp: App {
                 try! database.remindStatsRefreshIfDue(defaults: .standard)
                 try! database.notifyMetadataUpgradeIfNeeded(defaults: .standard)
                 async let lists: Void = model.discover.refreshStale()
+                async let fanzaLists: Void = model.fanzaDiscover.refreshStale()
+                await WorkImages.prune(database)
                 await LocalImport(database: database).rescanFlaggedLocalWorks()
                 await enrichment.runPending()
-                await lists
+                _ = await (lists, fanzaLists)
             }
             let player = PlaybackController(database: database)
             AppDelegate.playMedia = PlayMediaHandler(player: player, database: database)
@@ -62,6 +64,7 @@ struct TonariApp: App {
             let appDatabase = database
             AppDependencyManager.shared.add(dependency: appDatabase)
             let video = VideoController(database: database, sleep: player.sleep)
+            AppDependencyManager.shared.add(dependency: video)
             _player = State(initialValue: player)
             _video = State(initialValue: video)
             _nowPlaying = State(initialValue: NowPlaying(audio: player, video: video))

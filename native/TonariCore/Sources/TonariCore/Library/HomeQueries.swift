@@ -3,9 +3,9 @@ import GRDB
 
 /// What the home tab shows: where listening left off, what to pick next.
 public enum HomeQueries {
-    /// Works unplayed for this long count as 好久没听.
+    /// Works unplayed for this long count as 好久没播放.
     public static let forgottenDays = 30
-    /// Voice actors and tags rank by listening over this many days.
+    /// Voice actors, actresses and tags rank by playing over this many days.
     public static let recentDays = 30
 
     public struct ContinueListening: Sendable {
@@ -74,12 +74,19 @@ public enum HomeQueries {
         return try request.fetchAll(db)
     }
 
-    /// Never played since import, longest in the library first. Works
-    /// without audio are left out: playing their videos never marks them.
+    /// Never played, longest in the library first. Works with nothing to
+    /// play are left out, and so are ones whose video was watched from a
+    /// cloud browser before they were imported, which marks only the history.
     public static func unplayed(limit: Int? = nil, _ db: Database) throws -> [Work] {
         var request = Work
             .filter(Column("is_removed") == false && Column("last_played_at") == nil)
-            .filter(sql: "EXISTS (SELECT 1 FROM tracks WHERE tracks.work_id = works.product_id)")
+            .filter(sql: """
+                (product_id IN (SELECT work_id FROM tracks) OR product_id IN (SELECT work_id FROM work_files WHERE file_kind = 'video'))
+                AND product_id NOT IN (
+                    SELECT work_id FROM work_files
+                    WHERE file_kind = 'video' AND file_path IN (SELECT path FROM play_history_entries WHERE kind = 'video')
+                )
+                """)
             .order(Column("local_imported_at"), Column("product_id"))
         if let limit { request = request.limit(limit) }
         return try request.fetchAll(db)
@@ -92,14 +99,22 @@ public enum HomeQueries {
             .fetchAll(db)
     }
 
-    /// Voice actors by listening time over the last `recentDays`.
+    /// Voice actors of DLsite works by listening time over the last `recentDays`.
     public static func topVoiceActors(limit: Int, now: Date = .now, _ db: Database) throws -> [String] {
-        let totals = try recentListening(now: now, db)
         var byName: [String: Int] = [:]
-        for (work, ms) in totals {
+        for (work, ms) in try recentListening(now: now, db) where Catalog.of(work.productId) == .dlsite {
             for name in Set(work.voiceActors) where !name.isEmpty { byName[name, default: 0] += ms }
         }
         return Array(byName.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.prefix(limit).map(\.key))
+    }
+
+    /// Actresses of FANZA works by watching time over the last `recentDays`.
+    public static func topActresses(limit: Int, now: Date = .now, _ db: Database) throws -> [FanzaActress] {
+        var byId: [String: (actress: FanzaActress, ms: Int)] = [:]
+        for (work, ms) in try recentListening(now: now, db) {
+            for actress in work.fanzaDetail?.actresses ?? [] { byId[actress.id, default: (actress, 0)].ms += ms }
+        }
+        return Array(byId.values.sorted { ($0.ms, $1.actress.name) > ($1.ms, $0.actress.name) }.prefix(limit).map(\.actress))
     }
 
     /// Every tag in the library: listened lately first (most listening
@@ -110,7 +125,7 @@ public enum HomeQueries {
         for (work, ms) in try recentListening(now: now, db) {
             for name in Set(work.genreNames) { listened[name, default: 0] += ms }
         }
-        return LibraryStats(works).genres
+        return LibraryStats(works)[.genres]
             .map { Tag(name: $0.name, count: $0.count, listenedMs: listened[$0.name] ?? 0) }
             .sorted { ($0.listenedMs, $0.count, $1.name) > ($1.listenedMs, $1.count, $0.name) }
     }

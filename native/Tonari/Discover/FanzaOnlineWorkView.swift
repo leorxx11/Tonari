@@ -235,7 +235,7 @@ struct FanzaActressView: View {
         FanzaListContent(list: .actress(id: actress.id)) {
             Section {
                 VStack(spacing: 6) {
-                    avatar
+                    FanzaAvatar(actress: actress, size: 96)
                     Text(actress.name).font(.title2.bold())
                     if !actress.ruby.isEmpty {
                         Text(actress.ruby).font(.subheadline).foregroundStyle(.secondary)
@@ -262,19 +262,5 @@ struct FanzaActressView: View {
                 try Work.filter(Column("is_removed") == false).filter(catalog: .fanza).fetchAll(db).count { $0.voiceActors.contains(name) }
             }) { libraryCount = $0 }
         }
-    }
-
-    private var avatar: some View {
-        let initial = Circle().fill(Color(.tertiarySystemFill))
-            .overlay { Text(String(actress.name.prefix(1))).font(.largeTitle).foregroundStyle(.secondary) }
-        return Group {
-            if let url = URL(string: actress.imageUrl) {
-                RemoteImage(url: url) { $0.resizable().scaledToFill() } placeholder: { initial }
-            } else {
-                initial
-            }
-        }
-        .frame(width: 96, height: 96)
-        .clipShape(.circle)
     }
 }

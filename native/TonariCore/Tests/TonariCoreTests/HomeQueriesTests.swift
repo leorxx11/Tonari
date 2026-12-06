@@ -31,7 +31,14 @@ struct HomeQueriesTests {
         #expect(ids == ["RJ2", "RJ1"])
     }
 
-    @Test func unplayedOldestFirstAndOnlyWithAudio() throws {
+    private func video(_ workId: String, pickcode: String) -> WorkFile {
+        WorkFile(id: "\(workId)|1.mp4", workId: workId, filePath: pickcode, relativePath: "1.mp4", fileName: "1.mp4",
+                 fileKind: "video", fileSizeBytes: 1, createdAt: now, updatedAt: now)
+    }
+
+    /// Audio or video makes a work playable; one whose video was watched on
+    /// 115 before it was imported has been played.
+    @Test func unplayedOldestFirstAndOnlyPlayableOnes() throws {
         try database.writer.write { db in
             try work("RJ1", added: 20).insert(db)
             try work("RJ2", added: 10).insert(db)
@@ -40,6 +47,10 @@ struct HomeQueriesTests {
             var removed = work("RJ5")
             removed.isRemoved = true
             try removed.insert(db)
+            try work("SSIS-001", added: 15).insert(db)
+            try work("SSIS-002", added: 16).insert(db)
+            try video("SSIS-001", pickcode: "pc1").insert(db)
+            try video("SSIS-002", pickcode: "pc2").insert(db)
             for workId in ["RJ1", "RJ2", "RJ3", "RJ5"] {
                 try Track(
                     id: "\(workId)|01.wav", workId: workId, filePath: "/\(workId)/01.wav", relativePath: "01.wav", fileName: "01.wav",
@@ -49,8 +60,15 @@ struct HomeQueriesTests {
                 ).insert(db)
             }
         }
-        let ids = try database.reader.read { try HomeQueries.unplayed($0) }.map(\.productId)
-        #expect(ids == ["RJ2", "RJ1"])
+        let unplayed = { try database.reader.read { try HomeQueries.unplayed($0) }.map(\.productId) }
+        #expect(try unplayed() == ["RJ2", "SSIS-001", "SSIS-002", "RJ1"])
+
+        try database.writer.write { db in
+            try db.execute(sql: """
+                INSERT INTO play_history_entries (id, kind, title, path, played_at) VALUES ('p115:pc2', 'video', '1', 'pc2', 1)
+                """)
+        }
+        #expect(try unplayed() == ["RJ2", "SSIS-001", "RJ1"])
     }
 
     @Test func recentlyAddedNewestFirst() throws {
@@ -77,6 +95,33 @@ struct HomeQueriesTests {
         let tags = try database.reader.read { try HomeQueries.tags(now: now, $0) }
         #expect(tags.map(\.name) == ["耳かき", "囁き", "癒し"])
         #expect(tags[0].count == 3 && tags[0].listenedMs == 1500)
+    }
+
+    @Test func actressesRankApartFromVoiceActors() throws {
+        let detail = { (names: [String]) in
+            FanzaDetail(
+                number: "", releaseStatus: nil, exclusive: false, contentType: "2d", deliveryStartAt: now, durationSeconds: 1, label: nil,
+                directors: [], relatedTags: [], actresses: names.map { FanzaActress(id: $0, name: $0, ruby: "", imageUrl: "") },
+                ratingDistribution: [], hasSampleMovie: false
+            )
+        }
+        var first = work("SSIS-001", actors: ["女优A", "女优B"])
+        first.fanzaDetail = detail(["女优A", "女优B"])
+        var second = work("SSIS-002", actors: ["女优B"])
+        second.fanzaDetail = detail(["女优B"])
+        try database.writer.write { db in
+            try work("RJ1", actors: ["声优A"]).insert(db)
+            try first.insert(db)
+            try second.insert(db)
+            for log in [log("RJ1", daysAgo: 1, ms: 10), log("SSIS-001", daysAgo: 1, ms: 1000), log("SSIS-002", daysAgo: 2, ms: 500)] {
+                try log.insert(db)
+            }
+        }
+        let (voiceActors, actresses) = try database.reader.read { db in
+            (try HomeQueries.topVoiceActors(limit: 8, now: now, db), try HomeQueries.topActresses(limit: 8, now: now, db))
+        }
+        #expect(voiceActors == ["声优A"])
+        #expect(actresses.map(\.name) == ["女优B", "女优A"])
     }
 
     @Test func randomNeedsEveryTag() throws {

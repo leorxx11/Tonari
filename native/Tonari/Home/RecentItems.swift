@@ -9,19 +9,22 @@ nonisolated struct RecentItem: Identifiable, Sendable {
     let workId: String?
     /// 1-based position of the work's last track within its folder.
     let trackNumber: Int?
+    /// How a video is shown.
+    let label: VideoLabel?
 
     var id: String { entry.id }
+    var title: String { label?.title ?? entry.title }
 
     static func fetch(limit: Int, _ db: Database) throws -> [RecentItem] {
         let entries = try CollectionQueries.recentlyPlayed(limit: limit, db)
         let works = try Work.filter(keys: entries.compactMap(\.workId)).filter(Column("is_removed") == false).fetchAll(db)
         let worksById = Dictionary(uniqueKeysWithValues: works.map { ($0.productId, $0) })
-        let covers = try VideoQueries.covers(entries.filter { $0.kind == "video" }.map { ($0.id, $0.path) }, db)
+        let labels = try VideoQueries.labels(entries.compactMap(PlayableVideo.init(history:)), db)
         return try entries.map { entry in
             if entry.kind == "work", let work = entry.workId.flatMap({ worksById[$0] }) {
-                RecentItem(entry: entry, coverPath: work.mainImageLocalPath, workId: work.productId, trackNumber: try HomeQueries.trackNumber(of: work, db))
+                RecentItem(entry: entry, coverPath: work.mainImageLocalPath, workId: work.productId, trackNumber: try HomeQueries.trackNumber(of: work, db), label: nil)
             } else {
-                RecentItem(entry: entry, coverPath: covers[entry.id], workId: nil, trackNumber: nil)
+                RecentItem(entry: entry, coverPath: labels[entry.id]?.cover, workId: nil, trackNumber: nil, label: labels[entry.id])
             }
         }
     }
@@ -48,7 +51,7 @@ struct RecentTile: View {
                 .aspectRatio(4 / 3, contentMode: .fit)
                 .clipShape(.rect(cornerRadius: 8))
                 .padding(.bottom, 4)
-            Text(item.entry.title).font(.subheadline).lineLimit(1)
+            Text(item.title).font(.subheadline).lineLimit(1)
             Text(item.caption).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(width: width)

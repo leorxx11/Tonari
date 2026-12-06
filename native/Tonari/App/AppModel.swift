@@ -44,7 +44,7 @@ enum Route: Hashable {
     /// 最近添加 on the home page.
     case works(Catalog?)
     case videos
-    /// 好久没听 or 还没听过 in full.
+    /// 好久没播放 or 还没播放过 in full.
     case shelf(HomeShelf)
     /// Every voice actor, circle or tag among a catalog's works.
     case categories(WorkChip.Kind, Catalog)

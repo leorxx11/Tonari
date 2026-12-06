@@ -2,10 +2,12 @@ import Charts
 import SwiftUI
 import TonariCore
 
-/// Listening time from the logs the player writes every few seconds.
+/// Playing time from the logs the players write every few seconds, one
+/// catalog at a time.
 struct ListenStatsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.appDatabase) private var database
+    @State private var catalog = Catalog.dlsite
     @State private var stats: ListenStats?
     @State private var selectedDay: Date?
 
@@ -26,20 +28,28 @@ struct ListenStatsView: View {
                 }
                 if !stats.topWorks.isEmpty {
                     Section("排行榜") {
-                        Rankings(stats: stats)
+                        Rankings(stats: stats, catalog: catalog)
                     }
                 }
             }
         }
         .overlay {
             if let stats, stats.isEmpty {
-                ContentUnavailableView("还没有收听记录", systemImage: "chart.bar", description: Text("播放音声后，收听时长会记录在这里"))
+                ContentUnavailableView("还没有播放记录", systemImage: "chart.bar", description: Text("播放 \(catalog.label) 作品后，时长会记录在这里"))
             }
         }
-        .navigationTitle("收听统计")
+        .navigationTitle("播放统计")
         .navigationBarTitleDisplayMode(.inline)
-        .task {
-            await database.observe({ db in try ListenStats.fetch(db) }) { stats = $0 }
+        .safeAreaInset(edge: .top) {
+            Picker("类型", selection: $catalog) {
+                ForEach(Catalog.allCases, id: \.self) { Text($0.label) }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+        }
+        .task(id: catalog) {
+            await database.observe({ [catalog] db in try ListenStats.fetch(catalog, db) }) { stats = $0 }
         }
     }
 
@@ -81,16 +91,24 @@ struct ListenStatsView: View {
     }
 }
 
-/// Top five works, voice actors and circles, one page each: switch with the
+/// Top five works, voice actors and circles (FANZA: actresses and makers),
+/// one page each: switch with the
 /// segmented control or by swiping, at a fixed height.
 private struct Rankings: View {
-    enum Board: String, CaseIterable {
-        case works = "作品"
-        case voiceActors = "声优"
-        case circles = "社团"
+    enum Board: CaseIterable {
+        case works, voiceActors, circles
+
+        func label(_ catalog: Catalog) -> String {
+            switch self {
+            case .works: "作品"
+            case .voiceActors: WorkChip.Kind.voiceActor.label(catalog)
+            case .circles: WorkChip.Kind.circle.label(catalog)
+            }
+        }
     }
 
     let stats: ListenStats
+    let catalog: Catalog
 
     @Environment(AppModel.self) private var model
     @State private var board = Board.works
@@ -100,7 +118,7 @@ private struct Rankings: View {
     var body: some View {
         VStack(spacing: 10) {
             Picker("排行榜", selection: $board) {
-                ForEach(Board.allCases, id: \.self) { Text($0.rawValue) }
+                ForEach(Board.allCases, id: \.self) { Text($0.label(catalog)) }
             }
             .pickerStyle(.segmented)
             TabView(selection: $board) {
@@ -138,7 +156,7 @@ private struct Rankings: View {
                             .foregroundStyle(index < 3 ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                             .frame(width: 22)
                         if artwork {
-                            LocalImage(path: row.2, seed: row.0).frame(width: 40, height: 40).clipShape(.rect(cornerRadius: 4))
+                            WorkArtwork(productId: row.0, path: row.2).frame(width: 40, height: 40).clipShape(.rect(cornerRadius: 4))
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {

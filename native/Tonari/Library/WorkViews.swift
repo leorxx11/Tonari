@@ -17,18 +17,25 @@ enum CoverShape {
 /// A work's main image filling the frame it's given. A FANZA poster in a
 /// wider frame sits whole in the middle, its sides a blur of itself.
 struct WorkArtwork: View {
-    let work: Work
+    let productId: String
+    let path: String?
     var shape = CoverShape.landscape
 
     var body: some View {
-        if shape == .landscape, Catalog.of(work.productId) == .fanza, let path = work.mainImageLocalPath {
+        if shape == .landscape, Catalog.of(productId) == .fanza, let path {
             ZStack {
                 LocalImage(path: path).blur(radius: 12, opaque: true)
                 LocalImage(path: path, contentMode: .fit)
             }
         } else {
-            LocalImage(path: work.mainImageLocalPath, seed: work.productId)
+            LocalImage(path: path, seed: productId)
         }
+    }
+}
+
+extension WorkArtwork {
+    init(work: Work, shape: CoverShape = .landscape) {
+        self.init(productId: work.productId, path: work.mainImageLocalPath, shape: shape)
     }
 }
 
@@ -66,13 +73,6 @@ struct WorkCover: View {
 }
 
 nonisolated extension Work {
-    /// Up to two voice actors, the circle when none are known.
-    var castLine: String? {
-        guard !voiceActors.isEmpty else { return circleName }
-        let names = voiceActors.prefix(2).joined(separator: "、")
-        return voiceActors.count > 2 ? names + " 等" : names
-    }
-
     /// Voice actors · circle, then any extras, skipping what's unknown.
     func creditLine(_ extras: String?...) -> String {
         ([voiceActors.isEmpty ? nil : voiceActors.joined(separator: "、"), circleName] + extras)

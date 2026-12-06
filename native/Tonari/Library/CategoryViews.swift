@@ -37,7 +37,7 @@ struct CategoryBrowseView: View {
         }
         .task {
             await database.observe({ [kind, catalog] db in
-                LibraryStats(try Work.filter(Column("is_removed") == false).filter(catalog: catalog).fetchAll(db)).entries(for: kind)
+                LibraryStats(try Work.filter(Column("is_removed") == false).filter(catalog: catalog).fetchAll(db))[LibraryStats.Category(kind, catalog)]
             }) { entries = $0 }
         }
     }
@@ -48,7 +48,7 @@ struct CategoryBrowseView: View {
     }
 }
 
-/// A home shelf in full: 好久没听 or 还没听过.
+/// A home shelf in full: 好久没播放 or 还没播放过.
 struct ShelfWorksView: View {
     let shelf: HomeShelf
 
@@ -71,9 +71,9 @@ struct ShelfWorksView: View {
             if works.isEmpty {
                 switch shelf {
                 case .forgotten:
-                    ContentUnavailableView("没有好久没听的作品", systemImage: "clock", description: Text("一个月以上没播放过的作品会出现在这里"))
+                    ContentUnavailableView("没有好久没播放的作品", systemImage: "clock", description: Text("一个月以上没播放过的作品会出现在这里"))
                 case .unplayed:
-                    ContentUnavailableView("作品都听过了", systemImage: "checkmark.circle", description: Text("导入后还没播放过的作品会出现在这里"))
+                    ContentUnavailableView("作品都播放过了", systemImage: "checkmark.circle", description: Text("导入后还没播放过的作品会出现在这里"))
                 }
             }
         }
@@ -100,8 +100,8 @@ nonisolated enum HomeShelf: Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .forgotten: "好久没听"
-        case .unplayed: "还没听过"
+        case .forgotten: "好久没播放"
+        case .unplayed: "还没播放过"
         }
     }
 

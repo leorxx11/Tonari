@@ -143,7 +143,7 @@ struct FanzaCastSection: View {
     private func row(_ actress: FanzaActress) -> some View {
         Button { open(actress) } label: {
             HStack(spacing: 12) {
-                avatar(actress, size: 44)
+                FanzaAvatar(actress: actress, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(actress.name)
                     if !actress.ruby.isEmpty {
@@ -169,7 +169,7 @@ struct FanzaCastSection: View {
                 ForEach(actresses) { actress in
                     Button { open(actress) } label: {
                         VStack(spacing: 4) {
-                            avatar(actress, size: 76)
+                            FanzaAvatar(actress: actress, size: 76)
                             Text(actress.name).font(.footnote).lineLimit(1)
                             if !actress.ruby.isEmpty {
                                 Text(actress.ruby).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
@@ -189,10 +189,16 @@ struct FanzaCastSection: View {
     private func open(_ actress: FanzaActress) {
         model.push(.fanzaActress(actress))
     }
+}
 
-    @ViewBuilder private func avatar(_ actress: FanzaActress, size: CGFloat) -> some View {
+/// An actress's face on FANZA, the first character of her name without one.
+struct FanzaAvatar: View {
+    let actress: FanzaActress
+    let size: CGFloat
+
+    var body: some View {
         let initial = Circle().fill(Color(.tertiarySystemFill))
-            .overlay { Text(String(actress.name.prefix(1))).font(size > 50 ? .title2 : .headline).foregroundStyle(.secondary) }
+            .overlay { Text(String(actress.name.prefix(1))).font(.system(size: size * 0.35)).foregroundStyle(.secondary) }
         Group {
             if let url = URL(string: actress.imageUrl) {
                 RemoteImage(url: url) { $0.resizable().scaledToFill() } placeholder: { initial }

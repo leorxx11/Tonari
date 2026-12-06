@@ -2,12 +2,12 @@ import SwiftUI
 import TonariCore
 
 /// What Tonari keeps on disk, after the iPhone Storage page: caches it can
-/// fetch again, cleared by swiping, and the offline downloads. Covers and
-/// sample images stay: the library and detail pages have nothing to fall
-/// back on without them.
+/// fetch again, cleared by swiping, the offline downloads, and what is only
+/// shown: covers and sample images, which the library and detail pages have
+/// nothing to fall back on without, and imported videos.
 struct StorageView: View {
     enum Area: CaseIterable, Identifiable {
-        case descriptionImages, dlsiteOnline, p115Files, temporary
+        case descriptionImages, online, p115Files, temporary
 
         var id: Self { self }
 
@@ -15,7 +15,7 @@ struct StorageView: View {
             switch self {
             case .p115Files: "115 文件预览"
             case .descriptionImages: "DLsite 简介图片"
-            case .dlsiteOnline: "DLsite 在线缓存"
+            case .online: "在线缓存"
             case .temporary: "临时文件"
             }
         }
@@ -24,7 +24,7 @@ struct StorageView: View {
             switch self {
             case .p115Files: "115 预览"
             case .descriptionImages: "简介图片"
-            case .dlsiteOnline: "DLsite 在线"
+            case .online: "在线"
             case .temporary: "临时文件"
             }
         }
@@ -33,7 +33,7 @@ struct StorageView: View {
             switch self {
             case .p115Files: "资源页打开过的图片、文本和字幕"
             case .descriptionImages: "清理后可在作品页一键下载回来"
-            case .dlsiteOnline: "发现页列表、看过的在线作品和试听"
+            case .online: "发现页列表和图片、看过的在线作品和试听"
             case .temporary: "导出诊断日志、备份时生成"
             }
         }
@@ -42,7 +42,7 @@ struct StorageView: View {
             switch self {
             case .p115Files: "icloud"
             case .descriptionImages: "photo.on.rectangle"
-            case .dlsiteOnline: "safari"
+            case .online: "safari"
             case .temporary: "clock.arrow.circlepath"
             }
         }
@@ -51,7 +51,7 @@ struct StorageView: View {
             switch self {
             case .p115Files: .blue
             case .descriptionImages: .orange
-            case .dlsiteOnline: .indigo
+            case .online: .indigo
             case .temporary: .gray
             }
         }
@@ -62,22 +62,53 @@ struct StorageView: View {
             case .p115Files:
                 return [PreviewFile.p115Cache].filter { manager.fileExists(atPath: $0.path) }
             case .descriptionImages:
-                let images = URL.documentsDirectory.appending(path: "images")
-                let works = (try? manager.contentsOfDirectory(at: images, includingPropertiesForKeys: nil)) ?? []
-                return works.flatMap { work in
-                    ((try? manager.contentsOfDirectory(at: work, includingPropertiesForKeys: nil)) ?? [])
-                        .filter { $0.lastPathComponent.hasPrefix("desc") }
-                }
-            case .dlsiteOnline:
-                return [OnlineWorkCache.directory, DiscoverStore.file].filter { manager.fileExists(atPath: $0.path) }
+                return StorageView.workImages().filter { $0.lastPathComponent.hasPrefix("desc") }
+            case .online:
+                return [OnlineWorkCache.directory, DiscoverStore.file, FanzaDiscoverStore.file].filter { manager.fileExists(atPath: $0.path) }
             case .temporary:
                 return (try? manager.contentsOfDirectory(at: URL.temporaryDirectory, includingPropertiesForKeys: nil)) ?? []
             }
         }
     }
 
+    /// Shown for their size alone.
+    enum Kept: CaseIterable, Identifiable {
+        case dlsiteImages, fanzaImages, videos
+
+        var id: Self { self }
+
+        var title: String {
+            switch self {
+            case .dlsiteImages: "DLsite 图片"
+            case .fanzaImages: "FANZA 图片"
+            case .videos: "导入的视频"
+            }
+        }
+
+        var systemImage: String { self == .videos ? "film" : "photo" }
+        var tint: Color { self == .videos ? .purple : .teal }
+
+        nonisolated var files: [URL] {
+            switch self {
+            case .dlsiteImages: StorageView.workImages(.dlsite).filter { !$0.lastPathComponent.hasPrefix("desc") }
+            case .fanzaImages: StorageView.workImages(.fanza)
+            case .videos: [URL.documentsDirectory.appending(path: "videos")]
+            }
+        }
+    }
+
+    /// The image files of `catalog`'s works (nil: both).
+    private nonisolated static func workImages(_ catalog: Catalog? = nil) -> [URL] {
+        let manager = FileManager.default
+        let images = URL.documentsDirectory.appending(path: "images")
+        let works = (try? manager.contentsOfDirectory(at: images, includingPropertiesForKeys: nil)) ?? []
+        return works.filter { catalog == nil || Catalog.of($0.lastPathComponent) == catalog }
+            .flatMap { (try? manager.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil)) ?? [] }
+    }
+
     @Environment(OfflineDownloads.self) private var offline
     @State private var sizes: [Area: Int] = [:]
+    @State private var keptSizes: [Kept: Int] = [:]
     @State private var confirmingAll = false
     @State private var offlineBytes: Int?
 
@@ -86,7 +117,8 @@ struct StorageView: View {
     }
 
     private var total: Int? {
-        clearable.flatMap { clearable in offlineBytes.map { clearable + $0 } }
+        guard let clearable, let offlineBytes, keptSizes.count == Kept.allCases.count else { return nil }
+        return clearable + offlineBytes + keptSizes.values.reduce(0, +)
     }
 
     var body: some View {
@@ -117,6 +149,14 @@ struct StorageView: View {
                         Text(offlineBytes.map(Formatting.bytes) ?? "计算中…").foregroundStyle(.secondary)
                     }
                 }
+                ForEach(Kept.allCases) { kept in
+                    HStack(spacing: 12) {
+                        icon(kept.systemImage, tint: kept.tint)
+                        Text(kept.title)
+                        Spacer()
+                        Text(keptSizes[kept].map(Formatting.bytes) ?? "计算中…").foregroundStyle(.secondary)
+                    }
+                }
             }
             Section {
                 Button("清理全部缓存 \(clearable.map(Formatting.bytes) ?? "")", role: .destructive) { confirmingAll = true }
@@ -132,7 +172,7 @@ struct StorageView: View {
                 Task { await clear(Area.allCases) }
             }
         } message: {
-            Text("离线下载、封面、样图和媒体库数据不受影响。")
+            Text("离线下载、封面、样图、导入的视频和媒体库数据不受影响。")
         }
     }
 
@@ -149,7 +189,7 @@ struct StorageView: View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(total.map(Formatting.bytes) ?? "计算中…").font(.title2.bold())
-                Text("Tonari 占用，封面、样图和媒体库数据不在其中").font(.caption).foregroundStyle(.secondary)
+                Text("Tonari 占用，媒体库数据不在其中").font(.caption).foregroundStyle(.secondary)
             }
             GeometryReader { proxy in
                 HStack(spacing: 2) {
@@ -181,7 +221,11 @@ struct StorageView: View {
     }
 
     private var segments: [(label: String, tint: Color, bytes: Int)] {
-        Area.allCases.map { ($0.shortTitle, $0.tint, sizes[$0] ?? 0) } + [("离线", .green, offlineBytes ?? 0)]
+        Area.allCases.map { ($0.shortTitle, $0.tint, sizes[$0] ?? 0) } + [
+            ("离线", .green, offlineBytes ?? 0),
+            ("图片", Kept.dlsiteImages.tint, (keptSizes[.dlsiteImages] ?? 0) + (keptSizes[.fanzaImages] ?? 0)),
+            ("视频", Kept.videos.tint, keptSizes[.videos] ?? 0),
+        ]
     }
 
     private func measure() async {
@@ -189,16 +233,19 @@ struct StorageView: View {
         for area in Area.allCases {
             sizes[area] = await Self.size(of: area)
         }
+        for kept in Kept.allCases {
+            keptSizes[kept] = await Self.size(of: kept.files)
+        }
     }
 
     private static func size(of area: Area) async -> Int {
-        await size(of: area.files) + (area == .dlsiteOnline ? URLCache.shared.currentDiskUsage : 0)
+        await size(of: area.files) + (area == .online ? URLCache.shared.currentDiskUsage : 0)
     }
 
     private func clear(_ areas: [Area]) async {
         for area in areas {
             await Self.remove(area.files)
-            if area == .dlsiteOnline {
+            if area == .online {
                 URLCache.shared.removeAllCachedResponses()
                 RemoteImages.memory.removeAllObjects()
             }
@@ -208,9 +255,9 @@ struct StorageView: View {
     }
 
     @concurrent
-    private static func size(of urls: [URL]) async -> Int {
+    private static func size(of urls: @autoclosure @Sendable () -> [URL]) async -> Int {
         let manager = FileManager.default
-        return urls.reduce(0) { total, url in
+        return urls().reduce(0) { total, url in
             var isDirectory: ObjCBool = false
             guard manager.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return total }
             guard isDirectory.boolValue else { return total + fileSize(url) }

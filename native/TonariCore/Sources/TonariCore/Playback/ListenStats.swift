@@ -1,8 +1,8 @@
 import Foundation
 import GRDB
 
-/// Listening time summed from `listen_logs`, as the Flutter stats page
-/// showed it: totals, the last 30 days, and what gets played most.
+/// Playing time summed from `listen_logs`, audio and works' videos alike:
+/// totals, the last 30 days, and what gets played most.
 public struct ListenStats: Sendable {
     public struct Day: Sendable, Identifiable {
         public let date: Date
@@ -21,16 +21,18 @@ public struct ListenStats: Sendable {
     public let totalMs: Int
     public let weekMs: Int
     public let monthMs: Int
-    /// Oldest first, days without listening included as zero.
+    /// Oldest first, days without playing included as zero.
     public let daily: [Day]
     public let topWorks: [Ranked<Work>]
+    /// Actresses and makers when the stats are FANZA's.
     public let topVoiceActors: [Ranked<String>]
     public let topCircles: [Ranked<String>]
 
     public var isEmpty: Bool { totalMs == 0 }
 
-    public static func fetch(_ db: Database, now: Date = .now) throws -> ListenStats {
-        let logs = try ListenLog.fetchAll(db)
+    /// Time spent on the works of `catalog` (nil: both), removed ones included.
+    public static func fetch(_ catalog: Catalog?, _ db: Database, now: Date = .now) throws -> ListenStats {
+        let logs = try ListenLog.fetchAll(db).filter { catalog == nil || Catalog.of($0.workId) == catalog }
         let works = try Work.filter(keys: Set(logs.map(\.workId))).fetchAll(db)
         return compute(logs: logs, works: Dictionary(uniqueKeysWithValues: works.map { ($0.productId, $0) }), now: now)
     }

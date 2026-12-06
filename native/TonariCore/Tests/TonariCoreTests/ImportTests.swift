@@ -174,6 +174,21 @@ struct ScannerAndImportTests {
         #expect(counts == [0, 0, 0, 0, 0])
     }
 
+    @Test func pruningImagesKeepsWhatHasARow() throws {
+        let db = try AppDatabase.inMemory()
+        try db.pruneImages(in: root)
+        try write("images/RJ01000001/main.jpg")
+        try write("images/RJ01000002/main.jpg")
+        try write("images/SSIS-001/main.jpg")
+        try write("video_covers/a.png")
+        try db.writer.write { try Fixtures.work("RJ01000001").insert($0) }
+        try db.writer.write { try Fixtures.work("SSIS-001").insert($0) }
+        try db.removeWork("SSIS-001")
+        try db.pruneImages(in: root)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.appending(path: "images").path).sorted() == ["RJ01000001", "SSIS-001"])
+        #expect(FileManager.default.fileExists(atPath: root.appending(path: "video_covers/a.png").path))
+    }
+
     @Test func localImportAddsFolderOnceAndImportsThroughBookmark() async throws {
         try buildLibrary()
         let db = try AppDatabase.inMemory()

@@ -115,6 +115,9 @@ struct TonariServerTests {
         #expect(ranking.items[0].frontCoverUrl.hasSuffix("snos00540ps.jpg"))
         #expect(ranking.items.contains { $0.number == nil })
         #expect(ranking.items.filter { $0.contentType == "vr" }.count == 2)
+        // The app saves pages with the default coders.
+        let saved = try JSONDecoder().decode(FanzaListPage.self, from: JSONEncoder().encode(ranking))
+        #expect(saved.items == ranking.items && saved.hasMore == ranking.hasMore && saved.total == ranking.total)
         #expect(ranking.hasMore && ranking.total == nil)
 
         let new = try await server.list(.newReleases, page: 1)

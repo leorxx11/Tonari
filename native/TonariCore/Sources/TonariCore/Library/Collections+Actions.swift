@@ -110,12 +110,28 @@ public enum CollectionWorkSort: String, CaseIterable, Sendable {
 }
 
 public enum CollectionQueries {
+    /// A work's main image, with the work it is from.
+    public struct Cover: Sendable, Hashable {
+        public let productId: String
+        public let path: String
+
+        public init?(_ work: Work) {
+            guard let path = work.mainImageLocalPath else { return nil }
+            self.init(productId: work.productId, path: path)
+        }
+
+        init(productId: String, path: String) {
+            self.productId = productId
+            self.path = path
+        }
+    }
+
     public struct Summary: Sendable, Identifiable, Hashable {
         public let collection: LibraryCollection
         public let workCount: Int
         public let videoCount: Int
         /// Up to four covers of the works added last, for the collage.
-        public let covers: [String]
+        public let covers: [Cover]
         public let lastAddedAt: Date?
         public var id: String { collection.id }
     }
@@ -125,11 +141,12 @@ public enum CollectionQueries {
         let works = try countByCollection(db, table: "collection_works", join: "JOIN works w ON w.product_id = m.work_id AND w.is_removed = 0")
         let videos = try countByCollection(db, table: "collection_videos", join: "")
         let coverRows = try Row.fetchAll(db, sql: """
-            SELECT m.collection_id, w.main_image_local_path AS cover FROM collection_works m
+            SELECT m.collection_id, w.product_id, w.main_image_local_path AS cover FROM collection_works m
             JOIN works w ON w.product_id = m.work_id AND w.is_removed = 0
             WHERE w.main_image_local_path IS NOT NULL ORDER BY m.added_at DESC
             """)
-        let covers = Dictionary(grouping: coverRows, by: { $0["collection_id"] as String }).mapValues { Array($0.prefix(4).map { $0["cover"] as String }) }
+        let covers = Dictionary(grouping: coverRows, by: { $0["collection_id"] as String })
+            .mapValues { $0.prefix(4).map { Cover(productId: $0["product_id"], path: $0["cover"]) } }
         let lastRows = try Row.fetchAll(db, sql: """
             SELECT collection_id, MAX(added_at) AS last FROM (
                 SELECT collection_id, added_at FROM collection_works UNION ALL SELECT collection_id, added_at FROM collection_videos
@@ -182,5 +199,17 @@ public enum CollectionQueries {
     /// Latest play of each work or video, newest first.
     public static func recentlyPlayed(limit: Int, _ db: Database) throws -> [PlayHistoryEntry] {
         try PlayHistoryEntry.order(Column("played_at").desc).limit(limit).fetchAll(db)
+    }
+
+    /// Library works in the order they were last played, by their videos
+    /// too unless `audioOnly`.
+    public static func recentlyPlayedWorks(audioOnly: Bool, limit: Int, _ db: Database) throws -> [Work] {
+        let entries = try recentlyPlayed(limit: PlaybackStore.maxHistoryEntries, db)
+        let labels = audioOnly ? [:] : try VideoQueries.labels(entries.compactMap(PlayableVideo.init(history:)), db)
+        var seen: Set<String> = []
+        let ids = entries.compactMap { $0.workId ?? labels[$0.id]?.workId }.filter { seen.insert($0).inserted }
+        let works = try Work.filter(keys: ids).filter(Column("is_removed") == false).fetchAll(db)
+        let worksById = Dictionary(uniqueKeysWithValues: works.map { ($0.productId, $0) })
+        return Array(ids.compactMap { worksById[$0] }.prefix(limit))
     }
 }

@@ -170,7 +170,7 @@ private struct VideoMiniPlayer: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(video.title).font(.subheadline.weight(.medium)).lineLimit(1)
                 if placement != .inline {
-                    Text(video.sourceName).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(video.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -202,7 +202,7 @@ private struct VideoMiniPlayer: View {
                 Button("查看所在文件夹", systemImage: "folder") { model.openFolder(origin) }
             }
         } preview: {
-            MiniPlayerPreview(title: video.title, detail: video.sourceName) {
+            MiniPlayerPreview(title: video.title, detail: video.detail) {
                 VideoThumbnail(coverPath: video.cover, seed: video.video?.id)
                     .frame(width: 80)
             }

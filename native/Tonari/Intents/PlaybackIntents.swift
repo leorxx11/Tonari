@@ -17,15 +17,19 @@ struct ContinueListeningIntent: AudioPlaybackIntent {
 }
 
 /// Plays a work as its page's play button does: where it was left, else
-/// its track list from the start.
+/// from the start. A work with only videos opens Tonari to play one.
 struct PlayWorkIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "播放作品"
-    static let description = IntentDescription("播放资料库里的一部作品，听过的从上次停下的地方继续。")
+    static let description = IntentDescription("播放资料库里的一部作品，播放过的从上次停下的地方继续；视频会打开 Tonari 播放。")
 
     @Parameter(title: "作品")
     var work: WorkEntity
 
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+
     @Dependency private var player: PlaybackController
+    @Dependency private var video: VideoController
+    @Dependency private var model: AppModel
     @Dependency private var database: AppDatabase
 
     static var parameterSummary: some ParameterSummary {
@@ -33,9 +37,19 @@ struct PlayWorkIntent: AudioPlaybackIntent {
     }
 
     @MainActor func perform() async throws -> some IntentResult {
-        let tracks = try await database.reader.read { [id = work.id] in try WorkQueries.tracks(of: id).fetchCount($0) }
-        guard tracks > 0 else { throw IntentFailure.noAudio }
-        player.playWork(work.id, database: database)
+        let (tracks, target) = try await database.reader.read { [id = work.id] db in
+            (try WorkQueries.tracks(of: id).fetchCount(db), try VideoQueries.playTarget(of: id, db))
+        }
+        if tracks > 0 {
+            player.playWork(work.id, database: database)
+        } else if let target {
+            try await continueInForeground(alwaysConfirm: false)
+            model.showingSettings = false
+            model.showingPlayer = false
+            model.playVideo(target, with: video)
+        } else {
+            throw IntentFailure.nothingToPlay
+        }
         return .result()
     }
 }
@@ -118,12 +132,12 @@ struct OpenWorkIntent: OpenIntent {
 }
 
 enum IntentFailure: Error, CustomLocalizedStringResourceConvertible {
-    case nothingPlayed, noAudio, emptyLibrary
+    case nothingPlayed, nothingToPlay, emptyLibrary
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .nothingPlayed: "还没有播放记录"
-        case .noAudio: "这部作品没有音频"
+        case .nothingToPlay: "这部作品没有可播放的文件"
         case .emptyLibrary: "资料库里没有带音频的作品"
         }
     }
