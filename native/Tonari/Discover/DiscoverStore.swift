@@ -35,22 +35,21 @@ final class DiscoverStore {
         saved = FileManager.default.fileExists(atPath: file.path)
             ? (try? JSONDecoder().decode([String: SavedList].self, from: Data(contentsOf: file))) ?? [:]
             : [:]
+        for entry in saved.values {
+            lists[Key(query: entry.list.query, floor: entry.floor)] = List(items: entry.items, total: entry.total, pages: 1)
+        }
     }
 
     func list(_ query: CatalogQuery, floor: DLsiteFloor) -> List {
         lists[Key(query: query, floor: floor)] ?? List()
     }
 
-    /// What's saved, else the first page from DLsite when this list has
-    /// never been fetched.
+    /// The first page from DLsite, unless this list is here already: saved,
+    /// or read this session.
     func load(_ query: CatalogQuery, floor: DLsiteFloor) async {
         let key = Key(query: query, floor: floor)
         guard lists[key] == nil else { return }
-        if let saved = Self.name(key).flatMap({ saved[$0] }) {
-            lists[key] = List(items: saved.items, total: saved.total, pages: 1)
-        } else {
-            await fetch(key, replacing: true)
-        }
+        await fetch(key, replacing: true)
     }
 
     /// Pull to refresh.
