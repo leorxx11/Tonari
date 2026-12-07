@@ -63,6 +63,8 @@ enum Route: Hashable {
     case fanzaSearch
     /// A FANZA work read live, in the library or not.
     case fanzaOnlineWork(FanzaWorkRef)
+    /// A voice actor's works in the library and on DLsite.
+    case voiceActor(String)
     /// An actress's works in the library and on FANZA.
     case fanzaActress(FanzaActress)
 }
@@ -308,6 +310,7 @@ extension View {
             case .fanzaList(let list): FanzaListView(list: list)
             case .fanzaSearch: FanzaSearchView()
             case .fanzaOnlineWork(let ref): FanzaOnlineWorkView(ref: ref)
+            case .voiceActor(let name): VoiceActorView(name: name)
             case .fanzaActress(let actress): FanzaActressView(actress: actress)
             }
         }

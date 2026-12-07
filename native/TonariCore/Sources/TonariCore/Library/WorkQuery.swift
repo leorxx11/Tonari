@@ -303,6 +303,15 @@ public enum WorkQueries {
             .order(sql: "RANDOM()").fetchOne(db)
     }
 
+    /// An actress credited in a FANZA work, removed ones included since the
+    /// play stats count them. `LibraryStats` trims the names it lists.
+    public static func actress(named name: String, _ db: Database) throws -> FanzaActress? {
+        let name = name.trimmingCharacters(in: .whitespaces)
+        return try Work.all().filter(catalog: .fanza).fetchAll(db).lazy
+            .compactMap { $0.fanzaDetail?.actresses.first { $0.name.trimmingCharacters(in: .whitespaces) == name } }
+            .first
+    }
+
     public static func work(_ productId: String) -> QueryInterfaceRequest<Work> {
         Work.filter(key: productId)
     }

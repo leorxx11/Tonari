@@ -111,6 +111,7 @@ private struct Rankings: View {
     let catalog: Catalog
 
     @Environment(AppModel.self) private var model
+    @Environment(\.appDatabase) private var database
     @State private var board = Board.works
 
     private static let rowHeight: CGFloat = 56
@@ -127,7 +128,7 @@ private struct Rankings: View {
                 }
                 .tag(Board.works)
                 page(stats.topVoiceActors.map { ($0.item, $0.item, nil, $0.ms) }, artwork: false) { name in
-                    model.push(.chip(WorkChip(.voiceActor, name)))
+                    model.push(database.route(to: name, in: LibraryStats.Category(.voiceActor, catalog)))
                 }
                 .tag(Board.voiceActors)
                 page(stats.topCircles.map { ($0.item, $0.item, nil, $0.ms) }, artwork: false) { name in

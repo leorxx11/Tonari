@@ -166,7 +166,7 @@ struct WorkDetailView: View {
             if !work.voiceActors.isEmpty {
                 FlowLayout(spacing: 0, lineSpacing: 2) {
                     ForEach(Array(work.voiceActors.enumerated()), id: \.offset) { index, name in
-                        Button((index > 0 ? "、" : "") + name) { model.push(.chip(WorkChip(.voiceActor, name))) }
+                        Button((index > 0 ? "、" : "") + name) { model.push(.voiceActor(name)) }
                     }
                 }
                 .font(.body)

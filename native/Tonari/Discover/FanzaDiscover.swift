@@ -261,38 +261,16 @@ struct FanzaListView: View {
 
 /// Searches FANZA's AV floor from the discover tab.
 struct FanzaSearchView: View {
-    @State private var text = ""
-    @State private var list: FanzaList?
-    @State private var searching = true
+    @Environment(AppModel.self) private var model
+    @State private var sort = FanzaSearchSort.popular
 
     var body: some View {
-        Group {
-            if let list {
-                FanzaListContent(list: list) { EmptyView() }
-            } else {
-                ContentUnavailableView("搜索 FANZA", systemImage: "magnifyingglass", description: Text("按标题、女优、番号搜索 FANZA 的视频"))
+        SiteSearchView(site: .fanza, hint: "按标题、女优、番号搜索 FANZA 的视频") { keyword in
+            let list = FanzaList.search(keyword, sort)
+            FanzaListContent(list: list) {
+                SearchResultsBar(total: model.fanzaDiscover.list(list).total, sort: $sort, label: \.label)
             }
         }
-        .searchable(text: $text, isPresented: $searching, prompt: "搜索 FANZA")
-        .onSubmit(of: .search) {
-            let keyword = text.trimmingCharacters(in: .whitespaces)
-            if !keyword.isEmpty { list = .search(keyword, sort) }
-        }
-        .navigationTitle("搜索 FANZA")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if case .search(let keyword, let sort) = list {
-                Menu("排序", systemImage: "arrow.up.arrow.down") {
-                    Picker("排序", selection: Binding(get: { sort }, set: { list = .search(keyword, $0) })) {
-                        ForEach(FanzaSearchSort.allCases, id: \.self) { Text($0.label) }
-                    }
-                }
-            }
-        }
-    }
-
-    private var sort: FanzaSearchSort {
-        if case .search(_, let sort) = list { sort } else { .popular }
     }
 }
 
@@ -304,45 +282,50 @@ struct FanzaListContent<Header: View>: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.appDatabase) private var database
+    @AppStorage(TonariServer.urlKey) private var serverAddress = ""
     @State private var owned: Set<String> = []
+
+    private struct LoadKey: Equatable {
+        let list: FanzaList
+        let server: String
+    }
 
     var body: some View {
         let state = model.fanzaDiscover.list(list)
         List {
             header()
-            ForEach(Array(state.items.enumerated()), id: \.element.id) { index, item in
-                NavigationLink(value: item.route(in: owned)) {
-                    FanzaRow(item: item, owned: item.isOwned(in: owned))
+            if serverAddress.isEmpty {
+                ServerPrompt(site: .fanza).listRowSeparator(.hidden)
+            } else {
+                ForEach(Array(state.items.enumerated()), id: \.element.id) { index, item in
+                    NavigationLink(value: item.route(in: owned)) {
+                        FanzaRow(item: item, owned: item.isOwned(in: owned))
+                    }
+                    .navigationLinkIndicatorVisibility(.hidden)
+                    .onAppear {
+                        if index == state.items.count - 1 { Task { await model.fanzaDiscover.loadMore(list) } }
+                    }
                 }
-                .navigationLinkIndicatorVisibility(.hidden)
-                .onAppear {
-                    if index == state.items.count - 1 { Task { await model.fanzaDiscover.loadMore(list) } }
+                if !state.items.isEmpty {
+                    if state.loading { ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden) }
+                } else if state.loading || (state.pages == 0 && state.error == nil) {
+                    ForEach(0..<8, id: \.self) { index in
+                        FanzaRowPlaceholder(rank: list.isRanking ? index + 1 : nil)
+                    }
+                } else {
+                    EmptyListRow(error: state.error) { await model.fanzaDiscover.refresh(list) }
                 }
-            }
-            if state.items.isEmpty && state.error == nil && (state.loading || state.pages == 0) {
-                ForEach(0..<8, id: \.self) { index in
-                    FanzaRowPlaceholder(rank: list.isRanking ? index + 1 : nil)
-                }
-            } else if state.loading {
-                ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden)
             }
         }
         .listStyle(.plain)
-        .overlay {
-            if let error = state.error, state.items.isEmpty {
-                ContentUnavailableView {
-                    Label("加载失败", systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text(error)
-                } actions: {
-                    Button("重试") { Task { await model.fanzaDiscover.refresh(list) } }
-                }
-            } else if !state.loading, state.pages > 0, state.items.isEmpty {
-                ContentUnavailableView("没有作品", systemImage: "tray")
-            }
+        .refreshable {
+            guard !serverAddress.isEmpty else { return }
+            await model.fanzaDiscover.refresh(list)
         }
-        .refreshable { await model.fanzaDiscover.refresh(list) }
-        .task(id: list) { await model.fanzaDiscover.load(list) }
+        .task(id: LoadKey(list: list, server: serverAddress)) {
+            guard !serverAddress.isEmpty else { return }
+            await model.fanzaDiscover.load(list)
+        }
         .task { await database.observe(LibraryIds.fetch) { owned = $0 } }
     }
 }

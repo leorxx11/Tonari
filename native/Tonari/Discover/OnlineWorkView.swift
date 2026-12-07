@@ -318,7 +318,7 @@ struct OnlineWorkView: View {
             if !work.voiceActors.isEmpty {
                 FlowLayout(spacing: 0, lineSpacing: 2) {
                     ForEach(Array(work.voiceActors.enumerated()), id: \.offset) { index, name in
-                        Button((index > 0 ? "、" : "") + name) { model.push(.catalog(.creator(name))) }
+                        Button((index > 0 ? "、" : "") + name) { model.push(.voiceActor(name)) }
                     }
                 }
             }
@@ -346,7 +346,9 @@ struct OnlineWorkView: View {
             work.seriesId.map { .catalog(.series(id: $0, name: chip.value)) } ?? .chip(chip)
         case .circle:
             .catalog(.circle(chip.value))
-        case .voiceActor, .scenarioWriter, .illustrator, .musician:
+        case .voiceActor:
+            .voiceActor(chip.value)
+        case .scenarioWriter, .illustrator, .musician:
             .catalog(.creator(chip.value))
         }
     }

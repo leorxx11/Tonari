@@ -7,6 +7,7 @@ struct CategoryBrowseView: View {
     let kind: WorkChip.Kind
     let catalog: Catalog
 
+    @Environment(AppModel.self) private var model
     @Environment(\.appDatabase) private var database
     @State private var entries: [LibraryStats.Entry] = []
     @State private var byName = false
@@ -14,7 +15,7 @@ struct CategoryBrowseView: View {
 
     var body: some View {
         List(shown, id: \.name) { entry in
-            NavigationLink(value: Route.chip(WorkChip(kind, entry.name))) {
+            Button { model.push(database.route(to: entry.name, in: category)) } label: {
                 HStack(spacing: 14) {
                     Image(systemName: SearchView.symbol(kind))
                         .font(.title3)
@@ -25,8 +26,12 @@ struct CategoryBrowseView: View {
                         Text(entry.name).lineLimit(1)
                         Text("\(entry.count) 部作品").font(.subheadline).foregroundStyle(.secondary)
                     }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                 }
+                .contentShape(.rect)
             }
+            .buttonStyle(.plain)
         }
         .listStyle(.plain)
         .searchable(text: $filter, prompt: "筛选\(kind.label(catalog))")
@@ -36,11 +41,13 @@ struct CategoryBrowseView: View {
             Button(byName ? "按作品数" : "按名称") { byName.toggle() }
         }
         .task {
-            await database.observe({ [kind, catalog] db in
-                LibraryStats(try Work.filter(Column("is_removed") == false).filter(catalog: catalog).fetchAll(db))[LibraryStats.Category(kind, catalog)]
+            await database.observe({ [category, catalog] db in
+                LibraryStats(try Work.filter(Column("is_removed") == false).filter(catalog: catalog).fetchAll(db))[category]
             }) { entries = $0 }
         }
     }
+
+    private var category: LibraryStats.Category { LibraryStats.Category(kind, catalog) }
 
     private var shown: [LibraryStats.Entry] {
         let matching = filter.isEmpty ? entries : entries.filter { $0.name.localizedStandardContains(filter) }

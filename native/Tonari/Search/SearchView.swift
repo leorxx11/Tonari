@@ -30,7 +30,7 @@ struct SearchView: View {
     @State private var scope = Scope.all
     @State private var works: [Work] = []
     @State private var stats = LibraryStats([])
-    @State private var recents = RecentSearches()
+    @State private var recents = RecentSearches(key: "search.recent")
     @State private var browsed = LibraryStats.Category.circles
     @State private var browseByName = false
 
@@ -82,26 +82,14 @@ struct SearchView: View {
                 .padding(.top, 40)
                 .listRowSeparator(.hidden)
         } else {
-            Section {
-                ForEach(recents.items) { item in
-                    recentRow(item)
-                }
-                .onDelete { recents.remove(at: $0) }
-            } header: {
-                HStack {
-                    Text("最近搜索").font(.title3.bold()).foregroundStyle(.primary)
-                    Spacer()
-                    Button("清除") { recents.clear() }.font(.body)
-                }
-                .textCase(nil)
-            }
+            RecentSearchesSection(recents: recents) { recentRow($0) }
         }
     }
 
     private var browse: some View {
         Section {
             ForEach(browseEntries, id: \.name) { entry in
-                chipRow(WorkChip(browsed.kind, entry.name), count: entry.count)
+                chipRow(WorkChip(browsed.kind, entry.name), in: browsed, count: entry.count)
             }
         } header: {
             VStack(spacing: 10) {
@@ -128,26 +116,16 @@ struct SearchView: View {
     @ViewBuilder private func recentRow(_ item: RecentSearches.Item) -> some View {
         switch item {
         case .query(let text):
-            Button {
+            RecentQueryRow(text: text) {
                 query = text
                 recents.record(item)
-            } label: {
-                HStack(spacing: 14) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(.secondary)
-                        .frame(width: 48, height: 48)
-                    Text(text)
-                    Spacer()
-                }
-                .contentShape(.rect)
             }
-            .buttonStyle(.plain)
         case .work(let productId, let title, let cover):
             workRow(productId: productId, title: title, cover: cover, detail: "作品 · \(productId)")
         case .chip(let chip):
             let found = LibraryStats.Category.allCases.lazy.filter { $0.kind == chip.kind }
                 .compactMap { category in stats[category].first { $0.name == chip.value }.map { (category, $0.count) } }.first
-            chipRow(chip, count: found?.1, kindLabel: found?.0.label ?? chip.kind.label)
+            chipRow(chip, in: found?.0, count: found?.1, kindLabel: found?.0.label ?? chip.kind.label)
         }
     }
 
@@ -174,7 +152,7 @@ struct SearchView: View {
         ForEach(categories, id: \.self) { category in
             Section(category.label) {
                 ForEach(result[category], id: \.name) { entry in
-                    chipRow(WorkChip(category.kind, entry.name), count: entry.count)
+                    chipRow(WorkChip(category.kind, entry.name), in: category, count: entry.count)
                 }
             }
         }
@@ -203,10 +181,11 @@ struct SearchView: View {
         .buttonStyle(.plain)
     }
 
-    private func chipRow(_ chip: WorkChip, count: Int?, kindLabel: String? = nil) -> some View {
+    /// `category` is nil for a recent name the library no longer has.
+    private func chipRow(_ chip: WorkChip, in category: LibraryStats.Category?, count: Int?, kindLabel: String? = nil) -> some View {
         Button {
             recents.record(.chip(chip))
-            model.searchPath.append(Route.chip(chip))
+            model.searchPath.append(category.map { database.route(to: chip.value, in: $0) } ?? .chip(chip))
         } label: {
             HStack(spacing: 14) {
                 Image(systemName: Self.symbol(chip.kind))
@@ -251,6 +230,45 @@ private struct SearchPhase<Content: View>: View {
     var body: some View { content(isSearching) }
 }
 
+/// Past searches under 最近搜索, deleted by swiping or cleared at once.
+struct RecentSearchesSection<Row: View>: View {
+    let recents: RecentSearches
+    @ViewBuilder let row: (RecentSearches.Item) -> Row
+
+    var body: some View {
+        Section {
+            ForEach(recents.items) { row($0) }
+                .onDelete { recents.remove(at: $0) }
+        } header: {
+            HStack {
+                Text("最近搜索").font(.title3.bold()).foregroundStyle(.primary)
+                Spacer()
+                Button("清除") { recents.clear() }.font(.body)
+            }
+            .textCase(nil)
+        }
+    }
+}
+
+struct RecentQueryRow: View {
+    let text: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                    .frame(width: 48, height: 48)
+                Text(text)
+                Spacer()
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 /// Searches picked on this device, newest first. Kept in user defaults, not
 /// the database, so backups leave them out.
 @Observable
@@ -269,13 +287,15 @@ final class RecentSearches {
         }
     }
 
-    private static let key = "search.recent"
     private static let limit = 20
 
+    private let key: String
     private(set) var items: [Item]
 
-    init() {
-        items = UserDefaults.standard.string(forKey: Self.key).map { try! JSONDecoder().decode([Item].self, from: Data($0.utf8)) } ?? []
+    /// `key` keeps each search page's own list.
+    init(key: String) {
+        self.key = key
+        items = UserDefaults.standard.string(forKey: key).map { try! JSONDecoder().decode([Item].self, from: Data($0.utf8)) } ?? []
     }
 
     func record(_ item: Item) {
@@ -297,7 +317,7 @@ final class RecentSearches {
 
     private func save() {
         // A JSON string rather than data, so backups (string / number / list prefs only) carry it.
-        UserDefaults.standard.set(String(decoding: try! JSONEncoder().encode(items), as: UTF8.self), forKey: Self.key)
+        UserDefaults.standard.set(String(decoding: try! JSONEncoder().encode(items), as: UTF8.self), forKey: key)
     }
 }
 

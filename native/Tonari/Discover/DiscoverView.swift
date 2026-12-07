@@ -29,14 +29,7 @@ struct DiscoverView: View {
                     .pickerStyle(.segmented)
                     .padding(.horizontal, 16)
                     if serverAddress.isEmpty {
-                        ContentUnavailableView {
-                            Label("先设置服务器", systemImage: "server.rack")
-                        } description: {
-                            Text("\(site.label) 的排行、新作和特价经 Tonari 服务器读取")
-                        } actions: {
-                            Button("设置服务器") { model.openServerSettings() }.buttonStyle(.borderedProminent)
-                        }
-                        .padding(.top, 40)
+                        ServerPrompt(site: site).padding(.top, 40)
                     } else {
                         switch site {
                         case .dlsite:

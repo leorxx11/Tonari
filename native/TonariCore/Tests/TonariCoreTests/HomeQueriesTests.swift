@@ -122,6 +122,8 @@ struct HomeQueriesTests {
         }
         #expect(voiceActors == ["声优A"])
         #expect(actresses.map(\.name) == ["女优B", "女优A"])
+        let named = try database.reader.read { db in try ["女优A", "声优A"].map { try WorkQueries.actress(named: $0, db)?.id } }
+        #expect(named == ["女优A", nil])
     }
 
     @Test func randomNeedsEveryTag() throws {

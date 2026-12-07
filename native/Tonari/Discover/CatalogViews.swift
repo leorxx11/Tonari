@@ -13,7 +13,7 @@ struct CatalogListView: View {
     }
 
     var body: some View {
-        CatalogList(query: query)
+        CatalogList(query: query) { EmptyView() }
             .navigationTitle(query.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -40,27 +40,16 @@ struct CatalogListView: View {
 /// Searches DLsite (with the account's usual conditions) from the discover
 /// tab, apart from the library search.
 struct CatalogSearchView: View {
-    @State private var text = ""
-    @State private var query: CatalogQuery?
-    @State private var searching = true
+    @Environment(AppModel.self) private var model
+    @AppStorage(DiscoverStore.floorKey) private var floor = DLsiteFloor.maniax
+    @State private var sort = CatalogSort.popular
 
     var body: some View {
-        Group {
-            if let query {
-                CatalogList(query: query)
-            } else {
-                ContentUnavailableView("搜索 DLsite", systemImage: "magnifyingglass", description: Text("在音声・ASMR 里按标题、社团、声优、标签搜索"))
+        SiteSearchView(site: .dlsite, hint: "在音声・ASMR 里按标题、社团、声优、标签搜索") { keyword in
+            let query = CatalogQuery.search(keyword, sort)
+            CatalogList(query: query) {
+                SearchResultsBar(total: model.discover.list(query, floor: floor).total, sort: $sort, label: \.label)
             }
-        }
-        .searchable(text: $text, isPresented: $searching, prompt: "搜索 DLsite")
-        .onSubmit(of: .search) {
-            let keyword = text.trimmingCharacters(in: .whitespaces)
-            if !keyword.isEmpty { query = .search(keyword, query?.sort ?? .popular) }
-        }
-        .navigationTitle("搜索 DLsite")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if let query, let sort = query.sort { CatalogSortMenu(sort: sort) { self.query = query.sorted($0) } }
         }
     }
 }
@@ -78,59 +67,101 @@ struct CatalogSortMenu: View {
     }
 }
 
-/// One DLsite list: rankings with their numbers, the rest loading more as
-/// the end scrolls in.
-private struct CatalogList: View {
+/// One DLsite list under an optional header: rankings with their numbers,
+/// the rest loading more as the end scrolls in.
+struct CatalogList<Header: View>: View {
     let query: CatalogQuery
+    @ViewBuilder let header: () -> Header
 
     @Environment(AppModel.self) private var model
     @Environment(\.appDatabase) private var database
     @AppStorage(DiscoverStore.floorKey) private var floor = DLsiteFloor.maniax
+    @AppStorage(TonariServer.urlKey) private var serverAddress = ""
     @State private var owned: Set<String> = []
+
+    private struct LoadKey: Equatable {
+        let query: CatalogQuery
+        let floor: DLsiteFloor
+        let server: String
+    }
 
     var body: some View {
         let list = model.discover.list(query, floor: floor)
         List {
-            ForEach(Array(list.items.enumerated()), id: \.element.id) { index, item in
-                NavigationLink(value: Route.onlineWork(item.productId)) {
-                    CatalogRow(item: item, rank: query.isPaged ? nil : index + 1, owned: owned.contains(item.productId))
+            header()
+            if serverAddress.isEmpty {
+                ServerPrompt(site: .dlsite).listRowSeparator(.hidden)
+            } else {
+                ForEach(Array(list.items.enumerated()), id: \.element.id) { index, item in
+                    NavigationLink(value: Route.onlineWork(item.productId)) {
+                        CatalogRow(item: item, rank: query.isPaged ? nil : index + 1, owned: owned.contains(item.productId))
+                    }
+                    .navigationLinkIndicatorVisibility(.hidden)
+                    .onAppear {
+                        if index == list.items.count - 1 { Task { await model.discover.loadMore(query, floor: floor) } }
+                    }
                 }
-                .navigationLinkIndicatorVisibility(.hidden)
-                .onAppear {
-                    if index == list.items.count - 1 { Task { await model.discover.loadMore(query, floor: floor) } }
+                if !list.items.isEmpty {
+                    if list.loading { ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden) }
+                } else if list.loading || (list.pages == 0 && list.error == nil) {
+                    ForEach(0..<8, id: \.self) { index in
+                        CatalogRowPlaceholder(rank: query.isPaged ? nil : index + 1)
+                    }
+                } else {
+                    EmptyListRow(error: list.error) { await model.discover.refresh(query, floor: floor) }
                 }
-            }
-            if list.items.isEmpty && list.error == nil && (list.loading || list.pages == 0) {
-                ForEach(0..<8, id: \.self) { index in
-                    CatalogRowPlaceholder(rank: query.isPaged ? nil : index + 1)
-                }
-            } else if list.loading {
-                ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden)
             }
         }
         .listStyle(.plain)
-        .overlay {
-            if let error = list.error, list.items.isEmpty {
+        .refreshable {
+            guard !serverAddress.isEmpty else { return }
+            await model.discover.refresh(query, floor: floor)
+        }
+        .task(id: LoadKey(query: query, floor: floor, server: serverAddress)) {
+            guard !serverAddress.isEmpty else { return }
+            await model.discover.load(query, floor: floor)
+        }
+        .task { await database.observe(LibraryIds.fetch) { owned = $0 } }
+    }
+}
+
+/// Stands in for a site's works until a server is set.
+struct ServerPrompt: View {
+    let site: Catalog
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("先设置服务器", systemImage: "server.rack")
+        } description: {
+            Text("\(site.label) 上的作品经 Tonari 服务器读取")
+        } actions: {
+            Button("设置服务器") { model.openServerSettings() }.buttonStyle(.borderedProminent)
+        }
+    }
+}
+
+/// In a site's list that failed to load or holds no works.
+struct EmptyListRow: View {
+    let error: String?
+    let retry: () async -> Void
+
+    var body: some View {
+        Group {
+            if let error {
                 ContentUnavailableView {
                     Label("加载失败", systemImage: "wifi.exclamationmark")
                 } description: {
                     Text(error)
                 } actions: {
-                    Button("重试") { Task { await model.discover.refresh(query, floor: floor) } }
+                    Button("重试") { Task { await retry() } }
                 }
-            } else if !list.loading, list.pages > 0, list.items.isEmpty {
+            } else {
                 ContentUnavailableView("没有作品", systemImage: "tray")
             }
         }
-        .refreshable { await model.discover.refresh(query, floor: floor) }
-        .task(id: QueryKey(query: query, floor: floor)) { await model.discover.load(query, floor: floor) }
-        .task { await database.observe(LibraryIds.fetch) { owned = $0 } }
+        .listRowSeparator(.hidden)
     }
-}
-
-private struct QueryKey: Hashable {
-    let query: CatalogQuery
-    let floor: DLsiteFloor
 }
 
 /// Product ids in the library, to mark what's already owned.

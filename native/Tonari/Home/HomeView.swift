@@ -240,7 +240,7 @@ struct HomeView: View {
         section("常听声优", route: nil) {
             people {
                 ForEach(content.voiceActors, id: \.self) { name in
-                    person(name, route: .chip(WorkChip(.voiceActor, name))) { Monogram(name: name).frame(width: 64, height: 64) }
+                    person(name, route: .voiceActor(name)) { Monogram(name: name).frame(width: 64, height: 64) }
                 }
             }
         }
