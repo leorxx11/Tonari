@@ -36,10 +36,11 @@ final class EnrichmentQueue {
     }
 
     /// Enriches every pending work, re-querying after each pass so works
-    /// imported meanwhile are picked up too.
+    /// imported meanwhile are picked up too. Without a server they wait:
+    /// saving one in settings runs this again.
     func runPending(reset: Bool = false) async {
         if reset { attempts = [:] }
-        guard !running else { return }
+        guard !running, TonariServer.isConfigured else { return }
         running = true
         defer {
             running = false

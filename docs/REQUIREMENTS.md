@@ -4,7 +4,7 @@
 
 ## 1. 定位
 
-iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单位组织音视频，也能按番号整理 FANZA 视频作品。音源可以在手机本地，也可以放在 115 网盘、Google 云端硬盘、百度网盘或 WebDAV 服务器上；DLsite 作品的元数据由 App 从 DLsite 抓取，FANZA 作品的经 Tonari 服务器从 FANZA 查询；标题、简介、曲目名可用自己配置的 LLM 翻译成中文。
+iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单位组织音视频，也能按番号整理 FANZA 视频作品。音源可以在手机本地，也可以放在 115 网盘、Google 云端硬盘、百度网盘或 WebDAV 服务器上；作品的元数据经 Tonari 服务器从 DLsite、FANZA 查询；标题、简介、曲目名可用自己配置的 LLM 翻译成中文。
 
 ## 2. 范围与约束
 
@@ -22,7 +22,7 @@ iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单
 - **网络 / 解析**：URLSession；HTML 用 SwiftSoup；WebDAV 自写 PROPFIND
 - **凭据**：Keychain（115 Cookie、Google refresh token、百度 token、WebDAV 密码、LLM API Key、服务器 token）
 - **工程**：纯逻辑放 SPM 包 `TonariCore`，可在 macOS 上 `swift test`
-- **服务端**：Go（只用标准库），同仓库 `server/`，负责站点检索与解析；现有 FANZA 接口（S1），App 在 N15 接入，见 [SERVER.md](SERVER.md)
+- **服务端**：Go（标准库 + goquery），同仓库 `server/`，负责站点检索与解析；FANZA（S1）与 DLsite（S2）都走它，见 [SERVER.md](SERVER.md)
 
 ### 2.3 不做
 
@@ -48,10 +48,10 @@ iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单
 
 ### 3.2 元数据
 
-- 入库后在后台逐部补全，每部作品每次启动最多尝试两次；单作品详情页 ⋯ 提供「刷新资料」（同时更新元数据与统计，图片地址变了自动重下图片并刷新缩略图缓存，标题或简介变了清除对应译文；FANZA 请求带 `?fresh=1` 绕过服务端 24 小时缓存）和「强制重下图片」。
-- **资料更新**（设置 → 媒体库 → 资料更新，亦可从 DLsite / FANZA 作品墙 ⋯ 进入）：统一管理待补全作品、解析版本升级队列（`works.metadata_version` 记录解析版本，规则升级时启动仅在消息里提示不静默抓取，升级与按目录全量刷新共用一套可随时暂停/跨启动续传的队列）以及全库批量统计更新（DLsite `product/info/ajax` 每批 30 部，FANZA `POST /v1/fanza/stats/batch` 每批 20 部；距上次统计更新满 15 天时启动写一条消息提醒）。DLsite 作品由 App 直连 DLsite，FANZA 作品走服务器。
-- **DLsite 数据来源**：作品页 HTML `https://www.dlsite.com/maniax/work/=/product_id/{RJ}.html`（带 Cookie `adultchecked=1; locale=zh-cn`，解析中文页的作品信息表），加 `product/info/ajax?product_id={RJ}`（评分、销量、价格）。
-- **图片**：封面与样品图缓存到 `Documents/images/<RJ>/`，下载时带 `Referer: https://www.dlsite.com/`。主图地址是 `https://img.dlsite.jp/modpub/images2/work/doujin/{bucket}/{RJ}_img_main.jpg`，`bucket` 为 RJ 数字部分向上取整到千位，例如 RJ01560714 → RJ01561000。
+- 入库后在后台逐部补全，每部作品每次启动最多尝试两次；单作品详情页 ⋯ 提供「刷新资料」（同时更新元数据与统计，图片地址变了自动重下图片并刷新缩略图缓存，标题或简介变了清除对应译文；请求带 `?fresh=1` 绕过服务端 24 小时缓存）和「强制重下图片」。
+- **资料更新**（设置 → 媒体库 → 资料更新，亦可从 DLsite / FANZA 作品墙 ⋯ 进入）：统一管理待补全作品、解析版本升级队列（`works.metadata_version` 记录解析版本，规则升级时启动仅在消息里提示不静默抓取，升级与按目录全量刷新共用一套可随时暂停/跨启动续传的队列）以及全库批量统计更新（DLsite 每批 30 部，FANZA 每批 20 部；距上次统计更新满 15 天时启动写一条消息提醒）。补全、刷新、更新统计都经服务器：没配置时后台补全先不跑，手动点会提示先设置；在设置里保存服务器后自动补全等着的作品。
+- **DLsite 数据来源**：Tonari 服务器；没填时照样能导入和播放，只是没有资料。服务器读作品页 HTML `https://www.dlsite.com/maniax/work/=/product_id/{RJ}.html`（带 Cookie `adultchecked=1; locale=zh-cn`，解析中文页的作品信息表），加 `product/info/ajax?product_id={RJ}`（评分、销量、价格）。翻译版页面缺样图、声优等，由服务器用原版的补上。
+- **图片**：封面与样品图缓存到 `Documents/images/<RJ>/`，手机直接下载，带 `Referer: https://www.dlsite.com/`。主图地址是 `https://img.dlsite.jp/modpub/images2/work/doujin/{bucket}/{RJ}_img_main.jpg`，`bucket` 为 RJ 数字部分向上取整到千位，例如 RJ01560714 → RJ01561000。
 - 抓取失败不影响播放。
 - **FANZA 数据来源**：Tonari 服务器（[SERVER.md](SERVER.md)），地址和 token 在设置里填，token 存 Keychain、随备份导出；没填时不能导入 FANZA 作品。`match` 按番号找数字版，优先品番完全一致的，没有时取带后缀的变体版本（如 `START-023-V` 特典版，详情页会提示），同组取配信最新的一部，cid 记在作品上（`fanza_content_id`），之后刷新不再重搜；再用 `works/{cid}` 写入。标题、简介（服务端把 FANZA 的 `<br>` 换行转成纯文本）、发售日、女优、片商、系列、类型、评分、收藏数、排名与 DLsite 共用列；FANZA 自己的品番、配信开始日、时长、厂牌、导演、内容类型、相关标签、女优读音与头像、是否独占、评分分布存 `fanza_detail` JSON。FANZA 上没有数字版时写消息，作品照常播放。
 - **FANZA 图片**：主图是正封 `ps`（竖版海报，作品墙、主页、播放器都用它）；图库是整张封套 `pl` 打头、后面接样图。都缓存到 `Documents/images/<番号>/`，手机直接从 DMM 图片 CDN 下载（不限 IP）；女优头像在线加载。卡片：FANZA 作品墙用竖版海报（网格一排 3 张，大封面一排 2 张，列表是竖版小图）；和 DLsite 混排的地方保持 4:3 框，海报居中、两边是它自己的模糊。
@@ -62,9 +62,9 @@ iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单
 
 ### 3.3 在线（DLsite / FANZA）
 
-- **发现 Tab**：成人区 / 全年龄区切换，展示排行、新作、特价；列表固定使用账号默认条件：男性向、同人、音声，语言限日文、中文与无语言限制。已入库的作品会标出来。
+- **发现 Tab**：DLsite 与 FANZA 都经 Tonari 服务器读取，没配置时整页提示先去设置。DLsite 页：成人区 / 全年龄区切换，展示排行、新作、特价；列表固定使用账号默认条件：男性向、同人、音声，语言限日文、中文与无语言限制。已入库的作品会标出来。
 - **搜索 DLsite**与**在线作品页**：在线作品页和资料库作品页同一布局，但不入库；能听 chobit 试听（逐首播放，不上锁屏）；可加入本地心愿单。
-- **FANZA 发现**（经 Tonari 服务器）：发现 Tab 顶部分段切换 DLsite / FANZA。FANZA 页有排行榜（日 / 周 / 月，前 5 + 完整榜单，各 100 名）、新作、特价，工具栏搜索 FANZA（人气 / 最新 / 评分 / 价格四种排序）。不排除 VR。列表显示价格，特价写折后价、折扣和截止日；已入库的作品标出来，点开进资料库页。排行、新作、特价的第一页存在本机，冷启动先显示上次的内容，启动时刷新超过 12 小时的。
+- **FANZA 发现**：发现 Tab 顶部分段切换 DLsite / FANZA。FANZA 页有排行榜（日 / 周 / 月，前 5 + 完整榜单，各 100 名）、新作、特价，工具栏搜索 FANZA（人气 / 最新 / 评分 / 价格四种排序）。不排除 VR。列表显示价格，特价写折后价、折扣和截止日；已入库的作品标出来，点开进资料库页。排行、新作、特价的第一页存在本机，冷启动先显示上次的内容，启动时刷新超过 12 小时的。
 - **FANZA 在线作品页**：和资料库 FANZA 作品页同样的区块，图片走网络、不入库；播放区换成心愿单、预览、在 FANZA 中打开。没有番号的作品能看，不能加心愿单。
 - **女优页**：资料库作品页和在线页点女优都进这里：头像、名字、读音，「资料库里 N 部」，下面是 FANZA 上她的作品（人气序，翻页）。
 - **心愿单**：本地清单（发现页右上角统一爱心入口），记下以后要入库的作品，DLsite 按 RJ 号、FANZA 按番号存；按加入时间交错挂在中轴树干两侧（左 DLsite 4:3 横图、右 FANZA 竖版正封，设计稿 [design/wishlist.html](design/wishlist.html) 方案 A），资料库里出现同编号作品后变淡并打勾。不做 DLsite 网页登录与账号愿望单。
@@ -123,7 +123,7 @@ iOS 上的 ASMR / 同人音声播放器，以 DLsite 作品（RJ 编号）为单
 
 - 后台模糊（默认开）：离开 App 时盖上模糊层，多任务界面里看不到内容。
 - 封面和图片只存 App 沙盒，不申请相册权限；不接入第三方统计或崩溃收集。
-- 发给 Tonari 服务器的是 FANZA 番号、作品编号、女优编号和 FANZA 搜索词，服务器由用户在设置里自己填；文件不经过它。
+- 发给 Tonari 服务器的是 RJ 编号、番号、FANZA 作品编号、女优编号、声优与社团名、标签与系列编号和搜索词，服务器由用户在设置里自己填；文件不经过它。
 - 应用锁交给系统：长按 App 图标 →「需要面容 ID」。
 
 ### 3.10 数据与诊断
@@ -155,7 +155,7 @@ App Intents：继续收听、播放作品、随机播放、睡眠定时、打开
 | 数据库 | GRDB，沿用 Flutter 版 Drift schema |
 | 音频 / 视频 | AVPlayer / mdk-sdk |
 | 云存储 | WebDAV 直连 + 115 Cookie 登录直连 + Google Drive API（只读）+ 百度网盘开放平台；115 OpenAPI、Alist 中间层、本地流播代理都已放弃 |
-| 服务端 / 同步 | 自己维护的服务端负责站点检索与解析，App 只请求它的接口，站点改版不用发 App（现有 FANZA 接口，App 在 N15 接入，见 [SERVER.md](SERVER.md)）；不做账号系统与云同步 |
+| 服务端 / 同步 | 自己维护的服务端负责站点检索与解析，App 只请求它的接口，站点改版不用发 App（DLsite 与 FANZA，见 [SERVER.md](SERVER.md)）；不做账号系统与云同步 |
 | LLM 协议 | OpenAI 兼容 |
 | 分发 | Releases 发布未签名 ipa，自行签名侧载，不上架 |
 | 文件导入 | 文件 App 选择，不做 Share Extension |

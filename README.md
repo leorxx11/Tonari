@@ -28,13 +28,13 @@
 
 ## 功能
 
-- **以作品为单位**：导入含 RJ 编号的文件夹，自动识别作品，从 DLsite 抓取封面、声优、社团、标签和简介。
-- **FANZA 番号作品**：文件夹按 FANZA 类型导入，认番号（如 SSIS-001）；经自己部署的 Tonari 服务器匹配 FANZA 数字版，抓取封套、样图、女优、片商、评分，作品页照 FANZA 手机版排布，能看预览和在线评价，同一番号对应多部时可以重新匹配。资料库里 DLsite 与 FANZA 各有一面作品墙，另有女优分类；发现页可切到 FANZA，看日 / 周 / 月排行、新作、特价，搜索作品和女优作品，加入心愿单。
+- **以作品为单位**：导入含 RJ 编号的文件夹，自动识别作品；经自己部署的 Tonari 服务器从 DLsite 抓取封面、声优、社团、标签和简介。没有服务器也能导入和播放，只是没有这些资料。
+- **FANZA 番号作品**：文件夹按 FANZA 类型导入，认番号（如 SSIS-001）；经 Tonari 服务器匹配 FANZA 数字版，抓取封套、样图、女优、片商、评分，作品页照 FANZA 手机版排布，能看预览和在线评价，同一番号对应多部时可以重新匹配。资料库里 DLsite 与 FANZA 各有一面作品墙，另有女优分类；发现页可切到 FANZA，看日 / 周 / 月排行、新作、特价，搜索作品和女优作品，加入心愿单。
 - **本地与云端**：本地文件夹、115 网盘（扫码登录）、Google 云端硬盘、百度网盘、WebDAV 服务器；远程作品直连流播，115 作品还能下载到本机离线听。
 - **播放体验对标 Apple Music**：后台播放、锁屏控制、AirPlay，连上耳机时锁屏播放建议里会出现最近在听的作品；睡眠定时可按时间或曲数，结束前淡出；倍速、四种播放模式，按作品记住进度。
 - **字幕**：自动关联 srt / lrc / vtt / ass，像歌词一样滚动；画中画字幕让你在别的 App 里也能看到当前句。
 - **视频**：mdk-sdk 解码，MKV、HEVC、10-bit 都能放。
-- **DLsite 在线**：看排行、新作、特价，打开在线作品页听 chobit 试听，加入本地心愿单（与 FANZA 共用）。
+- **DLsite 在线**：看排行、新作、特价，打开在线作品页听 chobit 试听，加入本地心愿单（与 FANZA 共用）；同样经 Tonari 服务器读取。
 - **翻译**：接入任意 OpenAI 兼容服务，把标题、简介、曲目名翻成中文。
 - **其他**：收藏分组、播放统计、快捷指令与 Siri、后台模糊、完整备份与恢复。
 
@@ -90,7 +90,7 @@ cd native && xcodebuild -project Tonari.xcodeproj -scheme Tonari -configuration 
 | `native/Tonari/` | App（SwiftUI） |
 | `native/TonariCore/` | 纯逻辑 Swift 包：数据库、导入、DLsite、FANZA、115、Google Drive、百度网盘、WebDAV、字幕、翻译、备份，可在 macOS 上 `swift test` |
 | `native/Packages/MDK/` | mdk-sdk 二进制与 Swift 封装 |
-| `server/` | Go 服务端（只用标准库）：站点检索与解析，现在提供 FANZA 接口，见[服务端方案](docs/SERVER.md) |
+| `server/` | Go 服务端：DLsite 与 FANZA 的检索与解析，见[服务端方案](docs/SERVER.md) |
 | `docs/` | [使用说明](docs/USAGE.md)、[需求与设计](docs/REQUIREMENTS.md)、[排期与实现要点](docs/PLAN.md)、[服务端方案](docs/SERVER.md)、[界面示意](docs/design/) |
 | `AGENTS.md` | 给 AI 编码助手的协作约定 |
 

@@ -2,26 +2,31 @@ import Foundation
 import GRDB
 
 /// Fills works with metadata and caches their images under
-/// `Documents/images/<id>/` (stored as paths relative to Documents): RJ works
-/// straight from DLsite, FANZA ones through the Tonari server.
+/// `Documents/images/<id>/` (stored as paths relative to Documents). The
+/// metadata comes through the Tonari server, the images straight from the sites.
 ///
 /// Every request goes through one serial gate with a pause between works, so
 /// the background queue, manual refreshes and the detail page's auto-fetch
-/// never hit DLsite concurrently and trip its rate limiting.
+/// never hit a site concurrently and trip its rate limiting.
 public actor MetadataEnrichment {
+    public struct Failure: LocalizedError {
+        public let errorDescription: String?
+        init(_ message: String) { errorDescription = message }
+    }
+
     public struct Transport: Sendable {
-        public var page: @Sendable (String) async throws -> String
-        public var productInfos: @Sendable ([String]) async throws -> Data
+        public var dlsiteWork: @Sendable (String, Bool) async throws -> DLsiteWork
+        public var dlsiteStats: @Sendable ([String]) async throws -> [DLsiteStats]
         public var download: @Sendable (URL, URL) async throws -> Void
         public var fanzaMatch: @Sendable (String) async throws -> FanzaMatch
         public var fanzaWork: @Sendable (String, Bool) async throws -> FanzaWork
         public var fanzaBatchStats: @Sendable ([String]) async throws -> [FanzaWorkStats]
 
-        public static func live(_ client: DLsiteClient = DLsiteClient()) -> Transport {
+        public static func live() -> Transport {
             Transport(
-                page: client.workPage,
-                productInfos: client.productInfos,
-                download: client.download,
+                dlsiteWork: { try await TonariServer.configured().dlsiteWork($0, fresh: $1) },
+                dlsiteStats: { try await TonariServer.configured().dlsiteStats($0) },
+                download: ImageDownloader().download,
                 fanzaMatch: { try await TonariServer.configured().match($0) },
                 fanzaWork: { try await TonariServer.configured().work($0, fresh: $1) },
                 fanzaBatchStats: { try await TonariServer.configured().batchStats($0) }
@@ -91,7 +96,7 @@ public actor MetadataEnrichment {
             if Catalog.of(productId) == .fanza {
                 return try await self.refreshFanzaMetadata(row, fresh: fresh, onImage: onImage)
             }
-            let work = try await self.fetchWork(productId)
+            let work = try await self.transport.dlsiteWork(productId, fresh)
             let stats = try? await self.fetchStats(productId)
             let oldDescriptionUrls = (try? row.descriptionHtml.map(WorkDescription.parse).map(WorkDescription.imageURLs)) ?? []
             let imagesChanged = work.mainImageUrl != row.mainImageUrl
@@ -138,7 +143,6 @@ public actor MetadataEnrichment {
                 return try await self.refreshFanzaStats(productId)
             }
             let stats = try await self.fetchStats(productId)
-            guard !stats.isEmpty else { throw DLsiteClient.Failure("DLsite 没有 \(productId) 的统计数据") }
             try await self.update(productId) { Self.apply(stats, to: &$0) }
         }
     }
@@ -158,7 +162,7 @@ public actor MetadataEnrichment {
         try await serially {
             guard let row = try await self.row(productId) else { return }
             guard let mainUrl = row.mainImageUrl else {
-                throw DLsiteClient.Failure("\(productId) 还没有抓取过元数据，无法下载图片")
+                throw Failure("\(productId) 还没有抓取过元数据，无法下载图片")
             }
             let descriptionUrls = try row.descriptionHtml.map(WorkDescription.parse).map(WorkDescription.imageURLs) ?? []
             let dir = self.documents.appending(path: "images/\(productId)")
@@ -171,8 +175,8 @@ public actor MetadataEnrichment {
         }
     }
 
-    /// Batched stats refresh over every enriched work: DLsite in chunks of 30
-    /// (`product/info/ajax`), FANZA in chunks of 20 (`POST /v1/fanza/stats/batch`).
+    /// Batched stats refresh over every enriched work: DLsite in chunks of
+    /// 30, FANZA in chunks of 20.
     public func refreshAllStats(onProgress: @Sendable (Int, Int) -> Void) async -> BatchStatsResult {
         let works = try! await database.reader.read { db in
             try Work.filter(Column("is_removed") == false && Column("scraped_at") != nil)
@@ -190,11 +194,11 @@ public actor MetadataEnrichment {
         var failed = 0
         onProgress(0, total)
 
-        for chunk in Self.chunks(dlsiteIds, size: DLsiteClient.productInfoBatchLimit) {
+        for chunk in Self.chunks(dlsiteIds, size: TonariServer.dlsiteStatsBatchLimit) {
             do {
                 let batchUpdated: Int = try await serially {
-                    let data = try await self.transport.productInfos(chunk)
-                    let parsed = DLsiteParser.parseAjaxBatch(data)
+                    let items = try await self.transport.dlsiteStats(chunk)
+                    let parsed = Dictionary(uniqueKeysWithValues: items.map { ($0.productId, $0) })
                     let matched = chunk.compactMap { id in parsed[id].map { (id, $0) } }
                     if !matched.isEmpty {
                         try await self.database.writer.write { db in
@@ -329,7 +333,7 @@ public actor MetadataEnrichment {
         if Catalog.of(productId) == .fanza {
             return try await enrichFromFanza(productId, onImage: onImage)
         }
-        let work = try await fetchWork(productId)
+        let work = try await transport.dlsiteWork(productId, false)
         let stats = try? await fetchStats(productId)
         let images = try await cacheImages(
             productId, main: work.mainImageUrl, samples: work.sampleImageUrls,
@@ -344,10 +348,10 @@ public actor MetadataEnrichment {
         onImagesChanged?(productId)
     }
 
-    /// A work straight from DLsite and not stored, for works outside the
-    /// library; its images stay remote (`mainImageUrl`, `sampleImageUrls`).
-    public func preview(_ productId: String) async throws -> Work {
-        let work = try await fetchWork(productId)
+    /// A work not stored, for works outside the library; its images stay
+    /// remote (`mainImageUrl`, `sampleImageUrls`).
+    public func preview(_ productId: String, fresh: Bool) async throws -> Work {
+        let work = try await transport.dlsiteWork(productId, fresh)
         let stats = try? await fetchStats(productId)
         var row = Work.shell(productId, folderPath: "", folderId: nil, at: .now)
         Self.apply(work, stats, to: &row)
@@ -363,52 +367,11 @@ public actor MetadataEnrichment {
         return row
     }
 
-    /// DLsite translation editions (e.g. 大家一起来翻译) have their own RJ but a
-    /// sparse page: no sample gallery, often no cast or runtime. Fetch the
-    /// original and merge.
-    private func fetchWork(_ productId: String) async throws -> DLsiteWork {
-        let translated = try DLsiteParser.parseHTML(try await transport.page(productId), productId: productId)
-        guard let originalId = translated.originalProductId else { return translated }
-        do {
-            let original = try DLsiteParser.parseHTML(try await transport.page(originalId), productId: originalId)
-            return Self.merge(translated, original)
-        } catch {
-            DiagnosticLog.shared.write("metadata", "original_fetch_failed", ["productId": productId, "original": originalId, "error": "\(error)"])
-            return translated
-        }
-    }
-
     private func fetchStats(_ productId: String) async throws -> DLsiteStats {
-        DLsiteParser.parseAjax(try await transport.productInfos([productId]), productId: productId)
-    }
-
-    /// The translation wins for localized fields (title, description,
-    /// languages); the original for catalog data translation pages omit
-    /// (gallery, cast, runtime, tags). Stats come from neither.
-    static func merge(_ t: DLsiteWork, _ o: DLsiteWork) -> DLsiteWork {
-        var m = t
-        m.titleRomaji = t.titleRomaji ?? o.titleRomaji
-        m.circleId = t.circleId ?? o.circleId
-        m.circleName = t.circleName ?? o.circleName
-        m.releaseDate = o.releaseDate ?? t.releaseDate
-        m.voiceActors = o.voiceActors.isEmpty ? t.voiceActors : o.voiceActors
-        m.illustrators = o.illustrators.isEmpty ? t.illustrators : o.illustrators
-        m.scenarioWriters = o.scenarioWriters.isEmpty ? t.scenarioWriters : o.scenarioWriters
-        m.musicians = o.musicians.isEmpty ? t.musicians : o.musicians
-        m.ageRating = t.ageRating ?? o.ageRating
-        m.workType = t.workType ?? o.workType
-        m.workTypeName = t.workTypeName ?? o.workTypeName
-        m.fileFormats = t.fileFormats.isEmpty ? o.fileFormats : t.fileFormats
-        m.supportedLanguages = t.supportedLanguages.isEmpty ? o.supportedLanguages : t.supportedLanguages
-        m.genres = o.genres.isEmpty ? t.genres : o.genres
-        m.fileSize = o.fileSize ?? t.fileSize
-        m.seriesId = t.seriesId ?? o.seriesId
-        m.seriesName = t.seriesName ?? o.seriesName
-        m.descriptionHtml = t.descriptionHtml ?? o.descriptionHtml
-        m.mainImageUrl = o.mainImageUrl
-        m.sampleImageUrls = o.sampleImageUrls.isEmpty ? t.sampleImageUrls : o.sampleImageUrls
-        m.descriptionImageUrls = t.descriptionImageUrls.isEmpty ? o.descriptionImageUrls : t.descriptionImageUrls
-        return m
+        guard let stats = try await transport.dlsiteStats([productId]).first else {
+            throw Failure("DLsite 没有 \(productId) 的统计数据")
+        }
+        return stats
     }
 
     static func apply(_ work: DLsiteWork, _ stats: DLsiteStats?, to row: inout Work) {
@@ -418,7 +381,7 @@ public actor MetadataEnrichment {
         row.originalProductId = work.originalProductId
         row.circleId = work.circleId
         row.circleName = work.circleName
-        row.releaseDate = work.releaseDate
+        row.releaseDate = work.releaseDay
         row.voiceActors = work.voiceActors
         row.illustrators = work.illustrators
         row.scenarioWriters = work.scenarioWriters
@@ -500,7 +463,7 @@ public actor MetadataEnrichment {
             }
             onImage?(done + 1, jobs.count, job.label)
         }
-        guard let mainPath else { throw DLsiteClient.Failure("主图下载失败：\(productId)") }
+        guard let mainPath else { throw Failure("主图下载失败：\(productId)") }
         return CachedImages(main: mainPath, samples: samplePaths, descriptions: descriptionPaths)
     }
 

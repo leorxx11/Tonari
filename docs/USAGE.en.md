@@ -6,7 +6,7 @@ The app's interface is in Chinese; labels are quoted as they appear in the app, 
 
 ## Which folder to import
 
-Tap ＋ in the 资料库 (Library) tab, then 从「文件」导入 (Import from Files), and choose what to pick in the Files app: DLsite 作品 (DLsite works) takes a folder and finds works by RJ number, FANZA 作品 (FANZA works) takes a folder and finds them by product code (see FANZA works and the server below), and 视频 (Videos) takes video files for the video library. Later rescans of the folder use the kind chosen most recently.
+Tap ＋ in the 资料库 (Library) tab, then 从「文件」导入 (Import from Files), and choose what to pick in the Files app: DLsite 作品 (DLsite works) takes a folder and finds works by RJ number, FANZA 作品 (FANZA works) takes a folder and finds them by product code (see FANZA works below), and 视频 (Videos) takes video files for the video library. Later rescans of the folder use the kind chosen most recently.
 
 A DLsite work's folder name needs `RJ` plus 6–8 digits anywhere in it, in any letter case, for example `RJ01234567 Title` or `[Circle] RJ01234567`.
 
@@ -40,20 +40,25 @@ Folders on 115, Google Drive, Baidu Netdisk and WebDAV follow the same rules: in
 
 To sign out of 115, Google Drive or Baidu Netdisk, swipe left on it or long-press it in the 浏览 (Browse) tab and tap 退出登录 (Sign Out), or sign out from its page under 设置 → 网盘 (Settings → Cloud Drives).
 
-## FANZA works and the server
+## The server
+
+Work details (title, cover, voice actors or actresses, rating, previews and so on) and the 发现 (Discover) tab are looked up on DLsite and FANZA by a Tonari server. Enter its address and token under 设置 → 服务器 (Settings → Server) and tap 保存 (Save). You deploy the server yourself, as described below.
+
+- Without one, DLsite works still import and play, just without details; they are filled in once you save a server. FANZA works need the server before they can be imported.
+- The app sends the server only work IDs, product codes, actress IDs, voice actor and circle names, and search words; your local and cloud files never pass through it. Images and previews are downloaded by the phone directly.
+
+## FANZA works
 
 A FANZA work's folder name needs a product code: 2–6 letters, a hyphen and 3–5 digits, optionally with up to 3 digits before the letters, in any letter case, for example `SSIS-001`, `ssis-001 Title`, `hhd800.com@SSIS-001`, `3DSVR-0001` or `300MIUM-001`. The hyphen is required, and no letter or digit may touch either end of the code: `SSIS001` and `SSIS-001C` are not found, `SSIS-001-C` and `SSIS-001_ch` are. Single works, many works and grouped works follow the same rules as DLsite.
-
-A FANZA work's details (title, cover, actresses, rating, reviews, preview) are looked up on FANZA by a Tonari server. Before importing FANZA works, enter its address and token under 设置 → 服务器 (Settings → Server) and tap 保存 (Save); without them, importing FANZA works asks you to set the server up first. The app sends the server only product codes and FANZA content IDs; your local and cloud files never pass through it.
 
 - After import, each product code is matched to its FANZA digital release. A release whose code is exactly the product code comes first; when there is none, a suffixed edition is used (such as `START-023-V`, a bonus-footage edition), and the work page says so. When a code matches several (for example the same code reused in different years), the latest release is used; if it picks the wrong one, choose ⋯ → 重新匹配 (Rematch) on the work page and pick from everything the search found. A suffix after the code in a folder name (such as `-V` or `-C`) does not get in the way. A code with no digital release on FANZA is reported, and the work still plays.
 - 预览 (Preview), beside the play button on the work page, plays straight from FANZA, which serves previews to Japanese IP addresses only. The phone needs a Japanese exit; otherwise the app says the preview needs a Japanese network.
 - FANZA works can't be downloaded to the device (下载到本机) yet.
-- Switch the top of the 发现 (Discover) tab to FANZA for its rankings, new releases, sales and search; this needs the server set up too.
+- Switch the top of the 发现 (Discover) tab to FANZA for its rankings, new releases, sales and search.
 
-### Deploying your own server
+## Deploying your own server
 
-The server lives in the repository's `server/` folder. It uses only the Go standard library and builds into a single binary. The machine needs a Japanese IP address, since FANZA serves Japanese addresses only.
+The server lives in the repository's `server/` folder. It builds into a single binary. FANZA serves Japanese addresses only, so a machine with a Japanese IP works best; if yours is elsewhere, or a site blocks its address, add the environment variable `HTTPS_PROXY=http://127.0.0.1:7890` (with your own proxy; `socks5://` works too) and the server reaches the sites through it.
 
 1. Build it on any machine with Go, setting `GOARCH` to the server's architecture:
 

@@ -27,7 +27,6 @@ final class DiscoverStore {
     static let staleAfter: TimeInterval = 12 * 3600
 
     private(set) var lists: [Key: List] = [:]
-    private let catalog = DLsiteCatalog()
     private var saved: [String: SavedList]
 
     init() {
@@ -44,7 +43,7 @@ final class DiscoverStore {
         lists[Key(query: query, floor: floor)] ?? List()
     }
 
-    /// The first page from DLsite, unless this list is here already: saved,
+    /// The first page, unless this list is here already: saved,
     /// or read this session.
     func load(_ query: CatalogQuery, floor: DLsiteFloor) async {
         let key = Key(query: query, floor: floor)
@@ -68,6 +67,7 @@ final class DiscoverStore {
     /// At launch: refetches, one after another, the saved lists older than
     /// `staleAfter`.
     func refreshStale(now: Date = .now) async {
+        guard TonariServer.isConfigured else { return }
         let stale = saved.filter { now.timeIntervalSince($0.value.fetchedAt) > Self.staleAfter }
         DiagnosticLog.shared.write("discover", "refresh_stale", ["lists": stale.keys.sorted().joined(separator: ",")])
         for entry in stale.values {
@@ -81,7 +81,7 @@ final class DiscoverStore {
         list.error = nil
         lists[key] = list
         do {
-            let page = try await catalog.page(key.query, floor: key.floor, page: replacing ? 1 : list.pages + 1)
+            let page = try await TonariServer.configured().dlsiteList(key.query, floor: key.floor, page: replacing ? 1 : list.pages + 1)
             if replacing {
                 list.items = page.items
                 list.pages = 1

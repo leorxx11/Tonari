@@ -55,11 +55,17 @@ final class LibraryTasks {
 }
 
 extension AppModel {
-    /// FANZA works are filled in through the server, so importing them
-    /// waits until one is set; says so when it isn't.
+    /// A FANZA work is nothing without its match on the server, so importing
+    /// them waits until one is set; DLsite works play without metadata.
     func canImport(_ catalog: Catalog) -> Bool {
-        guard catalog == .fanza, !TonariServer.isConfigured else { return true }
-        notices.show("导入 FANZA 作品前，请先在「设置 → 服务器」填写服务器地址和 token", .failure)
+        catalog == .dlsite || hasServer(for: "导入 FANZA 作品")
+    }
+
+    /// Works' metadata and numbers come through the server; says so when
+    /// `action` needs one and none is set.
+    func hasServer(for action: String) -> Bool {
+        guard !TonariServer.isConfigured else { return true }
+        notices.show("\(action)前，请先在「设置 → 服务器」填写地址和 token", .failure)
         return false
     }
 

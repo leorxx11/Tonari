@@ -1,10 +1,11 @@
 import SwiftUI
 import TonariCore
 
-/// The Tonari server FANZA works are looked up through (docs/SERVER.md):
-/// its address, kept in preferences, and token, kept in the keychain.
+/// The Tonari server DLsite and FANZA are read through (docs/SERVER.md): its
+/// address, kept in preferences, and token, kept in the keychain.
 struct ServerSettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(EnrichmentQueue.self) private var enrichment
     @State private var address = UserDefaults.standard.string(forKey: TonariServer.urlKey) ?? ""
     @State private var token = ""
     @State private var hasToken = false
@@ -28,7 +29,7 @@ struct ServerSettingsView: View {
                         .autocorrectionDisabled()
                 }
             } footer: {
-                Text("FANZA 作品的番号匹配、资料、评价、预览链接，以及发现页的排行、新作、特价、搜索，都向这台服务器请求；发送的是番号、作品编号、女优编号和搜索词。部署方法见使用说明。")
+                Text("DLsite 与 FANZA 作品的资料、评价、预览链接，以及发现页的排行、新作、特价、搜索，都向这台服务器请求；发送的是作品编号、番号、女优编号、声优与社团名和搜索词。部署方法见使用说明。")
             }
             .multilineTextAlignment(.trailing)
         }
@@ -45,6 +46,8 @@ struct ServerSettingsView: View {
         if !token.trimmed.isEmpty {
             try! KeychainStore.shared.set(token.trimmed, for: TonariServer.tokenKey)
         }
+        // Works imported before the server was set are still waiting.
+        Task { await enrichment.runPending(reset: true) }
         dismiss()
     }
 }

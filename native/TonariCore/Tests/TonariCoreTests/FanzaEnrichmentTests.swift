@@ -14,8 +14,8 @@ struct FanzaEnrichmentTests {
         onFanzaWork: (@Sendable (String, Bool) -> Void)? = nil
     ) -> MetadataEnrichment {
         MetadataEnrichment(database: db, documents: documents, transport: .init(
-            page: { _ in fatalError("FANZA works never ask DLsite") },
-            productInfos: { _ in fatalError("FANZA works never ask DLsite") },
+            dlsiteWork: { _, _ in fatalError("FANZA works never ask DLsite") },
+            dlsiteStats: { _ in fatalError("FANZA works never ask DLsite") },
             download: { url, target in
                 downloads.record(url)
                 try Data("img".utf8).write(to: target)

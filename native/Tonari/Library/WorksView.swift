@@ -141,7 +141,7 @@ struct WorksView: View {
                     Button("从百度网盘导入", systemImage: "externaldrive.badge.icloud") { model.openBaidu() }
                     if pendingEnrichment > 0 && !enrichment.isActive {
                         Button("补全 \(pendingEnrichment) 个作品的资料", systemImage: "arrow.down.circle") {
-                            Task { await enrichment.runPending(reset: true) }
+                            if model.hasServer(for: "补全资料") { Task { await enrichment.runPending(reset: true) } }
                         }
                     }
                 }

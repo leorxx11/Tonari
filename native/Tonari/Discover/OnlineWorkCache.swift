@@ -1,7 +1,7 @@
 import Foundation
 import TonariCore
 
-/// Works read from DLsite and their chobit previews, a JSON file each under
+/// DLsite works outside the library and their chobit previews, a JSON file each under
 /// Caches, so a page opened before shows at once and offline. A work's file
 /// date says when it was last brought up to date.
 enum OnlineWorkCache {

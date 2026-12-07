@@ -1,13 +1,15 @@
 import Foundation
 
 /// The user's Tonari server (`server/`, docs/SERVER.md), which does site
-/// lookups that need a Japanese IP or would break with each site redesign.
+/// lookups that need a Japanese IP or would break with each site redesign:
+/// everything the app shows from DLsite and FANZA, images and previews aside.
 /// The address lives in preferences and the token in the keychain, so both
 /// travel with a backup.
 public struct TonariServer: Sendable {
     public static let urlKey = "server.url"
     public static let tokenKey = "tonari_server_token"
     public static let statsBatchLimit = 20
+    public static let dlsiteStatsBatchLimit = 30
 
     public enum Failure: LocalizedError, Equatable {
         case notConfigured
@@ -23,7 +25,7 @@ public struct TonariServer: Sendable {
             case .notConfigured: "还没有配置服务器，请在「设置 → 服务器」填写地址和 token"
             case .unreachable(let reason): "连不上服务器：\(reason)"
             case .unauthorized: "服务器拒绝了 token，请在「设置 → 服务器」检查"
-            case .notFound: "FANZA 上没有这部作品或预览"
+            case .notFound: "站点上没有这部作品或预览"
             case .badRequest(let message): "服务器不接受这个请求：\(message)"
             case .upstream(let message): "服务器请求站点失败：\(message)"
             case .status(let code): "服务器返回 HTTP \(code)"
@@ -88,10 +90,39 @@ public struct TonariServer: Sendable {
         try await get("v1/fanza/works/\(cid)/sample", as: FanzaSample.self).url
     }
 
+    // MARK: - DLsite
+
+    /// Passing `fresh: true` bypasses the server's 24h cache for manual refreshes.
+    public func dlsiteWork(_ productId: String, fresh: Bool = false) async throws -> DLsiteWork {
+        try await get("v1/dlsite/works/\(productId)", fresh ? ["fresh": "1"] : [:], as: DLsiteWork.self)
+    }
+
+    /// Sales, rating, price and ranks for up to `dlsiteStatsBatchLimit`
+    /// works in one request; works DLsite has no numbers for are left out.
+    public func dlsiteStats(_ productIds: [String]) async throws -> [DLsiteStats] {
+        struct Body: Encodable { let productIds: [String] }
+        return try await post("v1/dlsite/stats/batch", body: Body(productIds: productIds), as: DLsiteStatsBatch.self).items
+    }
+
+    /// Empty when the work has no preview.
+    public func dlsiteSample(_ productId: String) async throws -> ChobitSample {
+        try await get("v1/dlsite/works/\(productId)/sample", as: ChobitSample.self)
+    }
+
+    /// Thirty works of `query` a page, or a whole ranking; `page` starts at 1.
+    public func dlsiteList(_ query: CatalogQuery, floor: DLsiteFloor, page: Int) async throws -> CatalogPage {
+        let (path, parameters) = query.request
+        return try await get(path, parameters.merging(["floor": floor.rawValue, "page": "\(page)"]) { $1 }, as: CatalogPage.self)
+    }
+
     private func get<T: Decodable>(_ path: String, _ query: [String: String] = [:], as type: T.Type) async throws -> T {
         var url = baseURL.appending(path: path)
         if !query.isEmpty {
-            url.append(queryItems: query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) })
+            // A literal "+" would reach the server as a space.
+            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+            components.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+            components.percentEncodedQuery = components.percentEncodedQuery!.replacing("+", with: "%2B")
+            url = components.url!
         }
         return try await send(URLRequest(url: url), as: type)
     }

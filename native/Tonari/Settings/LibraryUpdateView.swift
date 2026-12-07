@@ -21,7 +21,7 @@ struct LibraryUpdateView: View {
                         ProgressRow("正在补全", done: enrichment.done, total: enrichment.total)
                     } else if counts.pendingTotal > 0 {
                         ActionRow("补全资料", value: "\(counts.pendingTotal) 部") {
-                            Task { await enrichment.runPending(reset: true) }
+                            if model.hasServer(for: "补全资料") { Task { await enrichment.runPending(reset: true) } }
                         }
                     }
                     if enrichment.isUpgrading {
@@ -77,7 +77,7 @@ struct LibraryUpdateView: View {
         } message: {
             if let catalog = confirmingCatalog {
                 let count = catalog == .dlsite ? counts.enrichedDLsite : counts.enrichedFanza
-                Text("将重新获取 \(count) 部 \(catalog.label) 作品的资料（\(catalog == .fanza ? "经服务器" : "直连 DLsite")），图片地址变了会自动重下图片，标题或简介变了会清掉对应译文。随时可暂停并在之后续传。")
+                Text("将重新获取 \(count) 部 \(catalog.label) 作品的资料，图片地址变了会自动重下图片，标题或简介变了会清掉对应译文。随时可暂停并在之后续传。")
             }
         }
         .alert("忽略剩余待更新作品", isPresented: $confirmingDismiss) {
@@ -100,24 +100,17 @@ struct LibraryUpdateView: View {
 
     private func fullRefreshRow(_ catalog: Catalog, count: Int) -> some View {
         ActionRow("刷新 \(catalog.label) 资料", value: "\(count) 部") {
-            if catalog == .fanza, !TonariServer.isConfigured {
-                model.notices.show("刷新 FANZA 作品前，请先在「设置 → 服务器」填写地址和 token", .failure)
-                return
-            }
-            confirmingCatalog = catalog
+            if model.hasServer(for: "刷新资料") { confirmingCatalog = catalog }
         }
         .disabled(count == 0 || enrichment.isUpgrading || model.tasks.isBusy)
     }
 
     private func startOutdatedUpgrade() {
-        if counts.outdatedFanza > 0 && counts.outdatedDLsite == 0 && !TonariServer.isConfigured {
-            model.notices.show("更新 FANZA 作品前，请先在「设置 → 服务器」填写地址和 token", .failure)
-            return
-        }
-        enrichment.startUpgrade(notices: model.notices)
+        if model.hasServer(for: "更新资料") { enrichment.startUpgrade(notices: model.notices) }
     }
 
     private func refreshAllStats() {
+        guard model.hasServer(for: "更新统计数据") else { return }
         let tasks = model.tasks
         let service = enrichment.service
         Task {

@@ -154,7 +154,7 @@ struct CatalogRow: View {
                     .foregroundStyle(rank <= 3 ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                     .frame(width: 28)
             }
-            RemoteCover(url: item.coverURL).frame(width: 96)
+            RemoteCover(url: item.coverUrl).frame(width: 96)
             // Every row the same height: two title lines reserved, the
             // sales line always there.
             VStack(alignment: .leading, spacing: 3) {
@@ -182,7 +182,7 @@ struct CatalogTile: View {
     var body: some View {
         NavigationLink(value: Route.onlineWork(item.productId)) {
             VStack(alignment: .leading, spacing: 2) {
-                RemoteCover(url: item.coverURL)
+                RemoteCover(url: item.coverUrl)
                     .overlay(alignment: .topLeading) {
                         if owned {
                             Label("已有", systemImage: "checkmark")

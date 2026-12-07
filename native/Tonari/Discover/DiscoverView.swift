@@ -4,7 +4,7 @@ import TonariCore
 /// What's new on DLsite or FANZA, switched at the top: the top five of a
 /// ranking, then rows of new releases and what's on sale; DLsite also
 /// lists popular voice works on the chosen floor. Works already in the
-/// library are marked.
+/// library are marked. Both sites are read through the Tonari server.
 struct DiscoverView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.appDatabase) private var database
@@ -12,6 +12,8 @@ struct DiscoverView: View {
     @AppStorage(DiscoverStore.floorKey) private var floor = DLsiteFloor.maniax
     @AppStorage("discover.rankingTerm") private var term = CatalogQuery.Term.day
     @AppStorage(FanzaDiscoverSections.termKey) private var fanzaTerm = FanzaRankingTerm.daily
+    /// Saved only along with a token, so it alone tells the server is set.
+    @AppStorage(TonariServer.urlKey) private var serverAddress = ""
     @State private var owned: Set<String> = []
 
     private static let rankingPreview = 5
@@ -26,19 +28,35 @@ struct DiscoverView: View {
                     }
                     .pickerStyle(.segmented)
                     .padding(.horizontal, 16)
-                    switch site {
-                    case .dlsite:
-                        rankingSection
-                        rowSection(.all(.popular), title: "音声・ASMR 人气作品")
-                        rowSection(.newReleases, title: "新作")
-                        rowSection(.onSale, title: "特价中")
-                    case .fanza:
-                        FanzaDiscoverSections()
+                    if serverAddress.isEmpty {
+                        ContentUnavailableView {
+                            Label("先设置服务器", systemImage: "server.rack")
+                        } description: {
+                            Text("\(site.label) 的排行、新作和特价经 Tonari 服务器读取")
+                        } actions: {
+                            Button("设置服务器") { model.openServerSettings() }.buttonStyle(.borderedProminent)
+                        }
+                        .padding(.top, 40)
+                    } else {
+                        switch site {
+                        case .dlsite:
+                            VStack(alignment: .leading, spacing: 26) {
+                                rankingSection
+                                rowSection(.all(.popular), title: "音声・ASMR 人气作品")
+                                rowSection(.newReleases, title: "新作")
+                                rowSection(.onSale, title: "特价中")
+                            }
+                            .task(id: floor) { await load(refresh: false) }
+                            .task(id: term) { await model.discover.load(.ranking(term), floor: floor) }
+                        case .fanza:
+                            FanzaDiscoverSections()
+                        }
                     }
                 }
                 .padding(.vertical, 8)
             }
             .refreshable {
+                guard !serverAddress.isEmpty else { return }
                 switch site {
                 case .dlsite: await load(refresh: true)
                 case .fanza: await FanzaDiscoverSections.refresh(model.fanzaDiscover, term: fanzaTerm)
@@ -62,8 +80,6 @@ struct DiscoverView: View {
             }
             .appDestinations()
         }
-        .task(id: floor) { await load(refresh: false) }
-        .task(id: term) { await model.discover.load(.ranking(term), floor: floor) }
         .task { await database.observe(LibraryIds.fetch) { owned = $0 } }
     }
 

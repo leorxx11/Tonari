@@ -21,8 +21,7 @@ let package = Package(
         ),
         .testTarget(
             name: "TonariCoreTests",
-            dependencies: ["TonariCore"],
-            resources: [.copy("Fixtures")]
+            dependencies: ["TonariCore"]
         ),
     ]
 )

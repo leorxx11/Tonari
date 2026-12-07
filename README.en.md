@@ -30,13 +30,13 @@ The app's interface is in Chinese.
 
 ## Features
 
-- **Organized by work**: import folders whose names contain an RJ code; Tonari finds each work and pulls the cover, voice actors, circle, tags and description from DLsite.
-- **FANZA works**: import folders as FANZA works and Tonari reads their product codes (e.g. SSIS-001); through a Tonari server you deploy yourself it matches each to FANZA's digital edition and pulls the jacket, sample images, actresses, maker and ratings. Their page follows FANZA's mobile layout, with the preview movie and live reviews, and a code shared by several works can be matched again by hand. The library keeps a wall for DLsite and one for FANZA, plus an actress index; Discover switches to FANZA for daily, weekly and monthly rankings, new releases and sales, search and an actress's works, with a local wishlist shared with DLsite.
+- **Organized by work**: import folders whose names contain an RJ code; Tonari finds each work and, through a Tonari server you deploy yourself, pulls the cover, voice actors, circle, tags and description from DLsite. Without a server, works still import and play, just without those details.
+- **FANZA works**: import folders as FANZA works and Tonari reads their product codes (e.g. SSIS-001); through the Tonari server it matches each to FANZA's digital edition and pulls the jacket, sample images, actresses, maker and ratings. Their page follows FANZA's mobile layout, with the preview movie and live reviews, and a code shared by several works can be matched again by hand. The library keeps a wall for DLsite and one for FANZA, plus an actress index; Discover switches to FANZA for daily, weekly and monthly rankings, new releases and sales, search and an actress's works, with a local wishlist shared with DLsite.
 - **Local and cloud**: local folders, 115 cloud drive (QR-code login), Google Drive, Baidu Netdisk and WebDAV servers. Remote works stream directly, and 115 works can be downloaded for offline listening.
 - **Playback modeled on Apple Music**: background audio, lock-screen controls and AirPlay, with recently played works in the lock screen's playback suggestions when headphones connect; a sleep timer by time or by track count that fades out at the end; playback speed, four play modes, and per-work resume.
 - **Subtitles**: srt / lrc / vtt / ass files are matched automatically and scroll like lyrics; Picture-in-Picture subtitles keep the current line visible over other apps.
 - **Video**: decoded by mdk-sdk, so MKV, HEVC and 10-bit files play.
-- **DLsite online**: browse rankings, new releases and sales, open live work pages with chobit previews, and save works to the local wishlist.
+- **DLsite online**: browse rankings, new releases and sales, open live work pages with chobit previews, and save works to the local wishlist, all through the Tonari server.
 - **Translation**: plug in any OpenAI-compatible service to translate titles, descriptions and track names into Chinese.
 - **More**: favorite groups, playback stats, Shortcuts and Siri, background blur, full backup and restore.
 
@@ -92,7 +92,7 @@ Which folder to import, how subtitles are matched, and what to know about backup
 | `native/Tonari/` | The app (SwiftUI) |
 | `native/TonariCore/` | Logic-only Swift package: database, import, DLsite, FANZA, 115, Google Drive, Baidu Netdisk, WebDAV, subtitles, translation, backup; `swift test` runs on macOS |
 | `native/Packages/MDK/` | mdk-sdk binary and its Swift wrapper |
-| `server/` | Go server (standard library only) that looks sites up and parses them; it serves FANZA today, see the [server design](docs/SERVER.md) (in Chinese) |
+| `server/` | Go server that looks up and parses DLsite and FANZA, see the [server design](docs/SERVER.md) (in Chinese) |
 | `docs/` | [Usage guide](docs/USAGE.en.md); [spec](docs/REQUIREMENTS.md), [plan and implementation notes](docs/PLAN.md), [server design](docs/SERVER.md), [UI mockups](docs/design/) (in Chinese) |
 | `AGENTS.md` | Working agreement for AI coding agents |
 

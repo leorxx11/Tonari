@@ -120,37 +120,24 @@ struct FanzaDiscoverSections: View {
     @Environment(AppModel.self) private var model
     @Environment(\.appDatabase) private var database
     @AppStorage(Self.termKey) private var term = FanzaRankingTerm.daily
-    /// Saved only along with a token, so it alone tells the server is set.
-    @AppStorage(TonariServer.urlKey) private var serverAddress = ""
     @State private var owned: Set<String> = []
 
     static let termKey = "discover.fanza.rankingTerm"
     private static let rankingPreview = 5
 
     var body: some View {
-        if serverAddress.isEmpty {
-            ContentUnavailableView {
-                Label("先设置服务器", systemImage: "server.rack")
-            } description: {
-                Text("FANZA 的排行、新作和特价经 Tonari 服务器读取")
-            } actions: {
-                Button("设置服务器") { model.openServerSettings() }.buttonStyle(.borderedProminent)
-            }
-            .padding(.top, 40)
-        } else {
-            VStack(alignment: .leading, spacing: 26) {
-                rankingSection
-                rowSection(.newReleases, title: "新作")
-                rowSection(.sale, title: "特价中")
-            }
-            .task(id: term) { await model.fanzaDiscover.load(.ranking(term)) }
-            .task {
-                async let new: Void = model.fanzaDiscover.load(.newReleases)
-                async let sale: Void = model.fanzaDiscover.load(.sale)
-                _ = await (new, sale)
-            }
-            .task { await database.observe(LibraryIds.fetch) { owned = $0 } }
+        VStack(alignment: .leading, spacing: 26) {
+            rankingSection
+            rowSection(.newReleases, title: "新作")
+            rowSection(.sale, title: "特价中")
         }
+        .task(id: term) { await model.fanzaDiscover.load(.ranking(term)) }
+        .task {
+            async let new: Void = model.fanzaDiscover.load(.newReleases)
+            async let sale: Void = model.fanzaDiscover.load(.sale)
+            _ = await (new, sale)
+        }
+        .task { await database.observe(LibraryIds.fetch) { owned = $0 } }
     }
 
     /// Pull to refresh on the discover tab.

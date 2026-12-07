@@ -42,7 +42,7 @@
 | N16 FANZA 发现 | 排行（日 / 周 / 月）、新作、特价、搜索、在线作品页、女优页、树形双列心愿单；服务端加列表接口 | ✅ 2026-12-05 |
 | N17 FANZA 账号 | DMM 网页登录、收藏夹 | 不做（2026-12-05，与 DLsite 账号一样不要，心愿单本地记） |
 | N18 FANZA 适配补齐 | 视频计入播放统计、统计分 DLsite / FANZA、主页与搜索加女优 / 片商、视频显示作品标题、存储空间列出图片与视频、快捷指令播放视频、FANZA 发现列表缓存 | ✅ 2026-12-07 |
-| S2 DLsite 迁到服务端 | 补全、发现、搜索、chobit 解析改走服务端 | 待排期 |
+| S2 DLsite 迁到服务端 | 补全、发现、搜索、chobit 解析只走服务端，删掉手机上的解析；没配服务器时照样导入和播放 | ✅ 2026-12-07 |
 
 ### 后续排期（2026-10-11）
 
@@ -64,7 +64,7 @@
 - **备份**：与 Flutter 版同格式；prefs 只带字符串 / 数字 / 布尔 / 字符串列表，复杂值存 JSON 字符串。
 - **SwiftSoup**：要自己做 HTML5 换行规范化；只改文本节点时仍输出原文，翻译简介要替换节点。
 - **SwiftUI**：同一视图只认一个 `fileImporter`，统一导入入口按类型切换一个选择器。
-- **DLsite 发现**：排行榜读 `/{floor}/ranking/{term}?category=voice` 的 HTML（全年龄区没有日榜）；其余列表读 `fsr/ajax`，统一带账号默认条件（男性向、同人、音声、语言 JPN/CHI/CHI_HANS/CHI_HANT/NM）；标题 / 主图 / 价格统一由 `product/info/ajax` 批量补全（列表缩略图是方形裁切、标题可能打码）。
+- **DLsite 发现**（服务端 `internal/dlsite`）：排行榜读 `/{floor}/ranking/{term}?category=voice` 的 HTML（全年龄区没有日榜）；其余列表读 `fsr/ajax`，统一带账号默认条件（男性向、同人、音声、语言 JPN/CHI/CHI_HANS/CHI_HANT/NM）；标题 / 主图 / 价格统一由 `product/info/ajax` 批量补全（列表缩略图是方形裁切、标题可能打码）。搜索路径里的空格要写成 `+`，写成 `%20` 会返回 403（2026-12-07 实测，之前带空格的搜索一直失败）。App 拼查询参数时要把 `+` 编成 `%2B`，`URLQueryItem` 不会编。
 - **崩溃报告**：Ad Hoc 重签包能收到 MetricKit 诊断，前提是手机开着「分析与改进 → 与 App 开发者共享」，开关打开前的崩溃不会补发；下次启动时投递。报告里只有地址，用同一次构建的 `Tonari.app.dSYM`（`dwarfdump --uuid` 对上报告的 `binaryUUID`）执行 `atos -l 0x100000000`，地址取 `0x100000000 + offsetIntoBinaryTextSegment`。dSYM 每次构建都会被覆盖，要查旧报告得留着当时的 dSYM。
 - **离线下载**：`offline_works` 只记「哪部作品、哪个目录要离线」，文件在 `Documents/offline/<RJ>/<相对路径>`，下完才移入，存在即完整，不进备份。后台 `URLSession`（`httpMaximumConnectionsPerHost = 1`，115 全走同一 CDN 域名，等于串行），队列按作品加入先后、作品内按曲目列表的自然顺序（115 的 `file_path` 是 pickcode，不能用来排序）。实测三条系统行为：**App 在后台时新建的任务被限速**（1.8 MB/s，前台建的 11.7 MB/s，锁屏后仍保持）；**后台只在 session 里任务全部结束时唤醒 App 一次**，不是每首一次；115 直链有效期 32 分钟到 7 小时不等（`resolved` 日志的 `expiresIn`）。所以用滑动窗口：前台把已提交未完成的补到 15 首且不超过 10 GB（满速约 15 分钟内），每下完一首就补，App 中途离开就停；窗口在后台跑空后，每次唤醒只交 1 首慢速的，下完再唤醒交下一首；回到前台不动这首慢速的，把窗口其余位置补满快速的。实测同一域名的任务并非严格串行（常有两首同时下完），所以慢速那首不挡快速的。不用 resume data：CDN 虽有 `Accept-Ranges: bytes` 与 ETag，但用后台 session 的 resume data 重建的任务轮到时报「无此文件」失败（2026-10-12 实测）。解析中的曲目单独记一份，补窗口和过期重试不会重复提交同一首。排队中过期（非 200）换新链接重试一次，再失败或解析失败就整体暂停并写消息；暂停状态跨启动保留。系统唤醒时等所有解析中的链接交给 session 后才调 completion。作品下完前台弹横幅、后台发本地通知（点开进作品页，失败暂停进消息页），通知权限在第一次下载时申请；后台的完成通知要等那一批结束被唤醒时才发。删作品 / 来源会连带删表行，`OfflineDownloads` 观察表变化清掉多余文件。入口：详情页 ⋯ / 作品长按菜单下载，详情页播放按钮下进度条，主页 / 资料库工具栏总进度环（半屏「下载」），资料库「已下载」与存储空间「离线下载」同一列表。长按预览卡片不继承环境，用到 `@Environment` 对象的视图要显式 `.environment(...)` 注入。
 - **快捷指令**：App Intents 写在 App target 里（`Tonari/Intents/`），不需要 entitlement，重签后快捷指令照常可见（`Metadata.appintents` 里不含 Bundle ID）。继续收听 / 播放作品 / 随机播放是 `AudioPlaybackIntent`，不拉起前台；依赖经 `AppDependencyManager` 注入（播放器、`AppModel`、数据库）。`WorkEntity` 的封面压成小 JPEG 放进实体，快捷指令 / Siri 在别的进程读不到 App 沙盒文件。

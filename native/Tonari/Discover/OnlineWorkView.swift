@@ -1,7 +1,7 @@
 import SwiftUI
 import TonariCore
 
-/// A work read live from DLsite, laid out like the library's work page;
+/// A DLsite work outside the library, laid out like the library's work page;
 /// nothing enters the library and images load over the network. A work
 /// opened before shows from disk; after a day its sales, rating and price
 /// are fetched again (the rest hardly changes), and pull to refresh fetches
@@ -76,7 +76,7 @@ struct OnlineWorkView: View {
 
     private func load() async {
         error = nil
-        guard let cached = OnlineWorkCache.work(productId) else { return await reload() }
+        guard let cached = OnlineWorkCache.work(productId) else { return await reload(fresh: false) }
         if work == nil { work = cached.work }
         if let sample = OnlineWorkCache.sample(productId) {
             samples.load(sample)
@@ -94,11 +94,11 @@ struct OnlineWorkView: View {
     }
 
     /// The whole work and its preview, fetched side by side so the preview
-    /// doesn't pop in after everything else.
-    private func reload() async {
+    /// doesn't pop in after everything else. `fresh` skips the server's cache.
+    private func reload(fresh skipCache: Bool) async {
         async let sample: Void = loadSample()
         do {
-            let fresh = try await enrichment.service.preview(productId)
+            let fresh = try await enrichment.service.preview(productId, fresh: skipCache)
             work = fresh
             OnlineWorkCache.save(fresh)
         } catch {
@@ -108,23 +108,15 @@ struct OnlineWorkView: View {
         await sample
     }
 
-    /// A translation edition's preview lives under the original. "None" is
-    /// kept too, so a work without one isn't asked again.
+    /// "None" is kept too, so a work without a preview isn't asked again.
     private func loadSample() async {
         do {
-            var found = try await fetchSample(productId)
-            if found == nil, let original = work?.originalProductId { found = try await fetchSample(original) }
-            let sample = found ?? ChobitSample(tracks: [], videos: [])
+            let sample = try await TonariServer.configured().dlsiteSample(productId)
             samples.load(sample)
             OnlineWorkCache.save(sample, for: productId)
         } catch {
             DiagnosticLog.shared.write("discover", "sample_failed", ["productId": productId, "error": "\(error)"])
         }
-    }
-
-    private nonisolated func fetchSample(_ workno: String) async throws -> ChobitSample? {
-        let client = DLsiteClient()
-        return try await ChobitSample.fetch(workno, get: { try await client.fetch($0) })
     }
 
     private func page(_ work: Work) -> some View {
@@ -174,7 +166,7 @@ struct OnlineWorkView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
         }
-        .refreshable { await reload() }
+        .refreshable { await reload(fresh: true) }
     }
 
     /// 心愿单 · DLsite, where the library page has shuffle · play · favorite.

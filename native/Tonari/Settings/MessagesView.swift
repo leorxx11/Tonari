@@ -66,7 +66,7 @@ struct MessagesView: View {
         switch action {
         case .enrich:
             Button(enrichment.isActive ? "补全中…" : "补全资料") {
-                Task { await enrichment.runPending(reset: true) }
+                if model.hasServer(for: "补全资料") { Task { await enrichment.runPending(reset: true) } }
             }
             .buttonStyle(.bordered)
             .controlSize(.small)

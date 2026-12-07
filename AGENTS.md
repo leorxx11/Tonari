@@ -30,7 +30,7 @@
 ## 项目背景
 
 - Tonari 是 iOS 端 ASMR 播放器，按 DLsite RJ 编号组织作品，也能按番号整理 FANZA 视频作品，支持本地导入与云端片库（115 网盘、Google 云端硬盘、百度网盘、WebDAV）。
-- 技术栈：Swift 6 + SwiftUI（UIKit 补位）、GRDB、SwiftSoup、mdk-sdk（视频），iOS 26.1+，iPhone 优先；服务端 Go（只用标准库）。
+- 技术栈：Swift 6 + SwiftUI（UIKit 补位）、GRDB、SwiftSoup、mdk-sdk（视频），iOS 26.1+，iPhone 优先；服务端 Go（标准库 + goquery）。
 - 显示名 `Tonari`。仓库公开，MIT 许可。使用说明 `docs/USAGE.md`，需求与设计 `docs/REQUIREMENTS.md`，排期与实现要点 `docs/PLAN.md`，服务端方案 `docs/SERVER.md`，FANZA 方案 `docs/FANZA.md`，界面示意 `docs/design/`；功能变化时同步更新 `docs/REQUIREMENTS.md` 与 README 的功能列表，导入、字幕规则变化时同步更新使用说明；README 与使用说明都是中英两份。
 - UI 对标 Apple Music / iOS 26 原生组件。
 - Flutter 版已归档：分支 `flutter`、标签 `flutter-final`，已切换到原生版日常使用，Flutter 版不再维护。
@@ -39,7 +39,7 @@
 
 - 不做 Android。
 - 不做账号系统、云同步。
-- 服务端只做站点检索与解析，App 只请求我们的接口，站点改版只改服务端。
+- 服务端只做站点检索与解析，App 只请求我们的接口，站点改版只改服务端。DLsite 与 FANZA 都只走服务器（S2），手机上不留直连和解析；没配服务器时 DLsite 作品照样能导入和播放，资料等配好后补全。
 - 不做 Share Extension / Widget / Action Extension。
 - LLM 用途：作品标题、简介、曲目名翻译；不做字幕翻译，新用途先问。
 - DLsite 在线：发现（排行 / 人气 / 新作 / 特价 / 搜索，固定用户账号默认条件：男性向、同人、音声、日中文及无语言限制）、在线作品详情与 chobit 试听、本地心愿单；不做登录、账号愿望单与购买。
