@@ -1,0 +1,57 @@
+{
+  "RJ243448": {
+    "discount_rate": null,
+    "dl_count": 402213,
+    "dl_count_total": null,
+    "is_discount": false,
+    "official_price": 0,
+    "price": 0,
+    "rank": [],
+    "rate_average": 5,
+    "rate_average_2dp": 4.51,
+    "rate_count": 49986,
+    "review_count": 220,
+    "wishlist_count": 7181,
+    "work_image": "//img.dlsite.jp/modpub/images2/work/doujin/RJ244000/RJ243448_img_main.jpg",
+    "work_name": "work 1"
+  },
+  "RJ254160": {
+    "discount_rate": null,
+    "dl_count": 357257,
+    "dl_count_total": null,
+    "is_discount": false,
+    "official_price": 0,
+    "price": 0,
+    "rank": [],
+    "rate_average": 5,
+    "rate_average_2dp": 4.51,
+    "rate_count": 42973,
+    "review_count": 143,
+    "wishlist_count": 6645,
+    "work_image": "//img.dlsite.jp/modpub/images2/work/doujin/RJ255000/RJ254160_img_main.jpg",
+    "work_name": "work 2"
+  },
+  "RJ285384": {
+    "discount_rate": null,
+    "dl_count": 346001,
+    "dl_count_total": null,
+    "is_discount": false,
+    "official_price": 0,
+    "price": 0,
+    "rank": [
+      {
+        "category": "voice",
+        "rank": 22,
+        "rank_date": "2020-06-08",
+        "term": "day"
+      }
+    ],
+    "rate_average": 5,
+    "rate_average_2dp": 4.51,
+    "rate_count": 31121,
+    "review_count": 114,
+    "wishlist_count": 6539,
+    "work_image": "//img.dlsite.jp/modpub/images2/work/doujin/RJ286000/RJ285384_img_main.jpg",
+    "work_name": "work 3"
+  }
+}

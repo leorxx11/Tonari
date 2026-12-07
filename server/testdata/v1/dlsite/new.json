@@ -1,0 +1,44 @@
+{
+  "items": [
+    {
+      "productId": "RJ01735542",
+      "title": "work 1",
+      "circle": "text 1",
+      "voiceActors": [
+        "text 3"
+      ],
+      "coverUrl": "https://img.dlsite.jp/modpub/images2/work/doujin/RJ01736000/RJ01735542_img_main.jpg",
+      "price": 1584,
+      "officialPrice": 1980,
+      "discountRate": 20,
+      "sales": 819
+    },
+    {
+      "productId": "RJ01790714",
+      "title": "work 3",
+      "circle": "text 4",
+      "voiceActors": [
+        "text 6"
+      ],
+      "coverUrl": "https://img.dlsite.jp/modpub/images2/work/doujin/RJ01791000/RJ01790714_img_main.jpg",
+      "price": 55,
+      "officialPrice": 110,
+      "discountRate": 50,
+      "sales": 2
+    },
+    {
+      "productId": "RJ01784736",
+      "title": "work 2",
+      "circle": "text 7",
+      "voiceActors": [
+        "text 9"
+      ],
+      "coverUrl": "https://img.dlsite.jp/modpub/images2/work/doujin/RJ01785000/RJ01784736_img_main.jpg",
+      "price": 792,
+      "officialPrice": 1320,
+      "discountRate": 40,
+      "sales": 1578
+    }
+  ],
+  "total": 9509
+}

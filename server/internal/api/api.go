@@ -8,16 +8,19 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"sync"
 	"time"
 
+	"github.com/leorxx11/Tonari/server/internal/dlsite"
 	"github.com/leorxx11/Tonari/server/internal/fanza"
 )
 
 type server struct {
 	tokens []string
 	fanza  *fanza.Client
+	dlsite *dlsite.Client
 	cache  cache
 }
 
@@ -33,22 +36,29 @@ func (s *server) authorized(header string) bool {
 // handler returns a value to encode as JSON, or an error that writeError maps to a status.
 type handler func(r *http.Request) (any, error)
 
-func New(tokens []string, fz *fanza.Client) http.Handler {
-	s := &server{tokens: tokens, fanza: fz, cache: cache{entries: map[string]cacheEntry{}}}
+func New(tokens []string, fz *fanza.Client, dl *dlsite.Client) http.Handler {
+	s := &server{tokens: tokens, fanza: fz, dlsite: dl, cache: cache{entries: map[string]cacheEntry{}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
-	mux.Handle("GET /v1/fanza/match", s.serve(10*time.Minute, s.fanzaMatch))
-	mux.Handle("GET /v1/fanza/works/{cid}", s.serve(24*time.Hour, s.fanzaWork))
-	mux.Handle("POST /v1/fanza/stats/batch", s.serve(0, s.fanzaStatsBatch))
-	mux.Handle("GET /v1/fanza/works/{cid}/reviews", s.serve(10*time.Minute, s.fanzaReviews))
-	mux.Handle("GET /v1/fanza/works/{cid}/sample", s.serve(0, s.fanzaSample))
-	mux.Handle("GET /v1/fanza/ranking", s.serve(time.Hour, s.fanzaRanking))
-	mux.Handle("GET /v1/fanza/new", s.serve(time.Hour, s.fanzaNew))
-	mux.Handle("GET /v1/fanza/sale", s.serve(time.Hour, s.fanzaSale))
-	mux.Handle("GET /v1/fanza/search", s.serve(10*time.Minute, s.fanzaSearch))
-	mux.Handle("GET /v1/fanza/actresses/{id}/works", s.serve(time.Hour, s.fanzaActressWorks))
+	mux.Handle("GET /v1/fanza/match", s.serve("FANZA", 10*time.Minute, s.fanzaMatch))
+	mux.Handle("GET /v1/fanza/works/{cid}", s.serve("FANZA", 24*time.Hour, s.fanzaWork))
+	mux.Handle("POST /v1/fanza/stats/batch", s.serve("FANZA", 0, s.fanzaStatsBatch))
+	mux.Handle("GET /v1/fanza/works/{cid}/reviews", s.serve("FANZA", 10*time.Minute, s.fanzaReviews))
+	mux.Handle("GET /v1/fanza/works/{cid}/sample", s.serve("FANZA", 0, s.fanzaSample))
+	mux.Handle("GET /v1/fanza/ranking", s.serve("FANZA", time.Hour, s.fanzaRanking))
+	mux.Handle("GET /v1/fanza/new", s.serve("FANZA", time.Hour, s.fanzaNew))
+	mux.Handle("GET /v1/fanza/sale", s.serve("FANZA", time.Hour, s.fanzaSale))
+	mux.Handle("GET /v1/fanza/search", s.serve("FANZA", 10*time.Minute, s.fanzaSearch))
+	mux.Handle("GET /v1/fanza/actresses/{id}/works", s.serve("FANZA", time.Hour, s.fanzaActressWorks))
+	mux.Handle("GET /v1/dlsite/works/{id}", s.serve("DLsite", 24*time.Hour, s.dlsiteWork))
+	mux.Handle("GET /v1/dlsite/works/{id}/sample", s.serve("DLsite", 24*time.Hour, s.dlsiteSample))
+	mux.Handle("POST /v1/dlsite/stats/batch", s.serve("DLsite", 0, s.dlsiteStatsBatch))
+	mux.Handle("GET /v1/dlsite/ranking", s.serve("DLsite", time.Hour, s.dlsiteRanking))
+	mux.Handle("GET /v1/dlsite/new", s.serve("DLsite", time.Hour, s.dlsiteNew))
+	mux.Handle("GET /v1/dlsite/sale", s.serve("DLsite", time.Hour, s.dlsiteSale))
+	mux.Handle("GET /v1/dlsite/search", s.serve("DLsite", 10*time.Minute, s.dlsiteSearch))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such endpoint")
 	})
@@ -57,7 +67,8 @@ func New(tokens []string, fz *fanza.Client) http.Handler {
 
 // serve checks the token, then answers from the cache or the handler; ttl 0
 // disables caching, and `fresh=1` skips reading the cache while still refreshing it.
-func (s *server) serve(ttl time.Duration, h handler) http.Handler {
+// `site` names whose fault an error is.
+func (s *server) serve(site string, ttl time.Duration, h handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !s.authorized(r.Header.Get("Authorization")) {
 			writeError(w, http.StatusUnauthorized, "unauthorized", "missing or wrong token")
@@ -76,11 +87,11 @@ func (s *server) serve(ttl time.Duration, h handler) http.Handler {
 			switch {
 			case errors.As(err, &bad):
 				writeError(w, http.StatusBadRequest, "bad_request", bad.message)
-			case errors.Is(err, fanza.ErrNotFound):
-				writeError(w, http.StatusNotFound, "not_found", "FANZA has no such work or sample")
+			case errors.Is(err, fanza.ErrNotFound), errors.Is(err, dlsite.ErrNotFound):
+				writeError(w, http.StatusNotFound, "not_found", site+" has no such work or sample")
 			default:
 				log.Printf("%s: %v", key, err)
-				writeError(w, http.StatusBadGateway, "upstream", "fanza: "+err.Error())
+				writeError(w, http.StatusBadGateway, "upstream", site+": "+err.Error())
 			}
 			return
 		}
@@ -234,6 +245,107 @@ func (s *server) fanzaSample(r *http.Request) (any, error) {
 		return nil, err
 	}
 	return map[string]string{"url": url}, nil
+}
+
+var productID = regexp.MustCompile(`^[A-Z]{2}\d{6,8}$`)
+
+func dlsiteID(r *http.Request) (string, error) {
+	id := r.PathValue("id")
+	if !productID.MatchString(id) {
+		return "", badRequest{"id must look like RJ01234567"}
+	}
+	return id, nil
+}
+
+func (s *server) dlsiteWork(r *http.Request) (any, error) {
+	id, err := dlsiteID(r)
+	if err != nil {
+		return nil, err
+	}
+	return s.dlsite.Work(r.Context(), id)
+}
+
+func (s *server) dlsiteSample(r *http.Request) (any, error) {
+	id, err := dlsiteID(r)
+	if err != nil {
+		return nil, err
+	}
+	return s.dlsite.Sample(r.Context(), id)
+}
+
+func (s *server) dlsiteStatsBatch(r *http.Request) (any, error) {
+	var body struct {
+		ProductIDs []string `json:"productIds"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		return nil, badRequest{"body must be JSON with productIds"}
+	}
+	if len(body.ProductIDs) == 0 || len(body.ProductIDs) > dlsite.StatsBatchLimit {
+		return nil, badRequest{fmt.Sprintf("productIds must contain 1 to %d items", dlsite.StatsBatchLimit)}
+	}
+	for _, id := range body.ProductIDs {
+		if !productID.MatchString(id) {
+			return nil, badRequest{"productIds must look like RJ01234567"}
+		}
+	}
+	items, err := s.dlsite.BatchStats(r.Context(), body.ProductIDs)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"items": items}, nil
+}
+
+func (s *server) dlsiteRanking(r *http.Request) (any, error) {
+	query := r.URL.Query()
+	floor, term := query.Get("floor"), query.Get("term")
+	if !dlsite.ValidFloor(floor) {
+		return nil, badFloor
+	}
+	if !dlsite.ValidRankingTerm(term) {
+		return nil, badRequest{"term must be day, week or month"}
+	}
+	return s.dlsite.Ranking(r.Context(), floor, term)
+}
+
+func (s *server) dlsiteNew(r *http.Request) (any, error) {
+	return s.dlsiteList(r, dlsite.Search{Sort: "newest"})
+}
+
+func (s *server) dlsiteSale(r *http.Request) (any, error) {
+	return s.dlsiteList(r, dlsite.Search{OnSale: true, Sort: "popular"})
+}
+
+func (s *server) dlsiteSearch(r *http.Request) (any, error) {
+	query := r.URL.Query()
+	search := dlsite.Search{
+		Keyword:  query.Get("q"),
+		Creator:  query.Get("creator"),
+		Circle:   query.Get("circle"),
+		GenreID:  query.Get("genre"),
+		SeriesID: query.Get("series"),
+		Sort:     query.Get("sort"),
+	}
+	if search.Sort == "" {
+		search.Sort = "popular"
+	}
+	if !dlsite.ValidSort(search.Sort) {
+		return nil, badRequest{"sort must be popular, newest, oldest, sales, cheapest, priciest, rating or reviews"}
+	}
+	return s.dlsiteList(r, search)
+}
+
+var badFloor = badRequest{"floor must be maniax or home"}
+
+func (s *server) dlsiteList(r *http.Request, search dlsite.Search) (any, error) {
+	floor := r.URL.Query().Get("floor")
+	if !dlsite.ValidFloor(floor) {
+		return nil, badFloor
+	}
+	page, err := pageParam(r)
+	if err != nil {
+		return nil, err
+	}
+	return s.dlsite.Search(r.Context(), floor, search, page)
 }
 
 func writeJSON(w http.ResponseWriter, status int, value any) {

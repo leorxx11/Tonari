@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/leorxx11/Tonari/server/internal/api"
+	"github.com/leorxx11/Tonari/server/internal/dlsite"
 	"github.com/leorxx11/Tonari/server/internal/fanza"
 )
 
@@ -25,7 +26,7 @@ func main() {
 		log.Fatal(err)
 	}
 	server := &http.Server{
-		Handler:           api.New(tokens, fanza.NewClient()),
+		Handler:           api.New(tokens, fanza.NewClient(), dlsite.NewClient()),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	log.Printf("listening on %s", listen)

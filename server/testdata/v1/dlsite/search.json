@@ -1,0 +1,44 @@
+{
+  "items": [
+    {
+      "productId": "RJ243448",
+      "title": "work 1",
+      "circle": "text 1",
+      "voiceActors": [
+        "text 3"
+      ],
+      "coverUrl": "https://img.dlsite.jp/modpub/images2/work/doujin/RJ244000/RJ243448_img_main.jpg",
+      "price": 0,
+      "officialPrice": 0,
+      "discountRate": null,
+      "sales": 402213
+    },
+    {
+      "productId": "RJ254160",
+      "title": "work 2",
+      "circle": "text 4",
+      "voiceActors": [
+        "text 6"
+      ],
+      "coverUrl": "https://img.dlsite.jp/modpub/images2/work/doujin/RJ255000/RJ254160_img_main.jpg",
+      "price": 0,
+      "officialPrice": 0,
+      "discountRate": null,
+      "sales": 357257
+    },
+    {
+      "productId": "RJ285384",
+      "title": "work 3",
+      "circle": "text 7",
+      "voiceActors": [
+        "text 9"
+      ],
+      "coverUrl": "https://img.dlsite.jp/modpub/images2/work/doujin/RJ286000/RJ285384_img_main.jpg",
+      "price": 0,
+      "officialPrice": 0,
+      "discountRate": null,
+      "sales": 346001
+    }
+  ],
+  "total": 92393
+}

@@ -1,0 +1,124 @@
+{
+  "RJ01735542": {
+    "discount_rate": 20,
+    "dl_count": 819,
+    "dl_count_total": null,
+    "is_discount": true,
+    "official_price": 1980,
+    "price": 1584,
+    "rank": [
+      {
+        "category": "all",
+        "rank": 1,
+        "rank_date": "2026-12-07",
+        "term": "day"
+      },
+      {
+        "category": "all",
+        "rank": 2,
+        "rank_date": "2026-12-07",
+        "term": "week"
+      },
+      {
+        "category": "all",
+        "rank": 10,
+        "rank_date": "2026-12-07",
+        "term": "month"
+      },
+      {
+        "category": "voice",
+        "rank": 1,
+        "rank_date": "2026-12-07",
+        "term": "day"
+      },
+      {
+        "category": "voice",
+        "rank": 2,
+        "rank_date": "2026-12-07",
+        "term": "week"
+      },
+      {
+        "category": "voice",
+        "rank": 10,
+        "rank_date": "2026-12-07",
+        "term": "month"
+      }
+    ],
+    "rate_average": 5,
+    "rate_average_2dp": 5,
+    "rate_count": 17,
+    "review_count": 1,
+    "wishlist_count": 3323,
+    "work_image": "//img.dlsite.jp/modpub/images2/work/doujin/RJ01736000/RJ01735542_img_main.jpg",
+    "work_name": "work 1"
+  },
+  "RJ01784736": {
+    "discount_rate": 40,
+    "dl_count": 1578,
+    "dl_count_total": null,
+    "is_discount": true,
+    "official_price": 1320,
+    "price": 792,
+    "rank": [
+      {
+        "category": "all",
+        "rank": 1,
+        "rank_date": "2026-12-06",
+        "term": "day"
+      },
+      {
+        "category": "all",
+        "rank": 1,
+        "rank_date": "2026-12-06",
+        "term": "week"
+      },
+      {
+        "category": "all",
+        "rank": 4,
+        "rank_date": "2026-12-07",
+        "term": "month"
+      },
+      {
+        "category": "voice",
+        "rank": 1,
+        "rank_date": "2026-12-06",
+        "term": "day"
+      },
+      {
+        "category": "voice",
+        "rank": 1,
+        "rank_date": "2026-12-06",
+        "term": "week"
+      },
+      {
+        "category": "voice",
+        "rank": 4,
+        "rank_date": "2026-12-07",
+        "term": "month"
+      }
+    ],
+    "rate_average": 5,
+    "rate_average_2dp": 4.91,
+    "rate_count": 43,
+    "review_count": 1,
+    "wishlist_count": 1379,
+    "work_image": "//img.dlsite.jp/modpub/images2/work/doujin/RJ01785000/RJ01784736_img_main.jpg",
+    "work_name": "work 2"
+  },
+  "RJ01790714": {
+    "discount_rate": 50,
+    "dl_count": 2,
+    "dl_count_total": null,
+    "is_discount": true,
+    "official_price": 110,
+    "price": 55,
+    "rank": [],
+    "rate_average": null,
+    "rate_average_2dp": null,
+    "rate_count": null,
+    "review_count": 0,
+    "wishlist_count": 1,
+    "work_image": "//img.dlsite.jp/modpub/images2/work/doujin/RJ01791000/RJ01790714_img_main.jpg",
+    "work_name": "work 3"
+  }
+}

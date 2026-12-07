@@ -17,31 +17,33 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/leorxx11/Tonari/server/internal/dlsite"
 	"github.com/leorxx11/Tonari/server/internal/fanza"
 )
 
-// go test ./... -record -update refreshes both directories from live FANZA (needs a Japanese IP).
+// go test ./internal/api -record dlsite -update refreshes one site's files in both directories (fanza needs a Japanese IP).
 var (
-	record = flag.Bool("record", false, "call FANZA and save its responses under testdata/upstream")
+	record = flag.String("record", "", "site to call (fanza or dlsite), saving its responses under testdata/upstream")
 	update = flag.Bool("update", false, "rewrite the golden responses under testdata/v1")
 )
 
 const (
 	testToken   = "test-token"
-	upstreamDir = "../../testdata/upstream/fanza"
+	upstreamDir = "../../testdata/upstream"
 	goldenDir   = "../../testdata/v1"
 )
 
 func TestMain(m *testing.M) {
 	flag.Parse()
-	if *record {
-		os.RemoveAll(upstreamDir)
+	if *record != "" {
+		os.RemoveAll(filepath.Join(upstreamDir, *record))
 	}
 	os.Exit(m.Run())
 }
 
 func TestGolden(t *testing.T) {
-	h := New([]string{testToken}, &fanza.Client{HTTP: &http.Client{Transport: replay{}}, Endpoint: "https://api.video.dmm.co.jp/graphql"})
+	replayed := &http.Client{Transport: replay{}}
+	h := New([]string{testToken}, &fanza.Client{HTTP: replayed, Endpoint: "https://api.video.dmm.co.jp/graphql"}, &dlsite.Client{HTTP: replayed})
 	cases := []struct {
 		golden string
 		method string
@@ -64,6 +66,16 @@ func TestGolden(t *testing.T) {
 		{"fanza/sale.json", http.MethodGet, "/v1/fanza/sale?page=2", "", testToken, 200},
 		{"fanza/search-4K.json", http.MethodGet, "/v1/fanza/search?q=4K&sort=newest", "", testToken, 200},
 		{"fanza/actress-works.json", http.MethodGet, "/v1/fanza/actresses/1006229/works", "", testToken, 200},
+		{"dlsite/work-RJ01560714.json", http.MethodGet, "/v1/dlsite/works/RJ01560714", "", testToken, 200},
+		{"dlsite/work-RJ01565334.json", http.MethodGet, "/v1/dlsite/works/RJ01565334", "", testToken, 200},
+		{"dlsite/stats-batch.json", http.MethodPost, "/v1/dlsite/stats/batch", `{"productIds":["RJ01560714","RJ00000001"]}`, testToken, 200},
+		{"dlsite/sample-RJ01565334.json", http.MethodGet, "/v1/dlsite/works/RJ01565334/sample", "", testToken, 200},
+		{"dlsite/sample-RJ328940.json", http.MethodGet, "/v1/dlsite/works/RJ328940/sample", "", testToken, 200},
+		{"dlsite/ranking-day.json", http.MethodGet, "/v1/dlsite/ranking?floor=maniax&term=day", "", testToken, 200},
+		{"dlsite/new.json", http.MethodGet, "/v1/dlsite/new?floor=home", "", testToken, 200},
+		{"dlsite/sale.json", http.MethodGet, "/v1/dlsite/sale?floor=maniax&page=2", "", testToken, 200},
+		{"dlsite/search.json", http.MethodGet, "/v1/dlsite/search?floor=maniax&q=ASMR&sort=sales", "", testToken, 200},
+		{"errors/bad-id.json", http.MethodGet, "/v1/dlsite/works/SSIS-001", "", testToken, 400},
 		{"errors/bad-term.json", http.MethodGet, "/v1/fanza/ranking?term=yearly", "", testToken, 400},
 		{"errors/not-found.json", http.MethodGet, "/v1/fanza/works/nope00000", "", testToken, 404},
 		{"errors/bad-request.json", http.MethodGet, "/v1/fanza/match?number=SSIS001", "", testToken, 400},
@@ -108,14 +120,14 @@ func TestGolden(t *testing.T) {
 
 func TestHealthNeedsNoToken(t *testing.T) {
 	rec := httptest.NewRecorder()
-	New([]string{testToken}, fanza.NewClient()).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/health", nil))
+	New([]string{testToken}, fanza.NewClient(), dlsite.NewClient()).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/health", nil))
 	if rec.Code != 200 {
 		t.Fatalf("status %d", rec.Code)
 	}
 }
 
 func TestAnyConfiguredTokenAuthorizes(t *testing.T) {
-	h := New([]string{"old", "new"}, fanza.NewClient())
+	h := New([]string{"old", "new"}, fanza.NewClient(), dlsite.NewClient())
 	for token, want := range map[string]int{"old": http.StatusBadRequest, "new": http.StatusBadRequest, "other": http.StatusUnauthorized} {
 		req := httptest.NewRequest(http.MethodPost, "/v1/fanza/stats/batch", strings.NewReader("not-json"))
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -134,7 +146,7 @@ func TestFreshBypassesAndRefreshesCache(t *testing.T) {
 		body := fmt.Sprintf(`{"data":{"ppvContent":{"id":"ssis00001","makerContentId":"SSIS-001","title":"v%d","description":"","isExclusiveDelivery":false,"releaseStatus":"","contentType":"TWO_DIMENSION","deliveryStartDate":"2021-02-18T01:00:00Z","duration":1,"actresses":[],"directors":[],"genres":[],"relatedTags":[],"packageImage":{"largeUrl":"","mediumUrl":""},"sampleImages":[],"wishlistCount":%d},"reviewSummary":{"average":0,"total":0,"withCommentTotal":0,"distributions":[]}}}`, calls, calls*10)
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil
 	})
-	h := New([]string{testToken}, &fanza.Client{HTTP: &http.Client{Transport: transport}, Endpoint: "https://fanza.test/graphql"})
+	h := New([]string{testToken}, &fanza.Client{HTTP: &http.Client{Transport: transport}, Endpoint: "https://fanza.test/graphql"}, dlsite.NewClient())
 	fetch := func(path string) fanza.Work {
 		t.Helper()
 		req := httptest.NewRequest(http.MethodGet, path, nil)
@@ -166,7 +178,7 @@ func TestFreshBypassesAndRefreshesCache(t *testing.T) {
 }
 
 func TestStatsBatchValidation(t *testing.T) {
-	h := New([]string{testToken}, fanza.NewClient())
+	h := New([]string{testToken}, fanza.NewClient(), dlsite.NewClient())
 	tooMany := make([]string, fanza.StatsBatchLimit+1)
 	for i := range tooMany {
 		tooMany[i] = fmt.Sprintf("cid%d", i)
@@ -187,18 +199,23 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-// replay answers FANZA requests from files named after a hash of the request body.
+// replay answers from files named after a hash of the request: its body for
+// FANZA's GraphQL, its address for DLsite and chobit.
 type replay struct{}
 
 func (replay) RoundTrip(req *http.Request) (*http.Response, error) {
-	body, err := io.ReadAll(req.Body)
-	if err != nil {
-		return nil, err
-	}
-	sum := sha256.Sum256(body)
-	file := filepath.Join(upstreamDir, hex.EncodeToString(sum[:8])+".json")
-	if *record {
+	site, key, scrub := "dlsite", []byte(req.URL.String()), scrubDLsite
+	if req.Method == http.MethodPost {
+		body, err := io.ReadAll(req.Body)
+		if err != nil {
+			return nil, err
+		}
 		req.Body = io.NopCloser(bytes.NewReader(body))
+		site, key, scrub = "fanza", body, scrubFanza
+	}
+	sum := sha256.Sum256(key)
+	name := filepath.Join(upstreamDir, site, hex.EncodeToString(sum[:8]))
+	if *record == site {
 		resp, err := http.DefaultTransport.RoundTrip(req)
 		if err != nil {
 			return nil, err
@@ -208,19 +225,30 @@ func (replay) RoundTrip(req *http.Request) (*http.Response, error) {
 		if err != nil {
 			return nil, err
 		}
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("HTTP %d for %s", resp.StatusCode, key)
+		}
 		if data, err = scrub(data); err != nil {
 			return nil, err
 		}
-		os.MkdirAll(upstreamDir, 0o755)
+		file := name + ".json"
+		if !json.Valid(data) {
+			file = name + ".html"
+		}
+		os.MkdirAll(filepath.Dir(file), 0o755)
 		if err := os.WriteFile(file, data, 0o644); err != nil {
 			return nil, err
 		}
 		resp.Body = io.NopCloser(bytes.NewReader(data))
 		return resp, nil
 	}
-	data, err := os.ReadFile(file)
+	files, _ := filepath.Glob(name + ".*")
+	if len(files) == 0 {
+		return nil, fmt.Errorf("no recorded response for %s; run go test -record %s -update", key, site)
+	}
+	data, err := os.ReadFile(files[0])
 	if err != nil {
-		return nil, fmt.Errorf("no recorded response for %s; run go test -record -update", body)
+		return nil, err
 	}
 	return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(data)), Request: req}, nil
 }
@@ -231,7 +259,7 @@ var (
 	nameKeys = map[string]bool{"actresses": true, "directors": true, "series": true, "relatedTags": true, "tags": true}
 )
 
-func scrub(data []byte) ([]byte, error) {
+func scrubFanza(data []byte) ([]byte, error) {
 	var v any
 	if err := json.Unmarshal(data, &v); err != nil {
 		return nil, err
