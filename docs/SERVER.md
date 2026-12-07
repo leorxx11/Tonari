@@ -63,7 +63,7 @@ N16 的 FANZA 列表接口，都返回 `{"items": [...], "hasMore": bool, "total
 | `GET /v1/fanza/ranking?term=daily\|weekly\|monthly&page=` | 销量排行，各 100 名，条目带 `rank` |
 | `GET /v1/fanza/new?page=` | 新作，配信日新的在前，不含配信前 |
 | `GET /v1/fanza/sale?page=` | 特价中，人气序 |
-| `GET /v1/fanza/search?q=&sort=&page=` | 关键词搜索；`sort` 取 `popular`（默认）/ `newest` / `rating` / `cheapest`；带 `total` |
+| `GET /v1/fanza/search?q=&sort=&page=` | 关键词搜索，`q` 是番号时转成 FANZA 认的搜索词（`SSIS-001` → `ssis00001`）；`sort` 取 `popular`（默认）/ `newest` / `rating` / `cheapest`；带 `total` |
 | `GET /v1/fanza/actresses/{id}/works?page=` | 女优作品，人气序；带 `total` |
 
 列表条目：`cid`、`number`（番号，制造商编号不是番号时为 null）、标题、`frontCoverUrl`（正封 ps）、女优名、`contentType`、`releaseStatus`、`exclusive`、`deliveryStartAt`、`rating`（平均分、人数）、`price`（`regular` / `effective` / `saleEndsAt`）、`rank`。FANZA 的列表查询只给 id，服务端每页再批量查一次详情补齐。

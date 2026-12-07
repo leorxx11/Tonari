@@ -139,6 +139,25 @@ func TestAnyConfiguredTokenAuthorizes(t *testing.T) {
 	}
 }
 
+func TestSearchTurnsProductCodesIntoFanzaWords(t *testing.T) {
+	var sent string
+	transport := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		body, _ := io.ReadAll(req.Body)
+		sent = string(body)
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"data":{"legacySearchPPV":{"result":{"contents":[],"pageInfo":{"hasNext":false,"totalCount":0}}}}}`)), Request: req}, nil
+	})
+	h := New([]string{testToken}, &fanza.Client{HTTP: &http.Client{Transport: transport}, Endpoint: "https://fanza.test/graphql"}, dlsite.NewClient())
+	for q, want := range map[string]string{"ssis-001": "ssis00001", "SSIS": "SSIS", "4K": "4K"} {
+		req := httptest.NewRequest(http.MethodGet, "/v1/fanza/search?q="+q, nil)
+		req.Header.Set("Authorization", "Bearer "+testToken)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != 200 || !strings.Contains(sent, `"queryWord":"`+want+`"`) {
+			t.Errorf("%s: status %d, sent %s", q, rec.Code, sent)
+		}
+	}
+}
+
 func TestFreshBypassesAndRefreshesCache(t *testing.T) {
 	calls := 0
 	transport := roundTripFunc(func(req *http.Request) (*http.Response, error) {

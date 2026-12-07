@@ -112,6 +112,7 @@ func TestLiveFanza(t *testing.T) {
 		},
 		"/v1/fanza/sale":                      func(l fanza.ListPage) bool { return l.Items[0].Price.SaleEndsAt != nil },
 		"/v1/fanza/search?q=SSIS&sort=newest": func(l fanza.ListPage) bool { return *l.Total > 0 },
+		"/v1/fanza/search?q=SSIS-001":         func(l fanza.ListPage) bool { return l.Items[0].CID == "ssis00001" },
 		"/v1/fanza/actresses/1006229/works":   func(l fanza.ListPage) bool { return *l.Total > 0 },
 	}
 	for path, check := range lists {

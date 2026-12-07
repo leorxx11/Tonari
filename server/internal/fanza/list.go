@@ -109,8 +109,12 @@ func (c *Client) Sales(ctx context.Context, page int) (*ListPage, error) {
 	return c.search(ctx, searchInput{sort: "SALES_RANK_SCORE", filter: map[string]any{"isSaleItemsOnly": true}}, page, false)
 }
 
-// Search finds works by keyword in the given order: popular, newest, rating or cheapest.
+// Search finds works by keyword or product code in the given order: popular,
+// newest, rating or cheapest.
 func (c *Client) Search(ctx context.Context, word, sort string, page int) (*ListPage, error) {
+	if number, ok := ParseNumber(word); ok {
+		word = number.searchWord()
+	}
 	return c.search(ctx, searchInput{sort: searchSorts[sort], word: word}, page, true)
 }
 
