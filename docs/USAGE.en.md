@@ -54,7 +54,7 @@ A FANZA work's folder name needs a product code: 2–6 letters, a hyphen and 3�
 - After import, each product code is matched to its FANZA digital release. A release whose code is exactly the product code comes first; when there is none, a suffixed edition is used (such as `START-023-V`, a bonus-footage edition), and the work page says so. When a code matches several (for example the same code reused in different years), the latest release is used; if it picks the wrong one, choose ⋯ → 重新匹配 (Rematch) on the work page and pick from everything the search found. A suffix after the code in a folder name (such as `-V` or `-C`) does not get in the way. A code with no digital release on FANZA is reported, and the work still plays.
 - 预览 (Preview), beside the play button on the work page, plays straight from FANZA, which serves previews to Japanese IP addresses only. The phone needs a Japanese exit; otherwise the app says the preview needs a Japanese network.
 - FANZA works can't be downloaded to the device (下载到本机) yet.
-- Switch the top of the 发现 (Discover) tab to FANZA for its rankings, new releases, sales and search.
+- Switch the top of the 发现 (Discover) tab to FANZA for its rankings, new releases and sales; FANZA and DLsite are searched from the 搜索 (Search) tab.
 
 ## Deploying your own server
 

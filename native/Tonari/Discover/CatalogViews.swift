@@ -37,23 +37,6 @@ struct CatalogListView: View {
     }
 }
 
-/// Searches DLsite (with the account's usual conditions) from the discover
-/// tab, apart from the library search.
-struct CatalogSearchView: View {
-    @Environment(AppModel.self) private var model
-    @AppStorage(DiscoverStore.floorKey) private var floor = DLsiteFloor.maniax
-    @State private var sort = CatalogSort.popular
-
-    var body: some View {
-        SiteSearchView(site: .dlsite, hint: "在音声・ASMR 里按标题、社团、声优、标签搜索") { keyword in
-            let query = CatalogQuery.search(keyword, sort)
-            CatalogList(query: query) {
-                SearchResultsBar(total: model.discover.list(query, floor: floor).total, sort: $sort, label: \.label)
-            }
-        }
-    }
-}
-
 struct CatalogSortMenu: View {
     let sort: CatalogSort
     let pick: (CatalogSort) -> Void
@@ -122,6 +105,40 @@ struct CatalogList<Header: View>: View {
             await model.discover.load(query, floor: floor)
         }
         .task { await database.observe(LibraryIds.fetch) { owned = $0 } }
+    }
+}
+
+/// The start of a DLsite list as tiles, blank ones while it loads.
+struct CatalogShelf: View {
+    let title: String
+    let list: DiscoverStore.List
+    let owned: Set<String>
+    let open: () -> Void
+    let retry: () async -> Void
+
+    var body: some View {
+        TileShelf(title: title, open: open) {
+            if list.items.isEmpty {
+                ForEach(0..<3, id: \.self) { _ in CatalogTilePlaceholder() }
+            } else {
+                ForEach(list.items) { CatalogTile(item: $0, owned: owned.contains($0.productId)) }
+            }
+        }
+        .scrollDisabled(list.items.isEmpty)
+        .overlay {
+            if list.failed { RetryButton(action: retry) }
+        }
+    }
+}
+
+/// Over the placeholders of a list that failed to load.
+struct RetryButton: View {
+    let action: () async -> Void
+
+    var body: some View {
+        Button("加载失败，点此重试", systemImage: "arrow.clockwise") { Task { await action() } }
+            .font(.subheadline)
+            .buttonStyle(.bordered)
     }
 }
 

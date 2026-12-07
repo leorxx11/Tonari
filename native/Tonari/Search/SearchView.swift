@@ -1,74 +1,105 @@
 import SwiftUI
 import TonariCore
 
-/// The search tab, after Apple Music, in three states: browsing circles,
-/// voice actors, actresses, makers and tags before the field is touched; recent searches
-/// once it is focused; works and names grouped by kind once something is
-/// typed, with the scope bar appearing only then.
+/// The search tab, the one place to search the library, DLsite and FANZA.
+/// Three states, after Apple Music: browsing circles, voice actors,
+/// actresses, makers and tags before the field is touched; recent searches
+/// once it is focused; results once something is typed, with the scope bar
+/// appearing only then. The library answers as you type, the sites once the
+/// keyword is submitted.
 struct SearchView: View {
     enum Scope: String, CaseIterable {
         case all = "全部"
-        case works = "作品"
-        case people = "人物"
-        case makers = "制作方"
-        case genres = "标签"
+        case library = "资料库"
+        case dlsite = "DLsite"
+        case fanza = "FANZA"
+    }
 
-        func contains(_ category: LibraryStats.Category) -> Bool {
-            switch self {
-            case .all: true
-            case .works: false
-            case .people: category.kind == .voiceActor
-            case .makers: category.kind == .circle
-            case .genres: category.kind == .genre
-            }
-        }
+    /// What the sites were asked for under 全部.
+    private struct SiteLoad: Equatable {
+        let query: CatalogQuery
+        let floor: DLsiteFloor
+        let list: FanzaList
     }
 
     @Environment(AppModel.self) private var model
     @Environment(\.appDatabase) private var database
+    @AppStorage(DiscoverStore.floorKey) private var floor = DLsiteFloor.maniax
+    @AppStorage(TonariServer.urlKey) private var serverAddress = ""
     @State private var query = ""
+    /// The keyword the sites were last asked for.
+    @State private var submitted: String?
     @State private var scope = Scope.all
+    @State private var dlsiteSort = CatalogSort.popular
+    @State private var fanzaSort = FanzaSearchSort.popular
     @State private var works: [Work] = []
     @State private var stats = LibraryStats([])
-    @State private var recents = RecentSearches(key: "search.recent")
+    @State private var trackCounts: [String: Int] = [:]
+    @State private var videoWorks: Set<String> = []
+    @State private var remoteIds: Set<String> = []
+    @State private var recents = RecentSearches()
     @State private var browsed = LibraryStats.Category.circles
     @State private var browseByName = false
+
+    private var keyword: String { query.trimmingCharacters(in: .whitespaces) }
+    /// `#tag` looks through the library's tags only.
+    private var isTag: Bool { keyword.hasPrefix("#") }
+    private var dlsiteQuery: CatalogQuery { .search(keyword, dlsiteSort) }
+    private var fanzaList: FanzaList { .search(keyword, fanzaSort) }
 
     var body: some View {
         @Bindable var model = model
         NavigationStack(path: $model.searchPath) {
-            List {
-                SearchPhase { searching in
-                    if !query.trimmingCharacters(in: .whitespaces).isEmpty {
-                        results
-                    } else if searching {
-                        recent
-                    } else {
-                        browse
+            SearchPhase { searching in
+                if keyword.isEmpty {
+                    List {
+                        if searching { recent } else { browse }
+                    }
+                    .listStyle(.plain)
+                } else {
+                    switch scope {
+                    case .all: everywhere
+                    case .library: List { libraryResults }.listStyle(.plain)
+                    case .dlsite: siteResults(.dlsite)
+                    case .fanza: siteResults(.fanza)
                     }
                 }
             }
-            .listStyle(.plain)
             .navigationTitle("搜索")
             .searchable(text: $query, isPresented: $model.searchPresented, prompt: "作品、番号、人物、#标签")
             .searchScopes($scope, activation: .onTextEntry) {
                 ForEach(Scope.allCases, id: \.self) { Text($0.rawValue) }
             }
-            .onSubmit(of: .search) {
-                let trimmed = query.trimmingCharacters(in: .whitespaces)
-                if !trimmed.isEmpty { recents.record(.query(trimmed)) }
+            .onSubmit(of: .search) { submit(keyword) }
+            .onChange(of: scope) {
+                // Switching to a site asks it without another tap.
+                if scope == .dlsite || scope == .fanza, !isTag, keyword != submitted { submit(keyword) }
             }
             .appDestinations()
         }
         .task {
             await database.observe({ db in
                 let works = try WorkQueries.library(sort: WorkSort(field: .releaseDate, descending: true), source: .all, catalog: nil).fetchAll(db)
-                return (works, LibraryStats(works))
+                return (works, LibraryStats(works), try WorkQueries.trackCounts(db), try WorkQueries.videoWorkIds(db), try WorkQueries.remoteFolderIds(db))
             }) {
                 works = $0.0
                 stats = $0.1
+                trackCounts = $0.2
+                videoWorks = $0.3
+                remoteIds = $0.4
             }
         }
+    }
+
+    private func submit(_ keyword: String) {
+        guard !keyword.isEmpty else { return }
+        submitted = keyword
+        recents.record(.query(keyword))
+    }
+
+    /// Only the keyboard goes; the field stays open, as after a submit.
+    private func dismissKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     // MARK: - Empty field
@@ -82,7 +113,19 @@ struct SearchView: View {
                 .padding(.top, 40)
                 .listRowSeparator(.hidden)
         } else {
-            RecentSearchesSection(recents: recents) { recentRow($0) }
+            Section {
+                ForEach(recents.items) { item in
+                    recentRow(item)
+                }
+                .onDelete { recents.remove(at: $0) }
+            } header: {
+                HStack {
+                    Text("最近搜索").font(.title3.bold()).foregroundStyle(.primary)
+                    Spacer()
+                    Button("清除") { recents.clear() }.font(.body)
+                }
+                .textCase(nil)
+            }
         }
     }
 
@@ -116,10 +159,21 @@ struct SearchView: View {
     @ViewBuilder private func recentRow(_ item: RecentSearches.Item) -> some View {
         switch item {
         case .query(let text):
-            RecentQueryRow(text: text) {
+            Button {
                 query = text
-                recents.record(item)
+                submit(text)
+                dismissKeyboard()
+            } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 48, height: 48)
+                    Text(text)
+                    Spacer()
+                }
+                .contentShape(.rect)
             }
+            .buttonStyle(.plain)
         case .work(let productId, let title, let cover):
             workRow(productId: productId, title: title, cover: cover, detail: "作品 · \(productId)")
         case .chip(let chip):
@@ -131,15 +185,81 @@ struct SearchView: View {
 
     // MARK: - Results
 
-    @ViewBuilder private var results: some View {
-        let result = LibrarySearch(query, works: works, stats: stats)
-        let showsWorks = (scope == .all || scope == .works) && !result.works.isEmpty
-        let categories = LibraryStats.Category.allCases.filter { scope.contains($0) && !result[$0].isEmpty }
-        if !showsWorks && categories.isEmpty {
-            ContentUnavailableView.search(text: query)
+    private static let nameLimit = 3
+    /// People first, under 全部.
+    private static let nameOrder: [LibraryStats.Category] = [.voiceActors, .actresses, .circles, .makers, .genres]
+
+    /// 全部: a few names, then a shelf each of the library's, DLsite's and
+    /// FANZA's works, whose headings switch to that scope.
+    private var everywhere: some View {
+        let result = LibrarySearch(keyword, works: works, stats: stats)
+        let names = Self.nameOrder.flatMap { category in result[category].map { (category: category, entry: $0) } }.prefix(Self.nameLimit)
+        let searchesSites = !isTag && !serverAddress.isEmpty
+        let asked = searchesSites && keyword == submitted
+        let dlsite = model.discover.list(dlsiteQuery, floor: floor)
+        let fanza = model.fanzaDiscover.list(fanzaList)
+        let showsDLsite = asked && !dlsite.foundNothing
+        let showsFanza = asked && !fanza.foundNothing
+        let owned = Set(works.map(\.productId))
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(spacing: 0) {
+                    if searchesSites && !asked {
+                        siteSearchRow("DLsite 和 FANZA").padding(.vertical, 6)
+                        Divider().padding(.leading, 62)
+                    }
+                    ForEach(Array(names.enumerated()), id: \.offset) { _, name in
+                        chipRow(WorkChip(name.category.kind, name.entry.name), in: name.category, count: name.entry.count, kindLabel: name.category.label)
+                            .padding(.vertical, 6)
+                        Divider().padding(.leading, 62)
+                    }
+                }
+                .padding(.horizontal, 16)
+                if !result.works.isEmpty {
+                    TileShelf(title: "资料库 · \(result.works.count) 部") { scope = .library } tiles: {
+                        ForEach(result.works) { work in
+                            Button { open(productId: work.productId, title: work.displayTitle, cover: work.mainImageLocalPath) } label: {
+                                WorkGridCell(work: work, isRemote: work.importedFolderId.map(remoteIds.contains) ?? false).frame(width: 150)
+                            }
+                            .buttonStyle(.plain)
+                            .workContextMenu(work, trackCount: trackCounts[work.productId] ?? 0, hasVideo: videoWorks.contains(work.productId))
+                        }
+                    }
+                }
+                if showsDLsite {
+                    CatalogShelf(title: Catalog.dlsite.heading(total: dlsite.total), list: dlsite, owned: owned) { scope = .dlsite } retry: {
+                        await model.discover.refresh(dlsiteQuery, floor: floor)
+                    }
+                }
+                if showsFanza {
+                    FanzaShelf(title: Catalog.fanza.heading(total: fanza.total), list: fanza, owned: owned) { scope = .fanza } retry: {
+                        await model.fanzaDiscover.refresh(fanzaList)
+                    }
+                }
+            }
+            .padding(.vertical, 8)
+        }
+        .scrollDismissesKeyboard(.immediately)
+        .overlay {
+            if names.isEmpty && result.works.isEmpty && (asked || !searchesSites) && !showsDLsite && !showsFanza {
+                ContentUnavailableView.search(text: keyword)
+            }
+        }
+        .task(id: asked ? SiteLoad(query: dlsiteQuery, floor: floor, list: fanzaList) : nil) {
+            guard asked else { return }
+            async let dlsite: Void = model.discover.load(dlsiteQuery, floor: floor)
+            async let fanza: Void = model.fanzaDiscover.load(fanzaList)
+            _ = await (dlsite, fanza)
+        }
+    }
+
+    @ViewBuilder private var libraryResults: some View {
+        let result = LibrarySearch(keyword, works: works, stats: stats)
+        if result.isEmpty {
+            ContentUnavailableView.search(text: keyword)
                 .listRowSeparator(.hidden)
         }
-        if showsWorks {
+        if !result.works.isEmpty {
             Section("作品") {
                 ForEach(result.works) { work in
                     workRow(
@@ -149,7 +269,7 @@ struct SearchView: View {
                 }
             }
         }
-        ForEach(categories, id: \.self) { category in
+        ForEach(LibraryStats.Category.allCases.filter { !result[$0].isEmpty }, id: \.self) { category in
             Section(category.label) {
                 ForEach(result[category], id: \.name) { entry in
                     chipRow(WorkChip(category.kind, entry.name), in: category, count: entry.count)
@@ -158,13 +278,52 @@ struct SearchView: View {
         }
     }
 
+    /// One site's works in full; without a server the list asks for one.
+    @ViewBuilder private func siteResults(_ site: Catalog) -> some View {
+        if isTag {
+            ContentUnavailableView("# 标签只在资料库里搜", systemImage: "number")
+        } else if keyword == submitted || serverAddress.isEmpty {
+            switch site {
+            case .dlsite:
+                CatalogList(query: dlsiteQuery) {
+                    SearchResultsBar(total: model.discover.list(dlsiteQuery, floor: floor).total, sort: $dlsiteSort, label: \.label)
+                }
+            case .fanza:
+                FanzaListContent(list: fanzaList) {
+                    SearchResultsBar(total: model.fanzaDiscover.list(fanzaList).total, sort: $fanzaSort, label: \.label)
+                }
+            }
+        } else {
+            List { siteSearchRow(site.label) }.listStyle(.plain)
+        }
+    }
+
     // MARK: - Rows
 
-    private func workRow(productId: String, title: String, cover: String?, detail: String) -> some View {
+    private func open(productId: String, title: String, cover: String?) {
+        recents.record(.work(productId: productId, title: title, cover: cover))
+        model.searchPath.append(Route.work(productId))
+    }
+
+    /// Stands where the sites' results will be until the keyword is submitted.
+    private func siteSearchRow(_ sites: String) -> some View {
         Button {
-            recents.record(.work(productId: productId, title: title, cover: cover))
-            model.searchPath.append(Route.work(productId))
+            submit(keyword)
+            dismissKeyboard()
         } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "globe").font(.title3).frame(width: 48, height: 48)
+                Text("在 \(sites) 搜索“\(keyword)”").lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(.tint)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func workRow(productId: String, title: String, cover: String?, detail: String) -> some View {
+        Button { open(productId: productId, title: title, cover: cover) } label: {
             HStack(spacing: 14) {
                 WorkArtwork(productId: productId, path: cover)
                     .frame(width: 48, height: 48)
@@ -230,42 +389,30 @@ private struct SearchPhase<Content: View>: View {
     var body: some View { content(isSearching) }
 }
 
-/// Past searches under 最近搜索, deleted by swiping or cleared at once.
-struct RecentSearchesSection<Row: View>: View {
-    let recents: RecentSearches
-    @ViewBuilder let row: (RecentSearches.Item) -> Row
+/// Tops a site's results with how many there are and their order. In the
+/// list rather than the toolbar, which an open search field hides.
+private struct SearchResultsBar<Sort: Hashable & CaseIterable>: View where Sort.AllCases: RandomAccessCollection {
+    let total: Int?
+    @Binding var sort: Sort
+    let label: KeyPath<Sort, String>
 
     var body: some View {
-        Section {
-            ForEach(recents.items) { row($0) }
-                .onDelete { recents.remove(at: $0) }
-        } header: {
-            HStack {
-                Text("最近搜索").font(.title3.bold()).foregroundStyle(.primary)
-                Spacer()
-                Button("清除") { recents.clear() }.font(.body)
+        HStack {
+            Text(total.map { "\(Formatting.count($0)) 部" } ?? " ").foregroundStyle(.secondary)
+            Spacer()
+            Menu {
+                Picker("排序", selection: $sort) {
+                    ForEach(Sort.allCases, id: \.self) { Text($0[keyPath: label]) }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(sort[keyPath: label])
+                    Image(systemName: "chevron.down").font(.caption.weight(.semibold))
+                }
             }
-            .textCase(nil)
         }
-    }
-}
-
-struct RecentQueryRow: View {
-    let text: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
-                    .frame(width: 48, height: 48)
-                Text(text)
-                Spacer()
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
+        .font(.subheadline)
+        .listRowSeparator(.hidden, edges: .top)
     }
 }
 
@@ -287,15 +434,13 @@ final class RecentSearches {
         }
     }
 
+    private static let key = "search.recent"
     private static let limit = 20
 
-    private let key: String
     private(set) var items: [Item]
 
-    /// `key` keeps each search page's own list.
-    init(key: String) {
-        self.key = key
-        items = UserDefaults.standard.string(forKey: key).map { try! JSONDecoder().decode([Item].self, from: Data($0.utf8)) } ?? []
+    init() {
+        items = UserDefaults.standard.string(forKey: Self.key).map { try! JSONDecoder().decode([Item].self, from: Data($0.utf8)) } ?? []
     }
 
     func record(_ item: Item) {
@@ -317,7 +462,7 @@ final class RecentSearches {
 
     private func save() {
         // A JSON string rather than data, so backups (string / number / list prefs only) carry it.
-        UserDefaults.standard.set(String(decoding: try! JSONEncoder().encode(items), as: UTF8.self), forKey: key)
+        UserDefaults.standard.set(String(decoding: try! JSONEncoder().encode(items), as: UTF8.self), forKey: Self.key)
     }
 }
 

@@ -14,6 +14,11 @@ final class FanzaDiscoverStore {
         var hasMore = false
         var loading = false
         var error: String?
+
+        /// Nothing to show because the last request failed.
+        var failed: Bool { items.isEmpty && !loading && error != nil }
+        /// The site answered with no works.
+        var foundNothing: Bool { items.isEmpty && !loading && error == nil && pages > 0 }
     }
 
     private(set) var lists: [FanzaList: List] = [:]
@@ -148,21 +153,10 @@ struct FanzaDiscoverSections: View {
         _ = await (ranking, new, sale)
     }
 
-    private func header(_ title: String, list: FanzaList) -> some View {
-        Button { model.push(.fanzaList(list)) } label: {
-            HStack(spacing: 4) {
-                Text(title).font(.title3.bold())
-                Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            }
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 16)
-    }
-
     private var rankingSection: some View {
         let list = model.fanzaDiscover.list(.ranking(term))
         return VStack(alignment: .leading, spacing: 10) {
-            header("排行榜", list: .ranking(term))
+            ShelfHeading(title: "排行榜") { model.push(.fanzaList(.ranking(term))) }
             Picker("榜单", selection: $term) {
                 ForEach(FanzaRankingTerm.allCases, id: \.self) { Text($0.label) }
             }
@@ -186,40 +180,40 @@ struct FanzaDiscoverSections: View {
                 }
             }
             .padding(.horizontal, 16)
-            .overlay { retry(list, .ranking(term)) }
+            .overlay {
+                if list.failed { RetryButton { await model.fanzaDiscover.refresh(.ranking(term)) } }
+            }
         }
     }
 
     private func rowSection(_ query: FanzaList, title: String) -> some View {
-        let list = model.fanzaDiscover.list(query)
-        return VStack(alignment: .leading, spacing: 10) {
-            header(title, list: query)
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 12) {
-                    if list.items.isEmpty {
-                        ForEach(0..<3, id: \.self) { _ in FanzaTilePlaceholder() }
-                    } else {
-                        ForEach(list.items) { FanzaTile(item: $0, owned: owned) }
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .scrollIndicators(.hidden)
-            .scrollTargetBehavior(.viewAligned)
-            .contentMargins(.horizontal, 16, for: .scrollContent)
-            .scrollDisabled(list.items.isEmpty)
-            .overlay { retry(list, query) }
+        FanzaShelf(title: title, list: model.fanzaDiscover.list(query), owned: owned) {
+            model.push(.fanzaList(query))
+        } retry: {
+            await model.fanzaDiscover.refresh(query)
         }
     }
+}
 
-    /// Over the placeholders of a list that failed to load.
-    @ViewBuilder private func retry(_ state: FanzaDiscoverStore.List, _ list: FanzaList) -> some View {
-        if state.items.isEmpty, !state.loading, state.error != nil {
-            Button("加载失败，点此重试", systemImage: "arrow.clockwise") {
-                Task { await model.fanzaDiscover.refresh(list) }
+/// The start of a FANZA list as tiles, blank ones while it loads.
+struct FanzaShelf: View {
+    let title: String
+    let list: FanzaDiscoverStore.List
+    let owned: Set<String>
+    let open: () -> Void
+    let retry: () async -> Void
+
+    var body: some View {
+        TileShelf(title: title, open: open) {
+            if list.items.isEmpty {
+                ForEach(0..<3, id: \.self) { _ in FanzaTilePlaceholder() }
+            } else {
+                ForEach(list.items) { FanzaTile(item: $0, owned: owned) }
             }
-            .font(.subheadline)
-            .buttonStyle(.bordered)
+        }
+        .scrollDisabled(list.items.isEmpty)
+        .overlay {
+            if list.failed { RetryButton(action: retry) }
         }
     }
 }
@@ -256,21 +250,6 @@ struct FanzaListView: View {
                     }
                 }
             }
-    }
-}
-
-/// Searches FANZA's AV floor from the discover tab.
-struct FanzaSearchView: View {
-    @Environment(AppModel.self) private var model
-    @State private var sort = FanzaSearchSort.popular
-
-    var body: some View {
-        SiteSearchView(site: .fanza, hint: "按标题、女优、番号搜索 FANZA 的视频") { keyword in
-            let list = FanzaList.search(keyword, sort)
-            FanzaListContent(list: list) {
-                SearchResultsBar(total: model.fanzaDiscover.list(list).total, sort: $sort, label: \.label)
-            }
-        }
     }
 }
 

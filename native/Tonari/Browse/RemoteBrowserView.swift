@@ -33,7 +33,7 @@ struct RemoteBrowserView: View {
     private var current: RemoteEntry { stack.last! }
     private var sourceName: String { stack.first!.name }
 
-    /// Searching matches subfolders by their name on the server, not the
+    /// The field matches subfolders by their name on the server, not the
     /// titles shown for imported works, and leaves files out.
     private var shown: [RemoteEntry] {
         let sorted = sort.sorted(entries, ascending: ascending)
@@ -45,7 +45,7 @@ struct RemoteBrowserView: View {
             if loaded && !entries.isEmpty { rows }
         }
         .listStyle(.plain)
-        .searchable(text: $query, placement: .navigationBarDrawer, prompt: "搜索文件夹名")
+        .searchable(text: $query, placement: .navigationBarDrawer, prompt: "筛选文件夹")
         .overlay { overlay }
         .safeAreaInset(edge: .bottom) { TaskBanner() }
         .navigationTitle(current.name)

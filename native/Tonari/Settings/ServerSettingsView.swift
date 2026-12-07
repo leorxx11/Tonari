@@ -29,7 +29,7 @@ struct ServerSettingsView: View {
                         .autocorrectionDisabled()
                 }
             } footer: {
-                Text("DLsite 与 FANZA 作品的资料、评价、预览链接，以及发现页的排行、新作、特价、搜索，都向这台服务器请求；发送的是作品编号、番号、女优编号、声优与社团名和搜索词。部署方法见使用说明。")
+                Text("DLsite 与 FANZA 作品的资料、评价、预览链接，以及排行、新作、特价和站点搜索，都向这台服务器请求；发送的是作品编号、番号、女优编号、声优与社团名和搜索词。部署方法见使用说明。")
             }
             .multilineTextAlignment(.trailing)
         }

@@ -54,13 +54,11 @@ enum Route: Hashable {
     case onlineWork(String)
     /// The local 心愿单 list (DLsite and FANZA works to add later).
     case wishlist
-    case catalogSearch
     case serverSettings
     /// A FANZA work's reviews, page after page.
     case fanzaReviews(productId: String, cid: String)
     /// A FANZA ranking, new releases or sales in full.
     case fanzaList(FanzaList)
-    case fanzaSearch
     /// A FANZA work read live, in the library or not.
     case fanzaOnlineWork(FanzaWorkRef)
     /// A voice actor's works in the library and on DLsite.
@@ -304,11 +302,9 @@ extension View {
             case .catalog(let query): CatalogListView(query: query)
             case .onlineWork(let id): OnlineWorkView(productId: id)
             case .wishlist: WishlistView()
-            case .catalogSearch: CatalogSearchView()
             case .serverSettings: ServerSettingsView()
             case .fanzaReviews(let productId, let cid): FanzaReviewsView(productId: productId, cid: cid)
             case .fanzaList(let list): FanzaListView(list: list)
-            case .fanzaSearch: FanzaSearchView()
             case .fanzaOnlineWork(let ref): FanzaOnlineWorkView(ref: ref)
             case .voiceActor(let name): VoiceActorView(name: name)
             case .fanzaActress(let actress): FanzaActressView(actress: actress)

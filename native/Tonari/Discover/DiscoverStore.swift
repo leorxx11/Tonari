@@ -21,6 +21,10 @@ final class DiscoverStore {
         var error: String?
 
         var hasMore: Bool { total.map { items.count < $0 } ?? false }
+        /// Nothing to show because the last request failed.
+        var failed: Bool { items.isEmpty && !loading && error != nil }
+        /// The site answered with no works.
+        var foundNothing: Bool { items.isEmpty && !loading && error == nil && pages > 0 }
     }
 
     static let floorKey = "discover.floor"

@@ -82,28 +82,15 @@ private struct PersonShelf: View {
 
     var body: some View {
         if !library.works.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Button { model.push(.chip(WorkChip(.voiceActor, name))) } label: {
-                    HStack(spacing: 4) {
-                        Text("资料库 · \(library.works.count) 部").font(.title3.bold())
-                        Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            TileShelf(title: "资料库 · \(library.works.count) 部") {
+                model.push(.chip(WorkChip(.voiceActor, name)))
+            } tiles: {
+                ForEach(library.works) { work in
+                    Button { model.push(.work(work.productId)) } label: {
+                        WorkGridCell(work: work, isRemote: work.importedFolderId.map(library.remoteIds.contains) ?? false, shape: shape)
+                            .frame(width: shape == .poster ? 120 : 150)
                     }
                 }
-                .padding(.horizontal, 16)
-                ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: 12) {
-                        ForEach(library.works) { work in
-                            Button { model.push(.work(work.productId)) } label: {
-                                WorkGridCell(work: work, isRemote: work.importedFolderId.map(library.remoteIds.contains) ?? false, shape: shape)
-                                    .frame(width: shape == .poster ? 120 : 150)
-                            }
-                        }
-                    }
-                    .scrollTargetLayout()
-                }
-                .scrollIndicators(.hidden)
-                .scrollTargetBehavior(.viewAligned)
-                .contentMargins(.horizontal, 16, for: .scrollContent)
             }
             .buttonStyle(.plain)
             .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
@@ -118,7 +105,7 @@ private struct SiteHeading: View {
     let total: Int?
 
     var body: some View {
-        Text(total.map { "\(site.label) · \(Formatting.count($0)) 部" } ?? site.label)
+        Text(site.heading(total: total))
             .font(.title3.bold())
             .listRowSeparator(.hidden)
     }

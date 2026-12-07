@@ -59,7 +59,6 @@ struct DiscoverView: View {
             .toolbar {
                 switch site {
                 case .dlsite:
-                    NavigationLink(value: Route.catalogSearch) { Label("搜索 DLsite", systemImage: "magnifyingglass") }
                     NavigationLink(value: Route.wishlist) { Label("心愿单", systemImage: "heart") }
                     Menu("筛选", systemImage: "line.3.horizontal.decrease") {
                         Picker("分区", selection: $floor) {
@@ -67,7 +66,6 @@ struct DiscoverView: View {
                         }
                     }
                 case .fanza:
-                    NavigationLink(value: Route.fanzaSearch) { Label("搜索 FANZA", systemImage: "magnifyingglass") }
                     NavigationLink(value: Route.wishlist) { Label("心愿单", systemImage: "heart") }
                 }
             }
@@ -90,21 +88,10 @@ struct DiscoverView: View {
 
     // MARK: - Sections
 
-    private func header(_ title: String, query: CatalogQuery) -> some View {
-        Button { model.push(.catalog(query)) } label: {
-            HStack(spacing: 4) {
-                Text(title).font(.title3.bold())
-                Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            }
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 16)
-    }
-
     private var rankingSection: some View {
         let list = model.discover.list(.ranking(term), floor: floor)
         return VStack(alignment: .leading, spacing: 10) {
-            header("排行榜", query: .ranking(term))
+            ShelfHeading(title: "排行榜") { model.push(.catalog(.ranking(term))) }
             Picker("榜单", selection: $term) {
                 ForEach(CatalogQuery.Term.allCases, id: \.self) { Text($0.label) }
             }
@@ -128,40 +115,17 @@ struct DiscoverView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .overlay { retry(list, query: .ranking(term)) }
+            .overlay {
+                if list.failed { RetryButton { await model.discover.refresh(.ranking(term), floor: floor) } }
+            }
         }
     }
 
     private func rowSection(_ query: CatalogQuery, title: String) -> some View {
-        let list = model.discover.list(query, floor: floor)
-        return VStack(alignment: .leading, spacing: 10) {
-            header(title, query: query)
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 12) {
-                    if list.items.isEmpty {
-                        ForEach(0..<3, id: \.self) { _ in CatalogTilePlaceholder() }
-                    } else {
-                        ForEach(list.items) { CatalogTile(item: $0, owned: owned.contains($0.productId)) }
-                    }
-                }
-                .scrollTargetLayout()
-            }
-            .scrollIndicators(.hidden)
-            .scrollTargetBehavior(.viewAligned)
-            .contentMargins(.horizontal, 16, for: .scrollContent)
-            .scrollDisabled(list.items.isEmpty)
-            .overlay { retry(list, query: query) }
-        }
-    }
-
-    /// Over the placeholders of a list that failed to load.
-    @ViewBuilder private func retry(_ list: DiscoverStore.List, query: CatalogQuery) -> some View {
-        if list.items.isEmpty, !list.loading, list.error != nil {
-            Button("加载失败，点此重试", systemImage: "arrow.clockwise") {
-                Task { await model.discover.refresh(query, floor: floor) }
-            }
-            .font(.subheadline)
-            .buttonStyle(.bordered)
+        CatalogShelf(title: title, list: model.discover.list(query, floor: floor), owned: owned) {
+            model.push(.catalog(query))
+        } retry: {
+            await model.discover.refresh(query, floor: floor)
         }
     }
 }
