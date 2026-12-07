@@ -4,9 +4,8 @@ import TonariCore
 /// The search tab, the one place to search the library, DLsite and FANZA.
 /// Three states, after Apple Music: browsing circles, voice actors,
 /// actresses, makers and tags before the field is touched; recent searches
-/// once it is focused; results once something is typed, with the scope bar
-/// appearing only then. The library answers as you type, the sites once the
-/// keyword is submitted.
+/// once it is focused; results once something is typed. The library answers
+/// as you type, the sites once the keyword is submitted.
 struct SearchView: View {
     enum Scope: String, CaseIterable {
         case all = "全部"
@@ -26,8 +25,9 @@ struct SearchView: View {
     @Environment(\.appDatabase) private var database
     @AppStorage(DiscoverStore.floorKey) private var floor = DLsiteFloor.maniax
     @AppStorage(TonariServer.urlKey) private var serverAddress = ""
+    @State private var searchPresented = false
     @State private var query = ""
-    /// The keyword the sites were last asked for.
+    /// The keyword the sites were last asked for, until the field is cleared.
     @State private var submitted: String?
     @State private var scope = Scope.all
     @State private var dlsiteSort = CatalogSort.popular
@@ -44,8 +44,6 @@ struct SearchView: View {
     private var keyword: String { query.trimmingCharacters(in: .whitespaces) }
     /// `#tag` looks through the library's tags only.
     private var isTag: Bool { keyword.hasPrefix("#") }
-    private var dlsiteQuery: CatalogQuery { .search(keyword, dlsiteSort) }
-    private var fanzaList: FanzaList { .search(keyword, fanzaSort) }
 
     var body: some View {
         @Bindable var model = model
@@ -66,11 +64,19 @@ struct SearchView: View {
                 }
             }
             .navigationTitle("搜索")
-            .searchable(text: $query, isPresented: $model.searchPresented, prompt: "作品、番号、人物、#标签")
-            .searchScopes($scope, activation: .onTextEntry) {
+            .searchable(text: $query, isPresented: $searchPresented, prompt: "作品、番号、人物、#标签")
+            // On text entry the bar would miss a keyword picked from the recents.
+            .searchScopes($scope, activation: .onSearchPresentation) {
                 ForEach(Scope.allCases, id: \.self) { Text($0.rawValue) }
             }
             .onSubmit(of: .search) { submit(keyword) }
+            .onChange(of: model.searchTaps) {
+                if searchPresented { query = "" }
+                searchPresented.toggle()
+            }
+            .onChange(of: query) {
+                if query.isEmpty { submitted = nil }
+            }
             .onChange(of: scope) {
                 // Switching to a site asks it without another tap.
                 if scope == .dlsite || scope == .fanza, !isTag, keyword != submitted { submit(keyword) }
@@ -196,6 +202,8 @@ struct SearchView: View {
         let names = Self.nameOrder.flatMap { category in result[category].map { (category: category, entry: $0) } }.prefix(Self.nameLimit)
         let searchesSites = !isTag && !serverAddress.isEmpty
         let asked = searchesSites && keyword == submitted
+        let dlsiteQuery = CatalogQuery.search(keyword, dlsiteSort)
+        let fanzaList = FanzaList.search(keyword, fanzaSort)
         let dlsite = model.discover.list(dlsiteQuery, floor: floor)
         let fanza = model.fanzaDiscover.list(fanzaList)
         let showsDLsite = asked && !dlsite.foundNothing
@@ -203,18 +211,16 @@ struct SearchView: View {
         let owned = Set(works.map(\.productId))
         return ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                VStack(spacing: 0) {
-                    if searchesSites && !asked {
-                        siteSearchRow("DLsite 和 FANZA").padding(.vertical, 6)
-                        Divider().padding(.leading, 62)
+                if !names.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(Array(names.enumerated()), id: \.offset) { _, name in
+                            chipRow(WorkChip(name.category.kind, name.entry.name), in: name.category, count: name.entry.count, kindLabel: name.category.label)
+                                .padding(.vertical, 6)
+                            Divider().padding(.leading, 62)
+                        }
                     }
-                    ForEach(Array(names.enumerated()), id: \.offset) { _, name in
-                        chipRow(WorkChip(name.category.kind, name.entry.name), in: name.category, count: name.entry.count, kindLabel: name.category.label)
-                            .padding(.vertical, 6)
-                        Divider().padding(.leading, 62)
-                    }
+                    .padding(.horizontal, 16)
                 }
-                .padding(.horizontal, 16)
                 if !result.works.isEmpty {
                     TileShelf(title: "资料库 · \(result.works.count) 部") { scope = .library } tiles: {
                         ForEach(result.works) { work in
@@ -278,23 +284,26 @@ struct SearchView: View {
         }
     }
 
-    /// One site's works in full; without a server the list asks for one.
+    /// One site's works in full for the last keyword submitted; without a
+    /// server the list asks for one.
     @ViewBuilder private func siteResults(_ site: Catalog) -> some View {
         if isTag {
             ContentUnavailableView("# 标签只在资料库里搜", systemImage: "number")
-        } else if keyword == submitted || serverAddress.isEmpty {
+        } else if let submitted {
             switch site {
             case .dlsite:
-                CatalogList(query: dlsiteQuery) {
-                    SearchResultsBar(total: model.discover.list(dlsiteQuery, floor: floor).total, sort: $dlsiteSort, label: \.label)
+                let query = CatalogQuery.search(submitted, dlsiteSort)
+                CatalogList(query: query) {
+                    SearchResultsBar(total: model.discover.list(query, floor: floor).total, sort: $dlsiteSort, label: \.label)
                 }
             case .fanza:
-                FanzaListContent(list: fanzaList) {
-                    SearchResultsBar(total: model.fanzaDiscover.list(fanzaList).total, sort: $fanzaSort, label: \.label)
+                let list = FanzaList.search(submitted, fanzaSort)
+                FanzaListContent(list: list) {
+                    SearchResultsBar(total: model.fanzaDiscover.list(list).total, sort: $fanzaSort, label: \.label)
                 }
             }
         } else {
-            List { siteSearchRow(site.label) }.listStyle(.plain)
+            Color.clear
         }
     }
 
@@ -303,23 +312,6 @@ struct SearchView: View {
     private func open(productId: String, title: String, cover: String?) {
         recents.record(.work(productId: productId, title: title, cover: cover))
         model.searchPath.append(Route.work(productId))
-    }
-
-    /// Stands where the sites' results will be until the keyword is submitted.
-    private func siteSearchRow(_ sites: String) -> some View {
-        Button {
-            submit(keyword)
-            dismissKeyboard()
-        } label: {
-            HStack(spacing: 14) {
-                Image(systemName: "globe").font(.title3).frame(width: 48, height: 48)
-                Text("在 \(sites) 搜索“\(keyword)”").lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(.tint)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
     }
 
     private func workRow(productId: String, title: String, cover: String?, detail: String) -> some View {

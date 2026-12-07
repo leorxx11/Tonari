@@ -118,7 +118,7 @@ struct RootView: View {
         @Bindable var model = model
         @Bindable var player = player
         TabView(selection: Binding(get: { model.tab }, set: { tab in
-            if tab == .search && model.tab == .search { model.searchPresented = true }
+            if tab == .search && model.tab == .search && model.searchPath.isEmpty { model.searchTaps += 1 }
             model.tab = tab
         })) {
             Tab("Tonari", image: "TabSeal", value: AppTab.home) {

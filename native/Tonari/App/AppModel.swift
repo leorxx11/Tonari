@@ -97,9 +97,9 @@ final class AppModel {
     static let videoViewModeKey = "library.view.videos"
 
     var tab = AppTab.home
-    /// The search tab's field is active; tapping the tab again while on it
-    /// raises the field.
-    var searchPresented = false
+    /// Counts taps on the search tab while its first page shows: over an open
+    /// search one goes back to browsing, from there one opens the field.
+    var searchTaps = 0
     var showingPlayer = false
     var showingSettings = false
     var showingVideo = false

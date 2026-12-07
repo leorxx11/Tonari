@@ -245,7 +245,7 @@ struct CatalogTile: View {
                     .padding(.bottom, 4)
                 Text(item.title).font(.subheadline).lineLimit(1)
                 Text(item.creditLine).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                PriceLine(item: item)
+                PriceLine(item: item, showsOfficial: false)
             }
             .frame(width: 150)
             .contentShape(.rect)
@@ -258,13 +258,15 @@ struct CatalogTile: View {
 /// rate; a blank line when DLsite gave none, to keep rows even.
 struct PriceLine: View {
     let item: CatalogItem
+    /// Off in tiles, too narrow for both prices.
+    var showsOfficial = true
 
     var body: some View {
         HStack(spacing: 5) {
             if let price = item.price {
                 Text("\(Formatting.count(price)) 円").foregroundStyle(.tint).fontWeight(.semibold)
                 if let discount = item.discountRate, let official = item.officialPrice {
-                    Text("\(Formatting.count(official)) 円").strikethrough().foregroundStyle(.secondary)
+                    if showsOfficial { Text("\(Formatting.count(official)) 円").strikethrough().foregroundStyle(.secondary) }
                     Text("\(discount)%OFF")
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(.white)

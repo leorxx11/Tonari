@@ -406,7 +406,7 @@ struct FanzaTile: View {
                     .padding(.bottom, 4)
                 Text(item.title).font(.subheadline).lineLimit(1)
                 Text(item.creditLine).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                FanzaPriceLine(price: item.price)
+                FanzaPriceLine(price: item.price, showsRegular: false)
             }
             .frame(width: 120)
             .contentShape(.rect)
@@ -419,13 +419,15 @@ struct FanzaTile: View {
 /// blank line when FANZA gave none, to keep rows even.
 struct FanzaPriceLine: View {
     let price: FanzaListItem.Price?
+    /// Off in tiles, too narrow for both prices.
+    var showsRegular = true
 
     var body: some View {
         HStack(spacing: 5) {
             if let price {
                 Text("\(Formatting.count(price.effective)) 円").foregroundStyle(.tint).fontWeight(.semibold)
                 if price.effective < price.regular {
-                    Text("\(Formatting.count(price.regular)) 円").strikethrough().foregroundStyle(.secondary)
+                    if showsRegular { Text("\(Formatting.count(price.regular)) 円").strikethrough().foregroundStyle(.secondary) }
                     Text("\(100 - price.effective * 100 / price.regular)%OFF")
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(.white)
