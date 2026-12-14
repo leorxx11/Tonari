@@ -1,8 +1,7 @@
 import SwiftUI
 import TonariCore
 
-/// A voice actor: their works in the library, then on DLsite, most popular
-/// first.
+/// A voice actor: their works in the library, then on DLsite, newest first.
 struct VoiceActorView: View {
     let name: String
 
@@ -24,7 +23,7 @@ struct VoiceActorView: View {
     }
 }
 
-/// An actress: her works in the library, then on FANZA, most popular first.
+/// An actress: her works in the library, then on FANZA, newest first.
 struct FanzaActressView: View {
     let actress: FanzaActress
 

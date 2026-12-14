@@ -118,10 +118,10 @@ func (c *Client) Search(ctx context.Context, word, sort string, page int) (*List
 	return c.search(ctx, searchInput{sort: searchSorts[sort], word: word}, page, true)
 }
 
-// ActressWorks lists an actress's works, best selling first.
+// ActressWorks lists an actress's works, latest delivery first, pre-orders included.
 func (c *Client) ActressWorks(ctx context.Context, actressID string, page int) (*ListPage, error) {
 	filter := map[string]any{"actressIds": map[string]any{"ids": []map[string]any{{"id": actressID}}}}
-	return c.search(ctx, searchInput{sort: "SALES_RANK_SCORE", filter: filter}, page, true)
+	return c.search(ctx, searchInput{sort: "DELIVERY_START_DATE", filter: filter}, page, true)
 }
 
 type searchInput struct {

@@ -117,7 +117,7 @@ extension CatalogQuery {
         case .ranking(let term): ("v1/dlsite/ranking", ["term": term.rawValue])
         case .newReleases: ("v1/dlsite/new", [:])
         case .onSale: ("v1/dlsite/sale", [:])
-        case .creator(let name): ("v1/dlsite/search", ["creator": name])
+        case .creator(let name): ("v1/dlsite/search", ["creator": name, "sort": CatalogSort.newest.rawValue])
         case .circle(let name): ("v1/dlsite/search", ["circle": name])
         case .genre(let id, _): ("v1/dlsite/search", ["genre": id])
         case .series(let id, _): ("v1/dlsite/search", ["series": id, "sort": CatalogSort.newest.rawValue])

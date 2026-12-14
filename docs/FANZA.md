@@ -129,7 +129,7 @@ FANZA 作品用独立的详情页，区块与顺序照 FANZA 手机版作品页�
 - **发现（N16，2026-12-05 定并实现）**：发现 Tab 顶部分段切换 DLsite / FANZA（记住上次）。FANZA 页：排行榜（日 / 周 / 月，先列前 5，点开是完整榜单）、新作、特价两条横滑；工具栏是心愿单（与 DLsite 统一爱心图标）；搜索 FANZA 原来也在这里，2026-12-07 并进搜索 Tab。服务器没配置时整页提示先去设置。不排除 VR，卡片上标出。列表显示价格，特价写折后价、折扣和截止日。
   - 列表由服务端提供（接口见 SERVER.md 第 3 节）。2026-12-05 实测：排行是 `ppvContentRanking`，过滤写 `daily / weekly / monthly: {floor: AV}`，各 100 名；新作是 `legacySearchPPV` 按 `DELIVERY_START_DATE`、`excludeUndelivered`；特价加 `filter: {isSaleItemsOnly: true}`；女优作品用 `filter: {actressIds: …}`。排行和搜索结果都没有 `makerContentId`，每页再批量查一次 `ppvContent`（顺带 `reviewSummary`）补上番号、正封、女优、价格和评分。查询语句取自 FANZA 前端（`ContentRankingPage`、`FloorTopAllSale`、`ActressContents`、`AvSearch`）。
   - **在线作品页**：复用 N15 详情页的区块（图库、标签与标题、评分行、出演、作品信息、简介、评价），图片走网络、不入库；播放区换成「心愿单 · 预览 · 在 FANZA 中打开」。已入库的作品从列表点开直接进资料库页。没有番号的作品（多是合集）能看，但不能加心愿单。
-  - **女优页**：资料库作品页和在线页点女优都进这里：头像、名字、读音，资料库里她的作品横滑，下面是 FANZA 上她的作品（销量序，翻页）。2026-12-07 起资料库的「女优」、搜索 Tab 和统计点名字也进这里，声优页同样布局。
+  - **女优页**：资料库作品页和在线页点女优都进这里：头像、名字、读音，资料库里她的作品横滑，下面是 FANZA 上她的作品（配信日最新在前，预约作品也列，翻页；2026-12-14 起，原为销量序）。2026-12-07 起资料库的「女优」、搜索 Tab 和统计点名字也进这里，声优页同样布局。
   - **心愿单**：复用 `wanted_works`，FANZA 条目按番号存，与 DLsite 共用同一页，按加入时间交错挂在中轴树干两侧（左 DLsite 4:3、右 FANZA 竖版正封，设计稿 [design/wishlist.html](design/wishlist.html) 方案 A）；未入库的 FANZA 条目点开按番号匹配，取配信最新的一部。
 - **账号（N17）不做**（2026-12-05）：DMM 登录与收藏夹读写不要，和 DLsite 一样只用本地心愿单。
 

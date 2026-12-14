@@ -132,7 +132,8 @@ struct TonariServerTests {
 
         let actress = try await server.list(.actress(id: "1006229"), page: 1)
         #expect(actress.total == 165 && actress.hasMore)
-        #expect(actress.items[0].rating == .init(average: 4.5, total: 20))
+        #expect(actress.items[0].rating == .init(average: 4.67, total: 3))
+        #expect(actress.items.map(\.deliveryStartAt) == actress.items.map(\.deliveryStartAt).sorted(by: >))
     }
 
     @Test func mapsErrors() async throws {
