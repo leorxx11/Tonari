@@ -360,6 +360,8 @@ final class VideoController: SleepTarget {
             return
         }
         offersTranscode = error is VideoError && video?.isP115 == true && !usesTranscode
+        // The player's own tip points at the transcode instead of an alert.
+        guard !offersTranscode else { return }
         errorMessage = error is P115Error || error is WebdavError || error is GDriveError || error is BaiduError || error is VideoError
             ? error.localizedDescription : "无法播放：\(error.localizedDescription)"
     }

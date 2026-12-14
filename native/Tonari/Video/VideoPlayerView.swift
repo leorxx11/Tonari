@@ -117,7 +117,7 @@ struct VideoPlayerView: View {
                 .transition(.opacity)
             }
 
-            if slowLoad, controlsVisible, !locked, !isScrubbingBar, video.video?.isP115 == true, !video.usesTranscode {
+            if slowLoad || video.offersTranscode, controlsVisible, !locked, !isScrubbingBar, video.video?.isP115 == true, !video.usesTranscode {
                 slowLoadTip.transition(.opacity)
             }
 
@@ -141,6 +141,9 @@ struct VideoPlayerView: View {
             AppDelegate.allow(.portrait, turningTo: .portrait)
         }
         .onChange(of: video.hasCurrent) { _, hasCurrent in if !hasCurrent { dismiss() } }
+        .onChange(of: video.offersTranscode) { _, offers in
+            if offers { withAnimation { controlsVisible = true } }
+        }
         .onChange(of: video.isPlaying) { _, playing in
             if !playing, holdRate != nil {
                 holdRate = nil
@@ -342,7 +345,7 @@ struct VideoPlayerView: View {
     /// Points at the more menu, where the transcode is.
     private var slowLoadTip: some View {
         VStack(alignment: .trailing) {
-            Text("加载较慢？可在 \(Image(systemName: "ellipsis.circle")) 里改播转码版")
+            Text("\(video.offersTranscode ? "无法播放" : "加载较慢")？可在 \(Image(systemName: "ellipsis.circle")) 里改播转码版")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14)

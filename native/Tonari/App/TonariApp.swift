@@ -149,6 +149,10 @@ struct RootView: View {
         .fullScreenCover(isPresented: $model.showingVideo) {
             VideoPlayerView().navigationTransition(.zoom(sourceID: "player", in: playerTransition))
         }
+        .onChange(of: video.offersTranscode) { _, offers in
+            // The open player points at the transcode itself.
+            if offers, !model.showingVideo { model.notices.show("视频无法播放，可在播放器里改播转码版", .failure) }
+        }
         .modifier(WorkPrompts(isActive: !model.showingSettings))
         .sheet(isPresented: $model.showingSettings) {
             SettingsView()
