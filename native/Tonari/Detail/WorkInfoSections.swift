@@ -175,7 +175,7 @@ struct WorkDescriptionSection: View {
             if !items.isEmpty {
                 SectionTitle(text: "简介")
                 if !foldable {
-                    Text(attributed(textBlocks)).frame(maxWidth: .infinity, alignment: .leading)
+                    DescriptionText(blocks: textBlocks)
                 } else if expanded {
                     full.id(downloads)
                 } else {
