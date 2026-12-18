@@ -232,8 +232,8 @@ struct WorkDescriptionSection: View {
         .accessibilityAddTraits(.isButton)
     }
 
-    /// One lazy row per heading, paragraph or image, so a long description
-    /// lays out only as it scrolls in.
+    /// One lazy row per image or run of text between images, so a long
+    /// description lays out only as it scrolls in.
     private var full: some View {
         let local = localImages
         let shown = local.compactMap(\.self)
@@ -242,11 +242,7 @@ struct WorkDescriptionSection: View {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 switch item {
                 case .text(let blocks):
-                    ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                        Text(attributed([block]))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
+                    DescriptionText(blocks: blocks)
                 case .image(let url):
                     if let path = local[urls.firstIndex(of: url)!] {
                         FittedLocalImage(path: path)

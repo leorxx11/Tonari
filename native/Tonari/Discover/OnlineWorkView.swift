@@ -149,15 +149,16 @@ struct OnlineWorkView: View {
                 .environment(\.chipRoute) { Self.route($0, in: work) }
                 if let html = work.descriptionHtml, let items = try? WorkDescription.parse(html), !items.isEmpty {
                     Text("简介").font(.title3.bold()).padding(.top, 10)
-                    ForEach(Array(Self.rows(items).enumerated()), id: \.offset) { _, row in
-                        switch row {
-                        case .heading(let text): Text(text).font(.subheadline.bold()).textSelection(.enabled)
-                        case .paragraph(let text): Text(text).font(.subheadline).textSelection(.enabled)
+                    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                        switch item {
+                        case .text(let blocks): DescriptionText(blocks: blocks)
                         case .image(let url):
-                            RemoteImage(url: url) { image in
-                                image.resizable().scaledToFit().clipShape(.rect(cornerRadius: 6))
-                            } placeholder: {
-                                Color(.secondarySystemBackground).aspectRatio(16 / 10, contentMode: .fit)
+                            if let url = URL(string: url) {
+                                RemoteImage(url: url) { image in
+                                    image.resizable().scaledToFit().clipShape(.rect(cornerRadius: 6))
+                                } placeholder: {
+                                    Color(.secondarySystemBackground).aspectRatio(16 / 10, contentMode: .fit)
+                                }
                             }
                         }
                     }
@@ -350,29 +351,6 @@ struct OnlineWorkView: View {
             .voiceActor(chip.value)
         case .scenarioWriter, .illustrator, .musician:
             .catalog(.creator(chip.value))
-        }
-    }
-
-    private enum Row {
-        case heading(String)
-        case paragraph(String)
-        case image(URL)
-    }
-
-    /// One row per heading, paragraph or image, for the lazy stack.
-    private static func rows(_ items: [WorkDescription.Item]) -> [Row] {
-        items.flatMap { item -> [Row] in
-            switch item {
-            case .text(let blocks):
-                blocks.map { block in
-                    switch block {
-                    case .heading(let text): .heading(text)
-                    case .paragraph(let text): .paragraph(text)
-                    }
-                }
-            case .image(let url):
-                [URL(string: url.hasPrefix("//") ? "https:" + url : url)].compactMap(\.self).map(Row.image)
-            }
         }
     }
 }
