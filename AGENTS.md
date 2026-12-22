@@ -1,7 +1,7 @@
 ## 核心守则
 
 - 默认用中文交谈。
-- 不要擅自使用 `git`、`rm` 命令，除非有明确指示。
+- 只读的 `git` 命令（如 `status`、`diff`、`log`、`blame`、`show`）可以直接用。会改动工作区、暂存区、分支、标签、历史或远端的 `git` 操作，以及 `rm`，只在用户明确要求该操作和对象时执行，因为它们可能丢掉未提交的改动或影响公开仓库；commit 和 push（含为此暂存）按下一条。
 - 不要自动 `git commit` / `git push`。只有用户明确要求提交/推送，或用户验收确认修复有效后，才做提交相关操作。
 
 ## 用户与沟通
@@ -23,7 +23,6 @@
 - 不允许出现兼容性或补丁性的方案。
 - 不允许过度设计，保持最短实现路径且不违反第一条要求。
 - 不允许自行给出需求以外的方案，例如兜底和降级方案。
-- 确认方案逻辑正确，必须经过全链路验证。
 - 小改动可直接做；多文件、跨层、引入依赖或架构变化前，先说明计划再动手。
 - 新增 SPM 依赖前，给 2-3 个候选和推荐理由，优先活跃维护、stars 高的。
 
@@ -65,7 +64,7 @@
   - `server/` 有改动时：`cd server && go test ./...`
 - 构建通过后用 `tools/sign-ipa.sh` 重签，真机在线就直接装正式包：`xcrun devicectl device install app --device <coredevice-uuid> native/build/DerivedData/Build/Products/Release-iphoneos/Tonari-signed.ipa`，再 `xcrun devicectl device process launch --device <coredevice-uuid> <正式版 Bundle ID>`。真机不在线则停在本地测试与构建。
 - 开发工具（Homebrew）：`go` 服务端；`xcbeautify` 精简构建输出；`xcode-build-server`（仓库根 `buildServer.json`，已 gitignore，`build_root` 指向 `native/build/DerivedData`）让 SourceKit-LSP 认识 Xcode 工程，构建一次后编辑器诊断才准；`libimobiledevice`（`idevicesyslog` 看真机日志）只在数据线连接时可用。
-- 默认不装调试版；只有遇到需要调试数据的验证阻塞问题时才装调试版（`native/build/DerivedData/Build/Products/Release-iphoneos/Tonari.app`，Bundle ID `com.leo.tonari.native`）。
+- 默认不装调试版；只有遇到需要调试数据的验证阻塞问题时才装调试版（Bundle ID `com.leo.tonari.native`）。它和正式包共用 `native/build/DerivedData/Build/Products/Release-iphoneos/Tonari.app` 这个路径，但必须是 Xcode 签名的构建；上面默认命令产出的未签名 .app 装不上。
 - 不要主动在模拟器上安装、跑 UI 截图或做长时间日志监控，除非用户明确要求。
 - 设备标识（devicectl coredevice UUID、设备 UDID）、服务器域名与 token 属隐私信息，不写入版本库；实际值保存在本地配置 / 记忆中。
 - 手机安装前要解锁并保持亮屏。
