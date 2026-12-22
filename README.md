@@ -9,7 +9,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/leorxx11/Tonari/actions/workflows/ci.yml"><img src="https://github.com/leorxx11/Tonari/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/leorxx11/Tonari/releases/latest"><img src="https://img.shields.io/github/v/release/leorxx11/Tonari" alt="Release"></a>
   <img src="https://img.shields.io/badge/iOS-26.1%2B-black" alt="iOS 26.1+">
   <img src="https://img.shields.io/badge/Swift-6-F05138" alt="Swift 6">

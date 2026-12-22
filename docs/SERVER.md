@@ -87,10 +87,10 @@ S2 的 DLsite 接口：
 
 ## 5. 部署
 
-服务器 oracle_jp（大阪，ARM64，4 核 / 24 GB）。上面已有 Caddy（Docker），以及本仓库 `ci.yml` 生成测试报告用的 self-hosted runner（`[self-hosted, Linux, ARM64]`）。服务器上的配置变更照例记到 `~/ci-setup-notes.md`。
+服务器 oracle_jp（大阪，ARM64，4 核 / 24 GB）。上面已有 Caddy（Docker），以及本仓库的 self-hosted runner（`[self-hosted, Linux, ARM64]`）。服务器上的配置变更照例记到 `~/ci-setup-notes.md`。
 
 - **运行**：systemd 服务 `tonari-server`（单元文件 `server/deploy/tonari-server.service`），以 runner 用户 `github-runner` 运行，二进制在 `/srv/tonari-server/tonari-server`。环境文件 `/etc/tonari-server.env`（root，600）有两项：`TONARI_TOKEN`（多个用逗号分隔），以及 `TONARI_LISTEN=/srv/tonari-server/run/tonari.sock`（以 `/` 开头即 unix socket，否则按 TCP 地址监听）。`/srv/tonari-server/run` 挂进 Caddy 容器，由 Caddy 反代 HTTPS，做法与服务器上的 nocode 站点相同。空载内存约 12 MB。域名、token 不进仓库。
-- **CI**：`.github/workflows/server.yml`，跑在上述 runner 上，Go 由 `setup-go` 装进 runner 的工具缓存，不改系统。推到 main 且改了 `server/**` 时：`go vet` / `go test` → 编译 → 替换二进制 → `sudo systemctl restart tonari-server` → 经 socket 请求 `/v1/health`。每天定时只跑测试加实时检查；手动触发则测试、实时检查、部署都跑。`ci.yml`（App 测试）忽略 `server/**` 的改动。
+- **CI**：`.github/workflows/server.yml`，跑在上述 runner 上，Go 由 `setup-go` 装进 runner 的工具缓存，不改系统。推到 main 且改了 `server/**` 时：`go vet` / `go test` → 编译 → 替换二进制 → `sudo systemctl restart tonari-server` → 经 socket 请求 `/v1/health`。每天定时只跑测试加实时检查；手动触发则测试、实时检查、部署都跑。App 测试不进 CI，在本地跑。
 - **首次搭建**（一次性，需要 sudo；做完记进服务器的 `~/ci-setup-notes.md`）：
   1. DNS：给选定的域名加一条 A 记录，指向服务器。
   2. 目录：`sudo install -d -o github-runner -g github-runner /srv/tonari-server /srv/tonari-server/run`
