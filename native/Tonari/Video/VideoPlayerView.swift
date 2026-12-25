@@ -38,6 +38,7 @@ struct VideoPlayerView: View {
     /// Still loading after `slowLoadAfter`: a file that never opens just
     /// keeps loading without an error, so a tip points at the transcode.
     @State private var slowLoad = false
+    @State private var accelerating = false
 
     private struct SkipFlash: Equatable {
         let forward: Bool
@@ -71,7 +72,9 @@ struct VideoPlayerView: View {
             picture.ignoresSafeArea()
             gestureSurface.ignoresSafeArea()
 
-            if showBuffering {
+            if let transcoding = video.transcoding, !locked {
+                transcodeStatus(transcoding).transition(.opacity)
+            } else if showBuffering {
                 ProgressView()
                     .tint(.white)
                     .controlSize(.large)
@@ -150,6 +153,7 @@ struct VideoPlayerView: View {
                 video.setTemporaryRate(nil)
             }
         }
+        .task(id: video.transcoding) { await video.watchTranscode() }
         .task(id: video.isLoading) {
             slowLoad = false
             guard video.isLoading else { return }
@@ -184,11 +188,16 @@ struct VideoPlayerView: View {
     // MARK: - Picture and gestures
 
     @ViewBuilder private var picture: some View {
-        if let renderer = video.renderer {
-            VideoSurface(renderer: renderer)
-                .id(ObjectIdentifier(renderer))
-                .aspectRatio(video.videoSize.map { $0.width / $0.height } ?? 16 / 9, contentMode: .fit)
+        Group {
+            if let renderer = video.renderer {
+                VideoSurface(renderer: renderer)
+                    .id(ObjectIdentifier(renderer))
+            } else if let player = video.engine as? SystemVideoPlayer {
+                SystemVideoSurface(player: player)
+                    .id(ObjectIdentifier(player))
+            }
         }
+        .aspectRatio(video.videoSize.map { $0.width / $0.height } ?? 16 / 9, contentMode: .fit)
     }
 
     private var gestureSurface: some View {
@@ -340,6 +349,37 @@ struct VideoPlayerView: View {
             .ignoresSafeArea()
             .allowsHitTesting(false)
         }
+    }
+
+    /// 115's queue gives a place and a wait, but no progress.
+    private func transcodeStatus(_ transcoding: P115Transcode) -> some View {
+        let queue = video.transcodeQueue
+        let waiting = queue.map { $0.rank > 0 } ?? false
+        return VStack(spacing: 14) {
+            VStack(spacing: 4) {
+                Text(waiting ? "115 排队中" : "115 正在转码").font(.headline)
+                if let queue {
+                    Text("\(waiting ? "第 \(queue.rank) 位 · " : "")约 \(Formatting.listening(ms: queue.seconds * 1000))")
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.7))
+                }
+            }
+            if !transcoding.accelerated {
+                Button("VIP 加速") {
+                    accelerating = true
+                    Task {
+                        await video.accelerateTranscode()
+                        accelerating = false
+                    }
+                }
+                .buttonStyle(.glass)
+                .disabled(accelerating)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 16)
+        .glassEffect(.regular, in: .rect(cornerRadius: 24))
     }
 
     /// Points at the more menu, where the transcode is.

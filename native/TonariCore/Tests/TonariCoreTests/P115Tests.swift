@@ -11,6 +11,28 @@ struct P115CipherTests {
     }
 }
 
+/// Answers recorded from 115.
+struct P115TranscodeTests {
+    private func json(_ text: String) throws -> [String: Any] {
+        try JSONSerialization.jsonObject(with: Data(text.utf8)) as! [String: Any]
+    }
+
+    @Test func readsPendingVideo() throws {
+        let data = try json(#"{"file_id":"1","file_sha1":"AB","pick_code":"pc","transcode_price":100,"video_push_state":false}"#)
+        #expect(P115Client.transcode(data) == P115Transcode(pickcode: "pc", sha1: "AB", accelerated: false))
+        let pushed = try json(#"{"file_id":"1","file_sha1":"AB","pick_code":"pc","transcode_price":100,"video_push_state":true}"#)
+        #expect(P115Client.transcode(pushed).accelerated)
+    }
+
+    @Test func readsQueuePlace() throws {
+        #expect(P115Client.transcodeQueue(try json(#"{"count":1135,"priority":1,"result":0,"status":1,"time":2848}"#)) == .init(rank: 1135, seconds: 2848))
+        #expect(P115Client.transcodeQueue(try json(#"{"count":531,"priority":2,"result":0,"status":3,"time":1890}"#)) == .init(rank: 531, seconds: 1890))
+        #expect(P115Client.transcodeQueue(try json(#"{"count":0,"priority":2,"result":0,"status":3,"time":1211}"#)) == .init(rank: 0, seconds: 1211))
+        #expect(P115Client.transcodeQueue(try json(#"{"count":0,"priority":0,"result":0,"status":2,"time":0}"#)) == nil)
+        #expect(P115Client.transcodeQueue(try json(#"{"count":0,"priority":0,"result":0,"status":127,"time":0}"#)) == nil)
+    }
+}
+
 struct P115ImportTests {
     /// A fake 115 tree: cid → entries.
     static let tree: [String: [RemoteEntry]] = [

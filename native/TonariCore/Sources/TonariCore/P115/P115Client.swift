@@ -7,6 +7,8 @@ public enum P115Error: LocalizedError, Equatable {
     /// cookie is still good; the user should retry later.
     case blocked
     case notFound
+    /// The video has no transcode yet; asking for it has queued one.
+    case transcoding(P115Transcode)
     case failed(String)
 
     public var errorDescription: String? {
@@ -15,9 +17,25 @@ public enum P115Error: LocalizedError, Equatable {
         case .authExpired: "115 登录已失效，请重新扫码登录"
         case .blocked: "115 暂时限制了访问，可能是短时间请求过多或需在网页端验证，请稍后重试或切换网络。"
         case .notFound: "115 里找不到这个文件夹"
+        case .transcoding: "115 正在转码这个视频"
         case .failed(let message): message
         }
     }
+}
+
+/// A video 115 has yet to transcode.
+public struct P115Transcode: Sendable, Equatable {
+    /// Its place in 115's queue, 0 once its turn has come, and the time 115
+    /// expects until it is done.
+    public struct Queue: Sendable, Equatable {
+        public let rank: Int
+        public let seconds: Int
+    }
+
+    public let pickcode: String
+    let sha1: String
+    /// Already moved up with the account's VIP.
+    public let accelerated: Bool
 }
 
 /// 115 web APIs authenticated with the cookie from a TV-QR login.
@@ -127,9 +145,11 @@ public actor P115Client {
             request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
             let form = "data=" + P115Cipher.encrypt(["pickcode": pickcode, "user_id": userId]).addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
             request.httpBody = Data(form.utf8)
-            return try await json(request)
+            return try await reply(request)
         }
-        let data = try JSONSerialization.jsonObject(with: Data(P115Cipher.decrypt(json["data"] as! String).utf8)) as! [String: Any]
+        if let pending = try Self.pendingTranscode(json) { throw P115Error.transcoding(pending) }
+        try Self.checkState(json)
+        let data = try Self.decryptedData(json)
         let streams = data["video_url"] as? [[String: Any]] ?? []
         guard let best = streams.max(by: { (Self.int($0["definition"]) ?? 0) < (Self.int($1["definition"]) ?? 0) }) else {
             throw P115Error.failed("115 还没有转码这个视频")
@@ -142,6 +162,30 @@ public actor P115Client {
         return ResolvedMedia(url: url, headers: [("Cookie", sessionCookie), ("User-Agent", Self.userAgent)], expiresAt: nil)
     }
 
+    /// Where a transcode stands in 115's queue; nil once it has left it.
+    public func transcodeQueue(_ transcode: P115Transcode) async throws -> P115Transcode.Queue? {
+        var components = URLComponents(string: "https://transcode.115.com/api/1.0/web/1.0/trans_code/check_transcode_job")!
+        components.queryItems = [URLQueryItem(name: "sha1", value: transcode.sha1), URLQueryItem(name: "priority", value: "100")]
+        var request = URLRequest(url: components.url!)
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        let json = try await throttled { try await reply(request) }
+        DiagnosticLog.shared.write("p115", "transcode_queue", ["status": "\(json["status"] ?? "")", "count": "\(json["count"] ?? "")", "time": "\(json["time"] ?? "")"])
+        return Self.transcodeQueue(json)
+    }
+
+    /// Moves a transcode up 115's queue with the account's VIP.
+    public func accelerate(_ transcode: P115Transcode) async throws {
+        var request = URLRequest(url: URL(string: "https://115.com/?ct=play&ac=push")!)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.setValue(try cookie(), forHTTPHeaderField: "Cookie")
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("https://115.com/", forHTTPHeaderField: "Referer")
+        request.httpBody = Data("op=vip_push&pickcode=\(transcode.pickcode)&sha1=\(transcode.sha1)".utf8)
+        _ = try await throttled { try await json(request) }
+        DiagnosticLog.shared.write("p115", "transcode_accelerated")
+    }
+
     /// Whole-file download straight from the CDN, for subtitles.
     public func download(pickcode: String) async throws -> Data {
         let media = try await resolve(pickcode: pickcode)
@@ -152,6 +196,19 @@ public actor P115Client {
         if status == 401 || status == 403 { throw P115Error.authExpired }
         guard status == 200 || status == 206 else { throw P115Error.failed("115 文件下载失败：\(status)") }
         return data
+    }
+
+    /// Whether a resolved mp4 keeps its data in many boxes; see `MP4Boxes`.
+    public func splitsData(_ media: ResolvedMedia) async throws -> Bool {
+        try await MP4Boxes.splitsData { offset, count in
+            var request = URLRequest(url: media.url)
+            for header in media.headers { request.setValue(header.value, forHTTPHeaderField: header.name) }
+            request.setValue("bytes=\(offset)-\(offset + Int64(count) - 1)", forHTTPHeaderField: "Range")
+            let (data, response) = try await send(request)
+            guard response.statusCode == 206 else { throw P115Error.failed("115 文件读取失败：\(response.statusCode)") }
+            let total = response.value(forHTTPHeaderField: "Content-Range")!.split(separator: "/").last!
+            return (data, Int64(total)!)
+        }
     }
 
     // MARK: - Internals
@@ -181,15 +238,15 @@ public actor P115Client {
     }
 
     private func json(_ request: URLRequest) async throws -> [String: Any] {
+        let json = try await reply(request)
+        try Self.checkState(json)
+        return json
+    }
+
+    private func reply(_ request: URLRequest) async throws -> [String: Any] {
         let (data, response) = try await send(request)
         try Self.checkStatus(response)
-        let json = try Self.parse(data)
-        guard Self.truthy(json["state"]) else {
-            if Self.isAuthError(json) { throw P115Error.authExpired }
-            if Self.isNotFoundError(json) { throw P115Error.notFound }
-            throw P115Error.failed("\(json["error"] ?? json["message"] ?? "115 请求失败")")
-        }
-        return json
+        return try Self.parse(data)
     }
 
     /// downurl answers with a redirect to a gateway serving the encrypted
@@ -231,6 +288,35 @@ public actor P115Client {
 
     private static func checkStatus(_ response: HTTPURLResponse) throws {
         if response.statusCode == 401 || response.statusCode == 403 { throw P115Error.authExpired }
+    }
+
+    private static func checkState(_ json: [String: Any]) throws {
+        guard !truthy(json["state"]) else { return }
+        if isAuthError(json) { throw P115Error.authExpired }
+        if isNotFoundError(json) { throw P115Error.notFound }
+        throw P115Error.failed("\(json["error"] ?? json["message"] ?? json["msg"] ?? "115 请求失败")")
+    }
+
+    private static func decryptedData(_ json: [String: Any]) throws -> [String: Any] {
+        try JSONSerialization.jsonObject(with: Data(P115Cipher.decrypt(json["data"] as! String).utf8)) as! [String: Any]
+    }
+
+    /// 115 answers 409 for a video it has yet to transcode, with the file's
+    /// details where the streams would be.
+    private static func pendingTranscode(_ json: [String: Any]) throws -> P115Transcode? {
+        guard int(json["errno"]) == 409 else { return nil }
+        return transcode(try decryptedData(json))
+    }
+
+    static func transcode(_ data: [String: Any]) -> P115Transcode {
+        P115Transcode(pickcode: data["pick_code"] as! String, sha1: data["file_sha1"] as! String, accelerated: truthy(data["video_push_state"]))
+    }
+
+    /// 1 is queued, 3 queued with VIP. 2 (done) and 127 (no such job) carry
+    /// no place.
+    static func transcodeQueue(_ json: [String: Any]) -> P115Transcode.Queue? {
+        guard [1, 3].contains(int(json["status"])) else { return nil }
+        return P115Transcode.Queue(rank: int(json["count"])!, seconds: int(json["time"])!)
     }
 
     private static func parse(_ data: Data) throws -> [String: Any] {

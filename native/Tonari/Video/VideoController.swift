@@ -4,7 +4,7 @@ import MediaPlayer
 import TonariCore
 import UIKit
 
-/// The app's video player, an mdk engine beside the audio player. One of
+/// The app's video player, an engine of its own beside the audio player. One of
 /// the two is "in front" (mini player, lock screen, sleep timer); starting
 /// either pauses the other. Videos resume where they were left, saved in
 /// the play history the way the Flutter build did.
@@ -34,9 +34,15 @@ final class VideoController: SleepTarget {
     private(set) var usesTranscode = false
     /// The last failure was the file itself, which 115's transcode may get past.
     private(set) var offersTranscode = false
-    /// Replaced when a released engine is rebuilt; the surface re-attaches.
-    private(set) var engine: MDKPlayer?
-    /// Draws the engine's frames; created with it and dropped after it.
+    /// The transcode asked for isn't made yet; stays while checking again.
+    private(set) var transcoding: P115Transcode? {
+        didSet { if transcoding == nil { transcodeQueue = nil } }
+    }
+    private(set) var transcodeQueue: P115Transcode.Queue?
+    /// Replaced when a released engine is rebuilt, or when the next file takes
+    /// the other kind; the surface re-attaches.
+    private(set) var engine: (any VideoEngine)?
+    /// Draws an mdk engine's frames; created with it and dropped after it.
     private(set) var renderer: VideoRenderer?
     var errorMessage: String?
 
@@ -116,6 +122,7 @@ final class VideoController: SleepTarget {
         durationMs = 0
         videoSize = nil
         reopenedAt = nil
+        transcoding = nil
         usesTranscode = Self.transcodedVideos.contains(video.id)
         DiagnosticLog.shared.write("video", "play", ["file": video.fileName, "source": video.sourceKind, "resumeMs": resume])
         load(from: resume, andPlay: true)
@@ -166,6 +173,7 @@ final class VideoController: SleepTarget {
     /// carrying on from where it is.
     func setTranscode(_ on: Bool) {
         usesTranscode = on
+        transcoding = nil
         var remembered = Self.transcodedVideos
         if on { remembered.insert(video!.id) } else { remembered.remove(video!.id) }
         UserDefaults.standard.set(Array(remembered), forKey: Self.transcodedKey)
@@ -174,6 +182,33 @@ final class VideoController: SleepTarget {
         load(from: positionMs, andPlay: !pausedByUser)
     }
 
+    /// Follows 115's queue while the player is open, and opens the video once
+    /// its transcode has left the queue.
+    func watchTranscode() async {
+        while !Task.isCancelled, let transcoding {
+            do {
+                transcodeQueue = try await P115Client.shared.transcodeQueue(transcoding)
+                try Task.checkCancellation()
+                if transcodeQueue == nil, !isLoading { load(from: positionMs, andPlay: true) }
+            } catch is CancellationError {
+                return
+            } catch {
+                DiagnosticLog.shared.write("video", "transcode_queue_error", ["error": "\(error)"])
+            }
+            try? await Task.sleep(for: Self.transcodeCheckEvery)
+        }
+    }
+
+    func accelerateTranscode() async {
+        do {
+            try await P115Client.shared.accelerate(transcoding!)
+            load(from: positionMs, andPlay: true)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private static let transcodeCheckEvery: Duration = .seconds(20)
     private static let transcodedKey = "video.transcoded"
 
     private static var transcodedVideos: Set<String> {
@@ -208,10 +243,10 @@ final class VideoController: SleepTarget {
         libraryItem = nil
         label = nil
         origin = nil
-        isPlaying = false
         isBuffering = false
         bufferedMs = 0
         temporaryRate = nil
+        transcoding = nil
         publishNowPlaying()
     }
 
@@ -233,25 +268,23 @@ final class VideoController: SleepTarget {
             do {
                 guard let self else { return }
                 try accessFolder(of: video)
-                let (url, headers, expiresAt) = try await Self.source(of: video, transcode: transcode, database: database)
+                let (url, headers, expiresAt, splitsData) = try await Self.source(of: video, transcode: transcode, database: database)
                 try Task.checkCancellation()
                 self.expiresAt = expiresAt
-                let engine = engine ?? makeEngine()
+                let engine = readyEngine(system: splitsData)
                 renderer?.isRunning = true
                 engine.setHTTPHeaders(headers)
                 let opened = await engine.open(url, from: Int64(startMs))
                 try Task.checkCancellation()
                 guard opened else { throw VideoError.cannotOpen }
                 durationMs = Int(engine.durationMs)
-                videoSize = engine.videoInfo.map { CGSize(width: $0.width, height: $0.height) }
+                videoSize = engine.pictureSize
                 engine.playbackRate = temporaryRate ?? rate
                 isLoading = false
-                let audio = engine.audioInfo
+                transcoding = nil
                 DiagnosticLog.shared.write("video", "loaded", [
-                    "startMs": startMs, "durationMs": durationMs, "codec": engine.videoInfo?.codec ?? "none",
-                    "video": engine.videoInfo.map { "\($0.width)x\($0.height) \($0.frameRate)fps \($0.pixelFormat)" } ?? "none",
-                    "transcode": transcode, "audio": audio.map { "\($0.codec) \($0.bitRate / 1000)kbps \($0.sampleRate)Hz \($0.channels)ch" } ?? "none",
-                ])
+                    "startMs": startMs, "durationMs": durationMs, "transcode": transcode,
+                ].merging(engine.formats) { $1 })
                 if andPlay {
                     pausedByUser = false
                     engine.state = .playing
@@ -267,13 +300,14 @@ final class VideoController: SleepTarget {
 
     /// Imports play from Documents; 115 files from a signed link that
     /// needs its cookies along and expires; WebDAV files with Basic auth;
-    /// Google Drive files with an access token that expires.
-    private static func source(of video: PlayableVideo, transcode: Bool, database: AppDatabase) async throws -> (url: String, headers: [(name: String, value: String)], expiresAt: Date?) {
+    /// Google Drive files with an access token that expires. `splitsData` is
+    /// a 115 mp4 only the system player can seek in.
+    private static func source(of video: PlayableVideo, transcode: Bool, database: AppDatabase) async throws -> (url: String, headers: [(name: String, value: String)], expiresAt: Date?, splitsData: Bool) {
         if video.isLocal {
-            return (URL.documentsDirectory.appending(path: video.path).path, [], nil)
+            return (URL.documentsDirectory.appending(path: video.path).path, [], nil, false)
         }
         if video.isInFolder {
-            return (video.path, [], nil)
+            return (video.path, [], nil, false)
         }
         let media = switch video.remoteKind! {
         case .p115:
@@ -284,7 +318,9 @@ final class VideoController: SleepTarget {
         case .gdrive: try await GDriveClient.shared.media(video.path)
         case .baidu: try await BaiduClient.shared.media(video.path)
         }
-        return (media.url.absoluteString, media.headers, media.expiresAt)
+        let isMP4 = ["mp4", "m4v", "mov"].contains((video.fileName as NSString).pathExtension.lowercased())
+        let splitsData = video.isP115 && !transcode && isMP4 ? try await P115Client.shared.splitsData(media) : false
+        return (media.url.absoluteString, media.headers, media.expiresAt, splitsData)
     }
 
     /// Opens the security scope of the folder a `folder` video sits in; mdk
@@ -324,22 +360,37 @@ final class VideoController: SleepTarget {
         }
     }
 
-    private func makeEngine() -> MDKPlayer {
+    /// The engine there is, when it is of the kind the file takes, or a new one.
+    private func readyEngine(system: Bool) -> any VideoEngine {
+        if let engine, engine is SystemVideoPlayer == system { return engine }
+        releaseEngine()
+        let engine: any VideoEngine = system ? SystemVideoPlayer() : makeMDKPlayer()
+        // A replaced engine's last reports may still be on their way.
+        engine.onStateChanged { [weak self, weak engine] state in
+            Task { @MainActor in
+                guard let self, let engine, engine === self.engine else { return }
+                self.stateChanged(state)
+            }
+        }
+        engine.onMediaStatus { [weak self, weak engine] status in
+            Task { @MainActor in
+                guard let self, let engine, engine === self.engine else { return }
+                self.statusChanged(status)
+            }
+        }
+        self.engine = engine
+        return engine
+    }
+
+    private func makeMDKPlayer() -> MDKPlayer {
         let engine = MDKPlayer()
         engine.setVideoDecoders(["VT", "FFmpeg"])
-        engine.onStateChanged { [weak self] state in
-            Task { @MainActor in self?.stateChanged(state) }
-        }
-        engine.onMediaStatus { [weak self] status in
-            Task { @MainActor in self?.statusChanged(status) }
-        }
         engine.onEvent { event in
             // Which decoder won (VT hardware or FFmpeg software) explains
             // frame rate problems; errors explain the rest.
             guard event.error < 0 || event.category.hasPrefix("decoder") else { return }
             DiagnosticLog.shared.write("video", "engine_event", ["error": event.error, "category": event.category, "detail": event.detail])
         }
-        self.engine = engine
         renderer = VideoRenderer(engine: engine)
         return engine
     }
@@ -352,7 +403,11 @@ final class VideoController: SleepTarget {
         // The engine holds the half-opened media; playing it would run without
         // a duration, so the next play opens the video again.
         releaseEngine()
-        isPlaying = false
+        if case P115Error.transcoding(let pending) = error {
+            transcoding = pending
+            return
+        }
+        transcoding = nil
         if let video, video.isWebdav, !(error is WebdavError), let client = try? database.webdavClient(video.sourceId),
            let message = await client.probe() {
             errorMessage = message
@@ -548,7 +603,10 @@ final class VideoController: SleepTarget {
     private func releaseEngine() {
         renderer?.detach()
         renderer = nil
+        (engine as? SystemVideoPlayer)?.close()
         engine = nil
+        isPlaying = false
+        lastStatus = []
     }
 
     // MARK: - Lock screen

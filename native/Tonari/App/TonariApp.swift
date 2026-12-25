@@ -153,6 +153,10 @@ struct RootView: View {
             // The open player points at the transcode itself.
             if offers, !model.showingVideo { model.notices.show("视频无法播放，可在播放器里改播转码版", .failure) }
         }
+        .onChange(of: video.transcoding) { _, transcoding in
+            // The open player shows the queue itself.
+            if transcoding != nil, !model.showingVideo { model.notices.show("115 正在转码这个视频", .failure) }
+        }
         .modifier(WorkPrompts(isActive: !model.showingSettings))
         .sheet(isPresented: $model.showingSettings) {
             SettingsView()

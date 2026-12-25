@@ -34,7 +34,7 @@ The app's interface is in Chinese.
 - **Local and cloud**: local folders, 115 cloud drive (QR-code login), Google Drive, Baidu Netdisk and WebDAV servers. Remote works stream directly, and 115 works can be downloaded for offline listening.
 - **Playback modeled on Apple Music**: background audio, lock-screen controls and AirPlay, with recently played works in the lock screen's playback suggestions when headphones connect; a sleep timer by time or by track count that fades out at the end; playback speed, four play modes, and per-work resume.
 - **Subtitles**: srt / lrc / vtt / ass files are matched automatically and scroll like lyrics; Picture-in-Picture subtitles keep the current line visible over other apps.
-- **Video**: decoded by mdk-sdk, so MKV, HEVC and 10-bit files play.
+- **Video**: decoded by mdk-sdk, so MKV, HEVC and 10-bit files play; live recordings on 115 whose data is split into many small pieces go to the system player instead. A 115 video that won't play can switch to 115's transcode, with its place in the queue and VIP speed-up.
 - **DLsite online**: browse rankings, new releases and sales, open live work pages with chobit previews, and save works to the local wishlist, all through the Tonari server.
 - **One search**: a single field finds works in your library, on DLsite and on FANZA, by RJ code and product code too.
 - **Translation**: plug in any OpenAI-compatible service to translate titles, descriptions and track names into Chinese.
