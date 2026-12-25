@@ -222,7 +222,6 @@ final class SourceSyncController {
     private func remoteImporter(for folder: ImportedFolder) throws -> RemoteImport {
         switch folder.type {
         case "p115": RemoteImport.p115(database)
-        case "gdrive": RemoteImport.gdrive(database)
         case "baidu": RemoteImport.baidu(database)
         default: RemoteImport.webdav(database, client: try database.webdavClient(folder.serverId!))
         }
@@ -230,7 +229,6 @@ final class SourceSyncController {
 
     private static func reauth(after error: Error) -> AppEvents.Action? {
         if error as? P115Error == .authExpired { return .reauth }
-        if error as? GDriveError == .authExpired { return .gdriveReauth }
         if error as? BaiduError == .authExpired { return .baiduReauth }
         return nil
     }

@@ -13,7 +13,6 @@ enum Route: Hashable {
     case cloudDrives
     case p115Login
     case p115Settings
-    case gdriveSettings
     case baiduLogin
     case baiduSettings
     case webdavServers
@@ -162,15 +161,6 @@ final class AppModel {
         tab = .browse
     }
 
-    /// Opens Google Drive where the user left off, or its sign-in when
-    /// signed out.
-    func openGDrive() {
-        browsePath = NavigationPath(
-            GDriveClient.shared.loginState == .loggedIn ? BrowseLocation.routes(BrowseLocation.gdriveRoot) : [Route.gdriveSettings]
-        )
-        tab = .browse
-    }
-
     /// Opens Baidu Netdisk where the user left off, or its login when
     /// signed out.
     func openBaidu() {
@@ -267,7 +257,6 @@ extension View {
             case .cloudDrives: CloudDrivesView()
             case .p115Login: P115LoginView()
             case .p115Settings: P115SettingsView()
-            case .gdriveSettings: GDriveSettingsView()
             case .baiduLogin: BaiduLoginView()
             case .baiduSettings: BaiduSettingsView()
             case .webdavServers: WebdavServersView()

@@ -31,7 +31,7 @@ The app's interface is in Chinese.
 
 - **Organized by work**: import folders whose names contain an RJ code; Tonari finds each work and, through a Tonari server you deploy yourself, pulls the cover, voice actors, circle, tags and description from DLsite. Without a server, works still import and play, just without those details.
 - **FANZA works**: import folders as FANZA works and Tonari reads their product codes (e.g. SSIS-001); through the Tonari server it matches each to FANZA's digital edition and pulls the jacket, sample images, actresses, maker and ratings. Their page follows FANZA's mobile layout, with the preview movie and live reviews, and a code shared by several works can be matched again by hand. The library keeps a wall for DLsite and one for FANZA, plus an actress index; Discover switches to FANZA for daily, weekly and monthly rankings, new releases, sales and an actress's works, with a local wishlist shared with DLsite.
-- **Local and cloud**: local folders, 115 cloud drive (QR-code login), Google Drive, Baidu Netdisk and WebDAV servers. Remote works stream directly, and 115 works can be downloaded for offline listening.
+- **Local and cloud**: local folders, 115 cloud drive (QR-code login), Baidu Netdisk and WebDAV servers. Remote works stream directly, and 115 works can be downloaded for offline listening.
 - **Playback modeled on Apple Music**: background audio, lock-screen controls and AirPlay, with recently played works in the lock screen's playback suggestions when headphones connect; a sleep timer by time or by track count that fades out at the end; playback speed, four play modes, and per-work resume.
 - **Subtitles**: srt / lrc / vtt / ass files are matched automatically and scroll like lyrics; Picture-in-Picture subtitles keep the current line visible over other apps.
 - **Video**: decoded by mdk-sdk, so MKV, HEVC and 10-bit files play; live recordings on 115 whose data is split into many small pieces go to the system player instead. A 115 video that won't play can switch to 115's transcode, with its place in the queue and VIP speed-up.
@@ -90,7 +90,7 @@ Which folder to import, how subtitles are matched, and what to know about backup
 | Path | Contents |
 |---|---|
 | `native/Tonari/` | The app (SwiftUI) |
-| `native/TonariCore/` | Logic-only Swift package: database, import, DLsite, FANZA, 115, Google Drive, Baidu Netdisk, WebDAV, subtitles, translation, backup; `swift test` runs on macOS |
+| `native/TonariCore/` | Logic-only Swift package: database, import, DLsite, FANZA, 115, Baidu Netdisk, WebDAV, subtitles, translation, backup; `swift test` runs on macOS |
 | `native/Packages/MDK/` | mdk-sdk binary and its Swift wrapper |
 | `server/` | Go server that looks up and parses DLsite and FANZA, see the [server design](docs/SERVER.md) (in Chinese) |
 | `docs/` | [Usage guide](docs/USAGE.en.md); [spec](docs/REQUIREMENTS.md), [plan and implementation notes](docs/PLAN.md), [server design](docs/SERVER.md), [UI mockups](docs/design/) (in Chinese) |
@@ -108,7 +108,7 @@ The original Flutter version is archived on the [`flutter`](https://github.com/l
 
 ## Disclaimer
 
-Tonari is an unofficial third-party client with no affiliation with DLsite, FANZA (DMM), 115, Google, Baidu or their operators. The 115, Google Drive and Baidu Netdisk icons in the app are trademarks of their owners and are not covered by this project's MIT license. The app neither provides nor hosts any content; buy works on DLsite or FANZA.
+Tonari is an unofficial third-party client with no affiliation with DLsite, FANZA (DMM), 115, Baidu or their operators. The 115 and Baidu Netdisk icons in the app are trademarks of their owners and are not covered by this project's MIT license. The app neither provides nor hosts any content; buy works on DLsite or FANZA.
 
 ## Links
 

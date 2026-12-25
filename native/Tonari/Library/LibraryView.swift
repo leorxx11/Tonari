@@ -63,7 +63,6 @@ struct LibraryView: View {
                         importing = true
                     }
                     Button("从 115 导入", systemImage: "icloud.and.arrow.down") { model.openP115() }
-                    Button("从 Google 云端硬盘导入", systemImage: "cloud") { model.openGDrive() }
                     Button("从百度网盘导入", systemImage: "externaldrive.badge.icloud") { model.openBaidu() }
                 }
                 .disabled(model.tasks.isBusy)

@@ -115,7 +115,7 @@ public actor BaiduClient {
         }
         return AccountProfile(
             name: user["netdisk_name"] as! String, detail: membership, avatar: URL(string: user["avatar_url"] as! String),
-            storage: .init(used: quota["used"] as! Int, total: (quota["total"] as! Int))
+            storage: .init(used: quota["used"] as! Int, total: quota["total"] as! Int)
         )
     }
 

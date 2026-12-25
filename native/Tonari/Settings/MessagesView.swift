@@ -75,8 +75,6 @@ struct MessagesView: View {
             Button("重新登录") { model.push(.p115Login) }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-        case .gdriveReauth:
-            Button("重新登录") { model.push(.gdriveSettings) }
         case .baiduReauth:
             Button("重新登录") { model.push(.baiduLogin) }
                 .buttonStyle(.bordered)

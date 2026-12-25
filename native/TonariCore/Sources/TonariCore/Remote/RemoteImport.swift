@@ -2,8 +2,8 @@ import Foundation
 import GRDB
 
 /// Imports works from a remote folder. Tracks store the file's handle as
-/// their path (115: the pickcode, WebDAV: the server path, Google Drive: the
-/// file id, Baidu: the fs_id) and works the path of their folder, which is all playback and
+/// their path (115: the pickcode, WebDAV: the server path, Baidu: the
+/// fs_id) and works the path of their folder, which is all playback and
 /// rescans need.
 public struct RemoteImport: Sendable {
     /// (works found so far, the work being scanned)

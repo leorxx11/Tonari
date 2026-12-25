@@ -1,23 +1,23 @@
 import Foundation
 import GRDB
 
-/// A video the player can open, wherever it came from: a 115, WebDAV,
-/// Google Drive or Baidu file (browsed, in the library or in the history) or one
-/// imported from Files. Ids match the Flutter build, so history, library rows
+/// A video the player can open, wherever it came from: a 115, WebDAV or
+/// Baidu file (browsed, in the library or in the history) or one imported
+/// from Files. Ids match the Flutter build, so history, library rows
 /// and covers line up.
 public struct PlayableVideo: Sendable, Hashable, Identifiable {
     public static let localSourceId = "video_import"
     public static let localSourceName = "本地导入"
 
     public let id: String
-    /// `p115`, `webdav`, `gdrive`, `baidu`, `local` (copied into Documents) or
-    /// `folder` (inside a work's imported folder).
+    /// `p115`, `webdav`, `baidu`, `local` (copied into Documents) or `folder`
+    /// (inside a work's imported folder).
     public let sourceKind: String
     public let sourceId: String
     public let sourceName: String
     /// The 115 file id (the pickcode for one met in a work), the WebDAV
-    /// server path, the Drive file id, the Baidu fs_id, a path relative to
-    /// Documents for imports, or the absolute path inside a folder.
+    /// server path, the Baidu fs_id, a path relative to Documents for
+    /// imports, or the absolute path inside a folder.
     public let path: String
     public let fileName: String
     public let pickcode: String?
@@ -68,19 +68,6 @@ public struct PlayableVideo: Sendable, Hashable, Identifiable {
         self.size = size
     }
 
-    /// A video in a work imported from Google Drive; the id matches the same
-    /// file browsed on Drive.
-    public init(gdriveFileId fileId: String, fileName: String, size: Int?) {
-        id = "gdrive:\(fileId)"
-        sourceKind = RemoteKind.gdrive.rawValue
-        sourceId = GDriveClient.sourceId
-        sourceName = GDriveClient.sourceName
-        path = fileId
-        self.fileName = fileName
-        pickcode = nil
-        self.size = size
-    }
-
     /// A video in a work imported from Baidu; the id matches the same file
     /// browsed on Baidu.
     public init(baiduFsId fsId: String, fileName: String, size: Int?) {
@@ -107,13 +94,12 @@ public struct PlayableVideo: Sendable, Hashable, Identifiable {
     }
 
     /// A video kept in a work, reached the way its source stores files:
-    /// 115 by pickcode, WebDAV by server path, Google Drive by file id,
-    /// Baidu by fs_id, a local folder in place.
+    /// 115 by pickcode, WebDAV by server path, Baidu by fs_id, a local
+    /// folder in place.
     public init?(file: WorkFile, source: ImportedFolder?) {
         switch source?.type {
         case "p115": self.init(p115Pickcode: file.filePath, fileName: file.fileName, size: file.fileSizeBytes)
         case "webdav": self.init(webdav: source!, path: file.filePath, fileName: file.fileName, size: file.fileSizeBytes)
-        case "gdrive": self.init(gdriveFileId: file.filePath, fileName: file.fileName, size: file.fileSizeBytes)
         case "baidu": self.init(baiduFsId: file.filePath, fileName: file.fileName, size: file.fileSizeBytes)
         case "local": self.init(folder: source!, filePath: file.filePath, fileName: file.fileName, size: file.fileSizeBytes)
         default: return nil
@@ -145,7 +131,7 @@ public struct PlayableVideo: Sendable, Hashable, Identifiable {
 
     /// The video a history entry played, when it is one this build can open.
     public init?(history entry: PlayHistoryEntry) {
-        guard entry.kind == "video", let sourceKind = entry.sourceKind, ["p115", "webdav", "gdrive", "baidu", "local", "folder"].contains(sourceKind),
+        guard entry.kind == "video", let sourceKind = entry.sourceKind, ["p115", "webdav", "baidu", "local", "folder"].contains(sourceKind),
               let sourceId = entry.sourceId, let path = entry.path, let fileName = entry.fileName
         else { return nil }
         id = entry.id

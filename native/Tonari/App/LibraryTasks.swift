@@ -48,7 +48,6 @@ final class LibraryTasks {
 
     private static func reauth(after error: Error) -> AppEvents.Action? {
         if error as? P115Error == .authExpired { return .reauth }
-        if error as? GDriveError == .authExpired { return .gdriveReauth }
         if error as? BaiduError == .authExpired { return .baiduReauth }
         return nil
     }
@@ -92,14 +91,12 @@ extension AppModel {
         let title = switch kind {
         case .p115: "导入 115 网盘"
         case .webdav: "导入 WebDAV"
-        case .gdrive: "导入 Google 云端硬盘"
         case .baidu: "导入百度网盘"
         }
         await tasks.run(title, detail: folder.name) {
             let remote = switch kind {
             case .p115: RemoteImport.p115(database)
             case .webdav: RemoteImport.webdav(database, client: try database.webdavClient(folder.sourceId))
-            case .gdrive: RemoteImport.gdrive(database)
             case .baidu: RemoteImport.baidu(database)
             }
             importer = remote
@@ -166,7 +163,6 @@ extension AppModel {
         switch folder.type {
         case "local": return try await LocalImport(database: database).reimportWork(work, from: folder)
         case "p115": return try await RemoteImport.p115(database).reimportWork(work)
-        case "gdrive": return try await RemoteImport.gdrive(database).reimportWork(work)
         case "baidu": return try await RemoteImport.baidu(database).reimportWork(work)
         default: return try await RemoteImport.webdav(database, client: try database.webdavClient(folder.serverId!)).reimportWork(work)
         }

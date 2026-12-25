@@ -265,7 +265,6 @@ public struct PlaybackStore: Sendable {
         switch entry.remoteKind {
         case .p115: "p115:\(entry.pickcode!)"
         case .webdav: "webdav:\(entry.sourceId):\(entry.path)"
-        case .gdrive: "gdrive:\(entry.path)"
         case .baidu: "baidu:\(entry.path)"
         }
     }

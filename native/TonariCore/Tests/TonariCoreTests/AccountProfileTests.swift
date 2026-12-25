@@ -21,19 +21,4 @@ struct AccountProfileTests {
         plain["vip_type"] = 0
         #expect(BaiduClient.profile(user: plain, quota: quota).detail == "普通用户")
     }
-
-    @Test func googleQuotaMayBeUnlimited() {
-        let profile = GDriveClient.profile(Self.json(#"""
-        {"user": {"displayName": "Example User", "emailAddress": "user@example.com", "photoLink": "https://lh3.googleusercontent.com/a/x=s64"},
-         "storageQuota": {"limit": "2199023255552", "usage": "44270569062"}}
-        """#))
-        #expect(profile == AccountProfile(
-            name: "Example User", detail: "user@example.com", avatar: URL(string: "https://lh3.googleusercontent.com/a/x=s64"),
-            storage: .init(used: 44_270_569_062, total: 2_199_023_255_552)
-        ))
-        let unlimited = GDriveClient.profile(Self.json(#"""
-        {"user": {"displayName": "Example User", "emailAddress": "user@example.com"}, "storageQuota": {"usage": "10"}}
-        """#))
-        #expect(unlimited.avatar == nil && unlimited.storage == .init(used: 10, total: nil))
-    }
 }

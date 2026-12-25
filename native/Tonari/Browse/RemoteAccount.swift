@@ -4,14 +4,13 @@ import TonariCore
 
 /// The sources signed in to with an account, as opposed to WebDAV servers.
 enum RemoteAccount: Identifiable, CaseIterable {
-    case p115, gdrive, baidu
+    case p115, baidu
 
     var id: Self { self }
 
     var name: String {
         switch self {
         case .p115: P115Client.sourceName
-        case .gdrive: GDriveClient.sourceName
         case .baidu: BaiduClient.sourceName
         }
     }
@@ -20,7 +19,6 @@ enum RemoteAccount: Identifiable, CaseIterable {
     var logo: String {
         switch self {
         case .p115: "P115Logo"
-        case .gdrive: "GDriveLogo"
         case .baidu: "BaiduLogo"
         }
     }
@@ -29,7 +27,6 @@ enum RemoteAccount: Identifiable, CaseIterable {
     var settingsRoute: Route {
         switch self {
         case .p115: .p115Settings
-        case .gdrive: .gdriveSettings
         case .baidu: .baiduSettings
         }
     }
@@ -37,7 +34,6 @@ enum RemoteAccount: Identifiable, CaseIterable {
     var sourceId: String {
         switch self {
         case .p115: P115Client.sourceId
-        case .gdrive: GDriveClient.sourceId
         case .baidu: BaiduClient.sourceId
         }
     }
@@ -45,7 +41,6 @@ enum RemoteAccount: Identifiable, CaseIterable {
     var logoutMessage: String {
         switch self {
         case .p115: "将清除本机保存的 115 登录信息（Cookie）。需要时可重新扫码登录。"
-        case .gdrive: "将清除本机保存的 Google 登录信息。需要时可重新登录。"
         case .baidu: "将清除本机保存的百度网盘登录信息，以及授权页里的百度账号登录。需要时可重新登录。"
         }
     }
@@ -55,7 +50,6 @@ enum RemoteAccount: Identifiable, CaseIterable {
     func logout() async {
         switch self {
         case .p115: try! P115Auth().logout()
-        case .gdrive: try! GDriveAuth().logout()
         case .baidu:
             try! BaiduAuth().logout()
             // The approval page keeps Baidu's web login, which would approve

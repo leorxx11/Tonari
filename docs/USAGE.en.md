@@ -36,9 +36,9 @@ ASMR/  ← pick this to import 3 works
     └── RJ01234569 Title/
 ```
 
-Folders on 115, Google Drive, Baidu Netdisk and WebDAV follow the same rules: in the 浏览 (Browse) tab, long-press a folder and choose 按 DLsite 作品导入 (Import as DLsite works) or 按 FANZA 作品导入 (Import as FANZA works); a folder whose name carries a number lists its kind first. Or open the folder and tap 导入此文件夹 (Import This Folder) at the top right, where each item shows in brackets how many matching folders this level holds. Long-press a single video to add it to the video library (加入视频库). Works already in the library are skipped, so after adding new works to a folder you can either import it again or open 设置 → 媒体库 → 媒体来源 (Settings → Library → Media Sources) and long-press a source for 检查新增 (Check for New Works), or tap 全部检查 (Check All), which also lets you review and optionally remove works that disappeared from the source. If you batch-renamed or modified files inside existing work folders, long-press that source and choose 重扫全部作品文件 (Rescan All Work Files) (pausable and resumable; renamed 115/Drive/Baidu audio tracks keep their playback progress and subtitle offset). You can also rescan a single work from its folder's long-press menu or its detail page's ⋯ → 重新扫描此作品.
+Folders on 115, Baidu Netdisk and WebDAV follow the same rules: in the 浏览 (Browse) tab, long-press a folder and choose 按 DLsite 作品导入 (Import as DLsite works) or 按 FANZA 作品导入 (Import as FANZA works); a folder whose name carries a number lists its kind first. Or open the folder and tap 导入此文件夹 (Import This Folder) at the top right, where each item shows in brackets how many matching folders this level holds. Long-press a single video to add it to the video library (加入视频库). Works already in the library are skipped, so after adding new works to a folder you can either import it again or open 设置 → 媒体库 → 媒体来源 (Settings → Library → Media Sources) and long-press a source for 检查新增 (Check for New Works), or tap 全部检查 (Check All), which also lets you review and optionally remove works that disappeared from the source. If you batch-renamed or modified files inside existing work folders, long-press that source and choose 重扫全部作品文件 (Rescan All Work Files) (pausable and resumable; renamed 115/Baidu audio tracks keep their playback progress and subtitle offset). You can also rescan a single work from its folder's long-press menu or its detail page's ⋯ → 重新扫描此作品.
 
-To sign out of 115, Google Drive or Baidu Netdisk, swipe left on it or long-press it in the 浏览 (Browse) tab and tap 退出登录 (Sign Out), or sign out from its page under 设置 → 网盘 (Settings → Cloud Drives).
+To sign out of 115 or Baidu Netdisk, swipe left on it or long-press it in the 浏览 (Browse) tab and tap 退出登录 (Sign Out), or sign out from its page under 设置 → 网盘 (Settings → Cloud Drives).
 
 ## The server
 
@@ -77,14 +77,6 @@ The server lives in the repository's `server/` folder. It builds into a single b
 3. Put an HTTPS reverse proxy in front of it (with Caddy: `<domain> { reverse_proxy 127.0.0.1:8080 }`). The app also takes an `http://` address, but then the token travels in plain text.
 4. Open `https://<domain>/v1/health` in a browser; `{"status":"ok"}` means it works. Then enter `https://<domain>` and the token in the app.
 
-## Signing in to Google Drive
-
-Tap Google 云端硬盘 (Google Drive) in the 浏览 (Browse) tab, or 登录 Google (Sign In to Google) under 设置 → 网盘 → Google 云端硬盘 (Settings → Cloud Drives → Google Drive), then sign in and allow access on the Google page that opens. Tonari asks for read-only access and never changes or uploads anything.
-
-- The sign-in page warns that Google hasn't verified this app: tap Advanced, then Go to Tonari (unsafe). Reading a whole Drive requires a paid security review by Google, which this personal project has not gone through.
-- From mainland China you need a proxy; otherwise the app reports that it cannot reach Google.
-- To browse and import a folder someone shared with you, add a shortcut to it in My Drive.
-
 ## Signing in to Baidu Netdisk
 
 Tap 百度网盘 (Baidu Netdisk) in the 浏览 (Browse) tab, or 登录百度网盘 (Sign In to Baidu Netdisk) under 设置 → 网盘 → 百度网盘 (Settings → Cloud Drives → Baidu Netdisk). The page shows an authorization code and a QR code:
@@ -117,5 +109,5 @@ RJ01234567 Title/
 
 ## Backups and re-signing
 
-- A backup folder holds credentials in plain text (115 cookie, Google and Baidu sign-in tokens, WebDAV passwords, LLM API keys, the server token). Keep it private.
+- A backup folder holds credentials in plain text (115 cookie, Baidu sign-in tokens, WebDAV passwords, LLM API keys, the server token). Keep it private.
 - A new signing certificate or Bundle ID makes a different app, and data does not carry over: export a backup from the old app and restore it in the new one. After restoring, import each local folder again to re-grant access.

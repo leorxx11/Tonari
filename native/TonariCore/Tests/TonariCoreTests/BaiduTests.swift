@@ -102,6 +102,11 @@ struct BaiduImportTests {
         try store.recordVideo(video, at: Fixtures.date)
         let videoRow = try db.reader.read { try PlayHistoryEntry.fetchOne($0, key: "baidu:102")! }
         #expect(PlayableVideo(history: videoRow) == video)
+    }
+
+    @Test func sourceIdsNameTheirKind() {
+        #expect(RemoteKind(sourceId: "p115") == .p115)
         #expect(RemoteKind(sourceId: "baidu") == .baidu)
+        #expect(RemoteKind(sourceId: "3f2c-server") == .webdav)
     }
 }

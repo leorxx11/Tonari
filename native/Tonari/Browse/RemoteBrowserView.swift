@@ -1,7 +1,7 @@
 import SwiftUI
 import TonariCore
 
-/// One folder on 115, a WebDAV server or Google Drive. Each level is its own page on the
+/// One folder on 115, Baidu or a WebDAV server. Each level is its own page on the
 /// navigation stack, so back steps up a single folder and the title names
 /// the current one. Work folders already in the library show their cover and
 /// title, looked up locally so browsing costs no extra requests (115 rate
@@ -279,8 +279,6 @@ struct RemoteBrowserView: View {
             } actions: {
                 if error as? P115Error == .authExpired || error as? P115Error == .notLoggedIn {
                     NavigationLink("重新登录", value: Route.p115Login)
-                } else if error as? GDriveError == .authExpired || error as? GDriveError == .notLoggedIn {
-                    NavigationLink("重新登录", value: Route.gdriveSettings)
                 } else if error as? BaiduError == .authExpired || error as? BaiduError == .notLoggedIn {
                     NavigationLink("重新登录", value: Route.baiduLogin)
                 } else if error as? WebdavError == .unauthorized {
@@ -322,9 +320,6 @@ struct RemoteBrowserView: View {
 /// under `browse_stack_<sourceId>`: `[{id, path, name, sourceId}]`.
 enum BrowseLocation {
     static let p115Root = RemoteEntry(id: "0", path: "0", name: P115Client.sourceName, kind: .folder, sourceId: P115Client.sourceId)
-    static let gdriveRoot = RemoteEntry(
-        id: GDriveClient.rootId, path: GDriveClient.rootId, name: GDriveClient.sourceName, kind: .folder, sourceId: GDriveClient.sourceId
-    )
     static let baiduRoot = RemoteEntry(
         id: BaiduClient.rootPath, path: BaiduClient.rootPath, name: BaiduClient.sourceName, kind: .folder, sourceId: BaiduClient.sourceId
     )

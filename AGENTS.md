@@ -28,7 +28,7 @@
 
 ## 项目背景
 
-- Tonari 是 iOS 端 ASMR 播放器，按 DLsite RJ 编号组织作品，也能按番号整理 FANZA 视频作品，支持本地导入与云端片库（115 网盘、Google 云端硬盘、百度网盘、WebDAV）。
+- Tonari 是 iOS 端 ASMR 播放器，按 DLsite RJ 编号组织作品，也能按番号整理 FANZA 视频作品，支持本地导入与云端片库（115 网盘、百度网盘、WebDAV）。
 - 技术栈：Swift 6 + SwiftUI（UIKit 补位）、GRDB、SwiftSoup、mdk-sdk（视频），iOS 26.1+，iPhone 优先；服务端 Go（标准库 + goquery）。
 - 显示名 `Tonari`。仓库公开，MIT 许可。使用说明 `docs/USAGE.md`，需求与设计 `docs/REQUIREMENTS.md`，排期与实现要点 `docs/PLAN.md`，服务端方案 `docs/SERVER.md`，FANZA 方案 `docs/FANZA.md`，界面示意 `docs/design/`；功能变化时同步更新 `docs/REQUIREMENTS.md` 与 README 的功能列表，导入、字幕规则变化时同步更新使用说明；README 与使用说明都是中英两份。
 - UI 对标 Apple Music / iOS 26 原生组件。
@@ -43,7 +43,7 @@
 - LLM 用途：作品标题、简介、曲目名翻译；不做字幕翻译，新用途先问。
 - DLsite 在线：发现（排行 / 人气 / 新作 / 特价 / 搜索，固定用户账号默认条件：男性向、同人、音声、日中文及无语言限制）、在线作品详情与 chobit 试听、本地心愿单；不做登录、账号愿望单与购买。
 - FANZA 番号作品：导入时选类型（DLsite / FANZA，记在来源上）、番号识别、经服务器匹配与补全、重新匹配、独立详情页、样片（手机直接播放，要日本出口）与在线评价；服务器地址与 token 由用户在设置里填。FANZA 发现（N16）：排行、新作、特价、搜索、在线作品页、女优页、本地心愿单（与 DLsite 共用），列表经服务器读取。DMM 账号（N17）不做。
-- 云存储：WebDAV 直连 + 115 网盘 cookie 扫码登录 + Google Drive 官方 API（只读，未验证正式版）+ 百度网盘开放平台（设备码登录，密钥在 gitignore 的 `native/Config/Secrets.xcconfig`，CI 从仓库 Secrets 写入）；115 OpenAPI、Alist 中间层已弃。
+- 云存储：WebDAV 直连 + 115 网盘 cookie 扫码登录 + 百度网盘开放平台（设备码登录，密钥在 gitignore 的 `native/Config/Secrets.xcconfig`，CI 从仓库 Secrets 写入）；115 OpenAPI、Alist 中间层、Google Drive 已弃。
 - 远程作品走快照式导入，远程目录结构按“根目录 -> 编号子目录（RJ 或番号）”处理。
 
 ## 工程结构

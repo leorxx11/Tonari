@@ -17,8 +17,6 @@ public enum AppEvents {
         case enrich
         /// Sign in to 115 again.
         case reauth
-        /// Sign in to Google Drive again.
-        case gdriveReauth
         /// Sign in to Baidu Netdisk again.
         case baiduReauth
         /// Open the backup page.

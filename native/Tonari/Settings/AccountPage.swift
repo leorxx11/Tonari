@@ -151,16 +151,15 @@ private struct StorageRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             LabeledContent("存储空间", value: label)
-            if let storage, let total = storage.total {
-                ProgressView(value: Double(storage.used), total: Double(total)).tint(.primary)
+            if let storage {
+                ProgressView(value: Double(storage.used), total: Double(storage.total)).tint(.primary)
             }
         }
     }
 
     private var label: String {
         guard let storage else { return "—" }
-        let used = storage.used.formatted(.byteCount(style: .binary))
-        return storage.total.map { "\(used) / \($0.formatted(.byteCount(style: .binary)))" } ?? "已用 \(used)"
+        return "\(storage.used.formatted(.byteCount(style: .binary))) / \(storage.total.formatted(.byteCount(style: .binary)))"
     }
 }
 

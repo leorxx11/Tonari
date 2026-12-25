@@ -300,7 +300,7 @@ final class VideoController: SleepTarget {
 
     /// Imports play from Documents; 115 files from a signed link that
     /// needs its cookies along and expires; WebDAV files with Basic auth;
-    /// Google Drive files with an access token that expires. `splitsData` is
+    /// Baidu files from a signed link that expires. `splitsData` is
     /// a 115 mp4 only the system player can seek in.
     private static func source(of video: PlayableVideo, transcode: Bool, database: AppDatabase) async throws -> (url: String, headers: [(name: String, value: String)], expiresAt: Date?, splitsData: Bool) {
         if video.isLocal {
@@ -315,7 +315,6 @@ final class VideoController: SleepTarget {
                 ? try await P115Client.shared.transcoded(pickcode: video.pickcode!)
                 : try await P115Client.shared.resolve(pickcode: video.pickcode!)
         case .webdav: try database.webdavClient(video.sourceId).media(video.path)
-        case .gdrive: try await GDriveClient.shared.media(video.path)
         case .baidu: try await BaiduClient.shared.media(video.path)
         }
         let isMP4 = ["mp4", "m4v", "mov"].contains((video.fileName as NSString).pathExtension.lowercased())
@@ -417,7 +416,7 @@ final class VideoController: SleepTarget {
         offersTranscode = error is VideoError && video?.isP115 == true && !usesTranscode
         // The player's own tip points at the transcode instead of an alert.
         guard !offersTranscode else { return }
-        errorMessage = error is P115Error || error is WebdavError || error is GDriveError || error is BaiduError || error is VideoError
+        errorMessage = error is P115Error || error is WebdavError || error is BaiduError || error is VideoError
             ? error.localizedDescription : "无法播放：\(error.localizedDescription)"
     }
 

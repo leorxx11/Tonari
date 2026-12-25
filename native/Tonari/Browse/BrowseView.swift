@@ -1,9 +1,9 @@
 import SwiftUI
 import TonariCore
 
-/// Places to browse, after the Files app's locations: 115, Google Drive,
-/// Baidu and each WebDAV server, where each was left, and a local folder
-/// picked through Files to import. Swiping left on a signed-in account, or
+/// Places to browse, after the Files app's locations: 115, Baidu and
+/// each WebDAV server, where each was left, and a local folder picked
+/// through Files to import. Swiping left on a signed-in account, or
 /// long-pressing it, signs out.
 struct BrowseView: View {
     @Environment(AppModel.self) private var model
@@ -11,8 +11,6 @@ struct BrowseView: View {
     @Environment(\.appDatabase) private var database
     @State private var p115 = RemoteLoginState.loggedOut
     @State private var p115Location: [RemoteEntry] = []
-    @State private var gdrive = RemoteLoginState.loggedOut
-    @State private var gdriveLocation: [RemoteEntry] = []
     @State private var baidu = RemoteLoginState.loggedOut
     @State private var baiduLocation: [RemoteEntry] = []
     @State private var loggingOut: RemoteAccount?
@@ -38,16 +36,6 @@ struct BrowseView: View {
                     }
                     .tint(.primary)
                     .logoutActions(.p115, when: p115 == .loggedIn) { loggingOut = $0 }
-                    Button { model.openGDrive() } label: {
-                        FileRow(
-                            logo: RemoteAccount.gdrive.logo, title: GDriveClient.sourceName,
-                            detail: accountDetail(gdrive, at: gdriveLocation, signIn: "点击登录")
-                        ) {
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                        }
-                    }
-                    .tint(.primary)
-                    .logoutActions(.gdrive, when: gdrive == .loggedIn) { loggingOut = $0 }
                     Button { model.openBaidu() } label: {
                         FileRow(
                             logo: RemoteAccount.baidu.logo, title: BaiduClient.sourceName,
@@ -118,8 +106,6 @@ struct BrowseView: View {
     private func loadAccounts() {
         p115 = P115Client.shared.loginState
         p115Location = BrowseLocation.load(P115Client.sourceId) ?? []
-        gdrive = GDriveClient.shared.loginState
-        gdriveLocation = BrowseLocation.load(GDriveClient.sourceId) ?? []
         baidu = BaiduClient.shared.loginState
         baiduLocation = BrowseLocation.load(BaiduClient.sourceId) ?? []
     }
