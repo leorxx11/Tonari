@@ -47,7 +47,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             }
         }
         guard let preferred else { return }
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: preferred)) { error in
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: preferred)) { @Sendable error in
             DiagnosticLog.shared.write("video", "rotate_failed", [
                 "preferred": preferred.rawValue, "allowed": orientations.rawValue, "error": "\(error)",
             ])
