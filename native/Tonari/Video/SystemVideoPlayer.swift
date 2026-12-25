@@ -2,6 +2,7 @@ import AVFoundation
 import CoreImage
 import MDKPlayer
 import SwiftUI
+import TonariCore
 
 /// AVPlayer as a video engine. It goes by an mp4's sample tables alone, so it
 /// opens and seeks in recordings whose data is split into thousands of boxes,
@@ -11,6 +12,9 @@ final class SystemVideoPlayer: VideoEngine {
     let layer = AVPlayerLayer()
     private let player = AVPlayer()
     private var headers: [String: String] = [:]
+    /// The file the next `open` plays.
+    var recording: SplitRecording!
+    private var loader: SplitRecordingLoader?
     private(set) var pictureSize: CGSize?
     private var ended = false
     private var pendingSeeks = 0
@@ -39,6 +43,7 @@ final class SystemVideoPlayer: VideoEngine {
         itemObservation = nil
         playerObservation = nil
         player.replaceCurrentItem(with: nil)
+        loader?.close()
     }
 
     func onStateChanged(_ handler: @escaping @Sendable (MDKPlayer.State) -> Void) {
@@ -58,8 +63,10 @@ final class SystemVideoPlayer: VideoEngine {
     func open(_ url: String, from position: Int64) async -> Bool {
         player.pause()
         ended = false
-        let asset = AVURLAsset(url: URL(string: url)!, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
-        let item = AVPlayerItem(asset: asset)
+        loader?.close()
+        let loader = SplitRecordingLoader(recording, url: URL(string: url)!, headers: headers)
+        self.loader = loader
+        let item = AVPlayerItem(asset: loader.asset)
         let (statuses, continuation) = AsyncStream.makeStream(of: AVPlayerItem.Status.self)
         itemObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
             continuation.yield(item.status)

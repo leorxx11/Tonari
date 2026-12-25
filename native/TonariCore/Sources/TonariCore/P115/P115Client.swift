@@ -198,9 +198,9 @@ public actor P115Client {
         return data
     }
 
-    /// Whether a resolved mp4 keeps its data in many boxes; see `MP4Boxes`.
-    public func splitsData(_ media: ResolvedMedia) async throws -> Bool {
-        try await MP4Boxes.splitsData { offset, count in
+    /// The resolved mp4 as a split recording; nil when it is an ordinary one.
+    public func splitRecording(_ media: ResolvedMedia) async throws -> SplitRecording? {
+        try await MP4Boxes.splitRecording { offset, count in
             var request = URLRequest(url: media.url)
             for header in media.headers { request.setValue(header.value, forHTTPHeaderField: header.name) }
             request.setValue("bytes=\(offset)-\(offset + Int64(count) - 1)", forHTTPHeaderField: "Range")

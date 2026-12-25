@@ -268,10 +268,11 @@ final class VideoController: SleepTarget {
             do {
                 guard let self else { return }
                 try accessFolder(of: video)
-                let (url, headers, expiresAt, splitsData) = try await Self.source(of: video, transcode: transcode, database: database)
+                let (url, headers, expiresAt, recording) = try await Self.source(of: video, transcode: transcode, database: database)
                 try Task.checkCancellation()
                 self.expiresAt = expiresAt
-                let engine = readyEngine(system: splitsData)
+                let engine = readyEngine(system: recording != nil)
+                if let recording { (engine as! SystemVideoPlayer).recording = recording }
                 renderer?.isRunning = true
                 engine.setHTTPHeaders(headers)
                 let opened = await engine.open(url, from: Int64(startMs))
@@ -300,14 +301,14 @@ final class VideoController: SleepTarget {
 
     /// Imports play from Documents; 115 files from a signed link that
     /// needs its cookies along and expires; WebDAV files with Basic auth;
-    /// Baidu files from a signed link that expires. `splitsData` is
+    /// Baidu files from a signed link that expires. `recording` is
     /// a 115 mp4 only the system player can seek in.
-    private static func source(of video: PlayableVideo, transcode: Bool, database: AppDatabase) async throws -> (url: String, headers: [(name: String, value: String)], expiresAt: Date?, splitsData: Bool) {
+    private static func source(of video: PlayableVideo, transcode: Bool, database: AppDatabase) async throws -> (url: String, headers: [(name: String, value: String)], expiresAt: Date?, recording: SplitRecording?) {
         if video.isLocal {
-            return (URL.documentsDirectory.appending(path: video.path).path, [], nil, false)
+            return (URL.documentsDirectory.appending(path: video.path).path, [], nil, nil)
         }
         if video.isInFolder {
-            return (video.path, [], nil, false)
+            return (video.path, [], nil, nil)
         }
         let media = switch video.remoteKind! {
         case .p115:
@@ -318,8 +319,8 @@ final class VideoController: SleepTarget {
         case .baidu: try await BaiduClient.shared.media(video.path)
         }
         let isMP4 = ["mp4", "m4v", "mov"].contains((video.fileName as NSString).pathExtension.lowercased())
-        let splitsData = video.isP115 && !transcode && isMP4 ? try await P115Client.shared.splitsData(media) : false
-        return (media.url.absoluteString, media.headers, media.expiresAt, splitsData)
+        let recording = video.isP115 && !transcode && isMP4 ? try await P115Client.shared.splitRecording(media) : nil
+        return (media.url.absoluteString, media.headers, media.expiresAt, recording)
     }
 
     /// Opens the security scope of the folder a `folder` video sits in; mdk
