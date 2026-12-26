@@ -144,7 +144,7 @@ App Intents：继续收听、播放作品、随机播放、睡眠定时、打开
 
 ## 4. 数据
 
-- 表结构定义在 `native/TonariCore/Sources/TonariCore/Database/Schema.swift`：前 17 版逐字沿用 Flutter 版 Drift schema（snake_case 列名、日期存 Unix 秒、字符串列表存 JSON 文本），之后的改动写成迁移。
+- 表结构定义在 `shared/TonariCore/Sources/TonariCore/Database/Schema.swift`：前 17 版逐字沿用 Flutter 版 Drift schema（snake_case 列名、日期存 Unix 秒、字符串列表存 JSON 文本），之后的改动写成迁移。
 - 偏好存 UserDefaults，键名沿用 Flutter 版，备份因此能和旧版互通。
 - 数据库、图片、离线文件都在 App 的 Documents 目录下。
 

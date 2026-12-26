@@ -33,10 +33,10 @@ jobs:
         env:
           BAIDU_APP_KEY: ${{ secrets.BAIDU_APP_KEY }}
           BAIDU_SECRET_KEY: ${{ secrets.BAIDU_SECRET_KEY }}
-        run: printf 'BAIDU_APP_KEY = %s\nBAIDU_SECRET_KEY = %s\n' "$BAIDU_APP_KEY" "$BAIDU_SECRET_KEY" > native/Config/Secrets.xcconfig
+        run: printf 'BAIDU_APP_KEY = %s\nBAIDU_SECRET_KEY = %s\n' "$BAIDU_APP_KEY" "$BAIDU_SECRET_KEY" > shared/Config/Secrets.xcconfig
 
       - name: Build
-        working-directory: native
+        working-directory: ios
         run: |
           set -o pipefail
           xcodebuild \
@@ -51,7 +51,7 @@ jobs:
 
       - name: Package
         run: |
-          app=native/build/DerivedData/Build/Products/Release-iphoneos/Tonari.app
+          app=ios/build/DerivedData/Build/Products/Release-iphoneos/Tonari.app
           version=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$app/Info.plist")
           if [ "v$version" != "$TAG" ]; then
             echo "::error::Tag $TAG does not match MARKETING_VERSION $version"

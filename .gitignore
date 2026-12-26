@@ -20,4 +20,4 @@ certs/
 buildServer.json
 
 # Third-party API keys kept out of the public repo
-native/Config/Secrets.xcconfig
+shared/Config/Secrets.xcconfig

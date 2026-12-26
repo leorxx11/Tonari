@@ -9,7 +9,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PRODUCTS="$ROOT/native/build/DerivedData/Build/Products/Release-iphoneos"
+PRODUCTS="$ROOT/ios/build/DerivedData/Build/Products/Release-iphoneos"
 CERT_DIRS=("$ROOT"/证书/证书_*/)
 P12S=("${CERT_DIRS[0]}"*.p12)
 PROFILES=("${CERT_DIRS[0]}"*.mobileprovision)

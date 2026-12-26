@@ -55,12 +55,12 @@ Tonari 不上架 App Store，需要 iOS 26.1 或更高，两种装法：
 
 ```bash
 git clone https://github.com/leorxx11/Tonari.git
-open Tonari/native/Tonari.xcodeproj
+open Tonari/ios/Tonari.xcodeproj
 ```
 
 在 Xcode 里选中 Tonari target →「Signing & Capabilities」，把 Team 换成你自己的，Bundle Identifier 改成你自己的（例如 `com.example.tonari`），然后选你的设备运行。
 
-百度网盘要用百度网盘开放平台的应用密钥：在 [百度网盘开放平台](https://pan.baidu.com/union) 创建应用，把 AppKey 和 SecretKey 写进 `native/Config/Secrets.xcconfig`（已被 git 忽略）：
+百度网盘要用百度网盘开放平台的应用密钥：在 [百度网盘开放平台](https://pan.baidu.com/union) 创建应用，把 AppKey 和 SecretKey 写进 `shared/Config/Secrets.xcconfig`（已被 git 忽略）：
 
 ```
 BAIDU_APP_KEY = 你的 AppKey
@@ -72,11 +72,11 @@ BAIDU_SECRET_KEY = 你的 SecretKey
 命令行跑测试与不签名的 Release 构建：
 
 ```bash
-cd native/TonariCore && swift test
+cd shared/TonariCore && swift test
 ```
 
 ```bash
-cd native && xcodebuild -project Tonari.xcodeproj -scheme Tonari -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
+cd ios && xcodebuild -project Tonari.xcodeproj -scheme Tonari -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
 ```
 
 ## 使用
@@ -87,9 +87,11 @@ cd native && xcodebuild -project Tonari.xcodeproj -scheme Tonari -configuration 
 
 | 路径 | 内容 |
 |---|---|
-| `native/Tonari/` | App（SwiftUI） |
-| `native/TonariCore/` | 纯逻辑 Swift 包：数据库、导入、DLsite、FANZA、115、百度网盘、WebDAV、字幕、翻译、备份，可在 macOS 上 `swift test` |
-| `native/Packages/MDK/` | mdk-sdk 二进制与 Swift 封装 |
+| `ios/Tonari/` | App（SwiftUI） |
+| `shared/App/` | iOS 与 Mac 共用的播放、导入、补全等状态 |
+| `mac/` | Mac 原生版（开发中） |
+| `shared/TonariCore/` | 纯逻辑 Swift 包：数据库、导入、DLsite、FANZA、115、百度网盘、WebDAV、字幕、翻译、备份，可在 macOS 上 `swift test` |
+| `shared/Packages/MDK/` | mdk-sdk 二进制与 Swift 封装 |
 | `server/` | Go 服务端：DLsite 与 FANZA 的检索与解析，见[服务端方案](docs/SERVER.md) |
 | `docs/` | [使用说明](docs/USAGE.md)、[需求与设计](docs/REQUIREMENTS.md)、[排期与实现要点](docs/PLAN.md)、[服务端方案](docs/SERVER.md)、[界面示意](docs/design/) |
 | `AGENTS.md` | 给 AI 编码助手的协作约定 |

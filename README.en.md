@@ -57,12 +57,12 @@ Development and CI use Xcode 27. Swift package dependencies (GRDB, SwiftSoup, md
 
 ```bash
 git clone https://github.com/leorxx11/Tonari.git
-open Tonari/native/Tonari.xcodeproj
+open Tonari/ios/Tonari.xcodeproj
 ```
 
 In Xcode, select the Tonari target → Signing & Capabilities, switch Team to your own, change the Bundle Identifier to one of yours (for example `com.example.tonari`), then run on your device.
 
-Baidu Netdisk needs keys of a Baidu Netdisk open platform app: create one on the [Baidu Netdisk open platform](https://pan.baidu.com/union) and put its AppKey and SecretKey in `native/Config/Secrets.xcconfig` (ignored by git):
+Baidu Netdisk needs keys of a Baidu Netdisk open platform app: create one on the [Baidu Netdisk open platform](https://pan.baidu.com/union) and put its AppKey and SecretKey in `shared/Config/Secrets.xcconfig` (ignored by git):
 
 ```
 BAIDU_APP_KEY = your AppKey
@@ -74,11 +74,11 @@ The app builds without them; signing in to Baidu Netdisk then reports that the k
 Tests and an unsigned Release build from the command line:
 
 ```bash
-cd native/TonariCore && swift test
+cd shared/TonariCore && swift test
 ```
 
 ```bash
-cd native && xcodebuild -project Tonari.xcodeproj -scheme Tonari -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
+cd ios && xcodebuild -project Tonari.xcodeproj -scheme Tonari -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
 ```
 
 ## Usage
@@ -89,9 +89,11 @@ Which folder to import, how subtitles are matched, and what to know about backup
 
 | Path | Contents |
 |---|---|
-| `native/Tonari/` | The app (SwiftUI) |
-| `native/TonariCore/` | Logic-only Swift package: database, import, DLsite, FANZA, 115, Baidu Netdisk, WebDAV, subtitles, translation, backup; `swift test` runs on macOS |
-| `native/Packages/MDK/` | mdk-sdk binary and its Swift wrapper |
+| `ios/Tonari/` | The app (SwiftUI) |
+| `shared/App/` | Playback, import and metadata state shared by iOS and Mac |
+| `mac/` | Native Mac app (in development) |
+| `shared/TonariCore/` | Logic-only Swift package: database, import, DLsite, FANZA, 115, Baidu Netdisk, WebDAV, subtitles, translation, backup; `swift test` runs on macOS |
+| `shared/Packages/MDK/` | mdk-sdk binary and its Swift wrapper |
 | `server/` | Go server that looks up and parses DLsite and FANZA, see the [server design](docs/SERVER.md) (in Chinese) |
 | `docs/` | [Usage guide](docs/USAGE.en.md); [spec](docs/REQUIREMENTS.md), [plan and implementation notes](docs/PLAN.md), [server design](docs/SERVER.md), [UI mockups](docs/design/) (in Chinese) |
 | `AGENTS.md` | Working agreement for AI coding agents |
