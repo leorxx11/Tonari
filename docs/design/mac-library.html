@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mac 版：首页、作品网格、详情、播放条与歌词</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+<style>
+:root{--seal:#e04b40;--seal-ink:#f7e9c8;
+--page:#ececeb;--ink:#1a1a19;--ink2:#5f5e5a;--ink3:#8a8983;--note:#fff;--line:rgba(0,0,0,.1);
+--win:#fff;--side:#f1f1f2;--text:#1d1d1f;--sub:#7c7c81;--sep:rgba(0,0,0,.1);--fill:rgba(0,0,0,.06);--fill2:rgba(0,0,0,.1);--glass:rgba(250,250,251,.86);--edge:rgba(0,0,0,.14);--btn:#1d1d1f;--btnt:#fff}
+:root.dark{--page:#111;--ink:#f1efe8;--ink2:#b4b2a9;--ink3:#8a8983;--note:#1d1d1d;--line:rgba(255,255,255,.12);
+--win:#1f1f1f;--side:#262729;--text:#ececee;--sub:#98989d;--sep:rgba(255,255,255,.1);--fill:rgba(255,255,255,.08);--fill2:rgba(255,255,255,.14);--glass:rgba(56,56,59,.86);--edge:rgba(255,255,255,.16);--btn:#f2f2f4;--btnt:#1d1d1f}
+*{box-sizing:border-box}
+body{margin:0;padding:28px 20px 60px;background:var(--page);color:var(--ink);font:13px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans",sans-serif}
+main{max-width:1100px;margin:0 auto}
+h1{font-size:22px;margin:0 0 6px}
+h2{font-size:17px;margin:48px 0 4px}
+.lead{font-size:14px;line-height:1.7;color:var(--ink2);margin:0 0 14px;max-width:720px}
+.lead b{color:var(--ink)}
+.theme{position:fixed;right:20px;top:20px;z-index:9;border:1px solid var(--line);background:var(--note);color:var(--ink);border-radius:16px;padding:7px 14px;font:inherit;cursor:pointer}
+.scroll{overflow-x:auto;padding:4px 30px 50px;margin:0 -30px -20px}
+/* window */
+.win{position:relative;width:1100px;height:720px;border-radius:12px;background:var(--win);color:var(--text);overflow:hidden;box-shadow:0 0 0 1px var(--edge),0 18px 44px rgba(0,0,0,.26);display:flex}
+.side{width:210px;flex:none;background:var(--side);border-right:1px solid var(--sep);padding:52px 10px 10px;position:relative;display:flex;flex-direction:column}
+.lights{position:absolute;left:18px;top:19px;display:flex;gap:9px}
+.lights i{width:14px;height:14px;border-radius:50%;background:#ec6a5e}.lights i:nth-child(2){background:#f4bf4f}.lights i:nth-child(3){background:#61c554}
+.toggle{position:absolute;right:10px;top:9px}
+.sh{font-size:11px;font-weight:600;color:var(--sub);margin:14px 4px 6px}
+.it{display:flex;align-items:center;gap:8px;height:31px;padding:0 10px;border-radius:8px;font-weight:500}
+.it i{font-size:18px;color:var(--sub);width:19px}
+.it.on{background:var(--fill2)}.it.on i{color:var(--text)}
+.task{margin-top:auto;display:flex;gap:9px;align-items:center;padding:8px 6px 4px;border-top:1px solid var(--sep)}
+.task b{font-weight:500;display:block}.task span{color:var(--sub);font-size:11px}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--fill2);border-top-color:var(--sub);flex:none}
+.main{flex:1;min-width:0;position:relative;display:flex;flex-direction:column}
+.bar{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px 0 20px;border-bottom:1px solid var(--sep)}
+.bar .tt{font-size:15px;font-weight:600;flex:1;white-space:nowrap}
+.cap{display:inline-flex;align-items:center;height:32px;border-radius:16px;background:var(--fill);box-shadow:inset 0 0 0 .5px var(--edge);padding:0 4px}
+.cap i{font-size:18px;width:32px;text-align:center}
+.cap i.off{opacity:.3}
+.cap i.sel{background:var(--fill2);border-radius:12px;height:24px;line-height:24px}
+.body{flex:1;overflow:hidden;position:relative;padding:20px 24px}
+/* covers */
+.cv{border-radius:8px;aspect-ratio:4/3;position:relative;overflow:hidden;background:var(--c)}
+.cv:before{content:"";position:absolute;width:62%;aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.16);right:-12%;top:-18%}
+.cv:after{content:"";position:absolute;width:90%;aspect-ratio:1;border-radius:50%;background:rgba(0,0,0,.1);left:-30%;bottom:-62%}
+.h{font-size:17px;font-weight:700;margin:0 0 12px;display:flex;align-items:center;gap:4px}
+.h i{font-size:15px;color:var(--sub)}
+.row{display:flex;gap:16px;margin-bottom:26px}
+.tile{width:168px;flex:none;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px 18px}
+.grid .tile{width:auto}
+.tile b,.tile span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile b{font-weight:500;margin-top:8px}.tile span{color:var(--sub)}
+.play{position:absolute;left:8px;bottom:8px;z-index:1;width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#e04b40,#a3221d);color:var(--seal-ink);display:flex;align-items:center;justify-content:center;font-size:16px}
+.heart{position:absolute;right:7px;bottom:7px;z-index:1;color:#fff;background:rgba(0,0,0,.45);border-radius:9px;font-size:11px;padding:3px 6px;line-height:1}
+/* home */
+.hero{display:flex;gap:22px;align-items:center;margin-bottom:28px}
+.hero .cv{width:300px;flex:none;border-radius:12px}
+.hero small{font-size:12px;color:var(--sub)}
+.hero strong{display:block;font-size:22px;line-height:1.3;margin:4px 0 6px}
+.hero p{margin:0 0 16px;color:var(--sub)}
+.pill{display:inline-flex;align-items:center;gap:6px;height:32px;border-radius:16px;padding:0 16px;background:var(--fill);font-weight:500;white-space:nowrap}
+.pill i{font-size:16px}
+.pill.seal{background:linear-gradient(135deg,#e04b40,#a3221d);color:var(--seal-ink)}
+.pill.solid{background:var(--btn);color:var(--btnt)}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+/* player */
+.np{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:760px;max-width:calc(100% - 40px);height:58px;border-radius:29px;background:var(--glass);backdrop-filter:blur(24px) saturate(1.6);box-shadow:0 0 0 .5px var(--edge),0 8px 28px rgba(0,0,0,.22);display:flex;align-items:center;gap:14px;padding:0 18px;z-index:3}
+.ctl{display:flex;align-items:center;gap:12px;font-size:19px}
+.ctl .p{font-size:27px}.ctl .s{font-size:16px;color:var(--sub)}
+.now{flex:1;min-width:0;display:flex;align-items:center;gap:10px}
+.now .cv{width:52px;border-radius:6px;flex:none}
+.now div.m{flex:1;min-width:0}
+.now b,.now span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.now b{font-weight:600;font-size:12.5px}.now span{font-size:11.5px;color:var(--sub)}
+.pg{height:3px;border-radius:2px;background:var(--fill2);margin-top:4px}.pg i{display:block;height:100%;width:38%;border-radius:2px;background:var(--sub)}
+.x{display:flex;gap:12px;align-items:center;font-size:18px;color:var(--sub)}
+.x .on{color:var(--seal)}
+.vol{width:64px;height:3px;border-radius:2px;background:var(--fill2)}.vol i{display:block;width:60%;height:100%;border-radius:2px;background:var(--sub)}
+.np.narrow .vol,.np.narrow .s{display:none}
+/* detail */
+.dt{font-size:24px;font-weight:700;line-height:1.28;margin-bottom:8px}
+.va{font-size:15px;color:var(--seal)}
+.meta{color:var(--sub);margin:4px 0 18px}
+.ph{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}.ph b{font-size:17px}.ph span{color:var(--sub)}.ph .f{margin-left:auto;color:var(--text);font-weight:500}
+.tk{display:flex;align-items:center;height:36px;padding:0 10px;border-radius:7px;gap:12px}
+.tk:nth-child(odd){background:var(--fill)}
+.tk .n{width:20px;text-align:right;color:var(--sub);font-variant-numeric:tabular-nums}
+.tk .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tk .d,.tk i.q{color:var(--sub);font-variant-numeric:tabular-nums;font-size:12px}.tk i.q{font-size:15px}
+.tk.on .t{font-weight:600}.tk.on .n{color:var(--seal);font-size:16px}
+.chips{display:flex;gap:7px;flex-wrap:wrap}.chips span{background:var(--fill);border-radius:12px;padding:4px 11px;font-size:12px}
+.two .l{width:270px;flex:none}.two .l .cv{border-radius:10px;margin-bottom:14px}.two .l .dt{font-size:18px}.two .r{flex:1;min-width:0}
+.kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--sep)}.kv span{color:var(--sub)}
+.panel{width:310px;flex:none;border-left:1px solid var(--sep);background:var(--side);padding:20px 22px;overflow:hidden}
+.ly{font-size:21px;font-weight:700;line-height:1.35;margin:0 0 20px;opacity:.3}.ly.on{opacity:1}
+.q{display:flex;gap:10px;align-items:center;padding:6px 0}.q .cv{width:44px;border-radius:5px;flex:none}.q b,.q span{display:block}.q b{font-weight:500}.q span{color:var(--sub);font-size:12px}
+.opts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:20px}.opts div{height:32px;border-radius:16px;background:var(--fill);display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--sub);font-weight:600}.opts div.on{background:var(--fill2);color:var(--text)}
+/* detail, compact header */
+.ch{display:flex;gap:22px;margin-bottom:14px}
+.ch .cv{width:236px;flex:none;border-radius:10px;align-self:flex-start}
+.ch .inf{flex:1;min-width:0;display:flex;flex-direction:column}
+.ch .dt{font-size:18px;line-height:1.35;margin-bottom:6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ch .va{font-size:14px}.ch .meta{margin:2px 0 0}.ch .btns{margin-top:auto}
+.facts{width:212px;flex:none;border-left:1px solid var(--sep);padding-left:20px}
+.facts .kv{border:0;padding:0;height:29.5px;align-items:center}
+.line{display:flex;gap:16px;flex-wrap:wrap;color:var(--sub);margin:-2px 0 12px}.line b{color:var(--text);font-weight:500}
+.chips.gap{margin-bottom:20px}
+.sec{margin-top:26px}
+.cred{display:flex;gap:44px}.cred span{display:block;color:var(--sub);margin-bottom:2px}
+.txt{font-size:14px;line-height:1.85}
+.files{display:flex;height:40px;align-items:center;padding:0 10px;border-top:1px solid var(--sep);margin-top:6px}.files span{margin-left:auto;color:var(--sub)}
+.ar{position:absolute;z-index:1;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.42);color:#fff;display:flex;align-items:center;justify-content:center;font-size:16px}.ar.l{left:7px}.ar.r{right:7px}
+.cv .ar{opacity:0;transition:opacity .15s}.cv:hover .ar{opacity:1}
+.dots{position:absolute;z-index:1;left:0;right:0;bottom:8px;display:flex;gap:5px;justify-content:center}.dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.45)}.dots i:first-child{background:#fff}
+.view{position:absolute;inset:0;z-index:6;background:rgba(14,14,15,.94);color:#fff;display:flex;align-items:center;justify-content:center}
+.view .cv{width:820px;border-radius:6px}.view .ar{width:40px;height:40px;font-size:22px;background:rgba(255,255,255,.14)}.view .ar.l{left:44px}.view .ar.r{right:44px}
+.view .cl{position:absolute;right:18px;top:14px;font-size:20px}.view .ct{position:absolute;bottom:18px;color:rgba(255,255,255,.65)}
+/* menu, drop, sheet */
+.menu{position:absolute;z-index:4;width:196px;border-radius:12px;padding:6px;background:var(--glass);backdrop-filter:blur(30px);box-shadow:0 0 0 .5px var(--edge),0 12px 34px rgba(0,0,0,.3)}
+.menu div{display:flex;gap:9px;align-items:center;height:26px;padding:0 9px;border-radius:7px}.menu div i{font-size:16px;color:var(--sub)}.menu hr{border:0;border-top:1px solid var(--sep);margin:5px 9px}
+.menu .hv{background:var(--seal);color:#fff}.menu .hv i{color:#fff}
+.drop{position:absolute;inset:12px;border-radius:14px;border:2px dashed var(--seal);background:color-mix(in srgb,var(--win) 86%,transparent);z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:17px;font-weight:600}
+.drop i{font-size:44px;color:var(--seal)}
+.empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--sub);padding-bottom:50px}.empty i{font-size:46px}.empty b{font-size:19px;color:var(--text)}.empty .pill{margin-top:10px;color:var(--seal-ink)}
+.set{width:560px;height:300px;display:block}.set .tabs{height:78px;display:flex;justify-content:center;gap:6px;align-items:flex-end;padding-bottom:8px;border-bottom:1px solid var(--sep);background:var(--side)}
+.set .tabs div{width:70px;height:48px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:var(--sub)}.set .tabs i{font-size:21px}.set .tabs .on{background:var(--fill2);color:var(--seal)}
+.form{margin:26px 30px 16px;background:var(--fill);border-radius:10px;padding:0 14px}.form div{display:flex;justify-content:space-between;height:42px;align-items:center}.form div+div{border-top:1px solid var(--sep)}.form span{color:var(--sub)}
+.right{display:flex;justify-content:flex-end;margin:0 30px}
+</style>
+</head>
+<body>
+<button class="theme" onclick="document.documentElement.classList.toggle('dark')">浅色 / 深色</button>
+<main>
+<h1>Mac 版 M1 界面</h1>
+<p class="lead">2026-12-27 定稿。窗口按 1100 × 720 的实际尺寸画，封面是占位图，作品名和人名是编的。</p>
+<div id="out"></div>
+</main>
+<script>
+const G=['#c9a7a0,#7d5a60','#8fa3b8,#46566e','#b9b08f,#6f6547','#a393b5,#584a70','#94b0a2,#46665a','#c7a37f,#7a5236','#9aa0a8,#4d525b','#b48d9b,#673f52'].map(g=>`linear-gradient(150deg,${g})`)
+const W=[['雨夜，伞下的悄悄话','白井ゆき'],['图书馆闭馆以后','水瀬あおい'],['山间旅馆的掏耳时光','小鳥遊りん'],['邻居姐姐的晚安电话','白井ゆき、朝比奈もも'],['海边小屋与风铃','藤咲ひより'],['咖啡店打烊后的陪伴','朝比奈もも'],['初雪那天的火车','水瀬あおい'],['猫耳店员的洗发服务','小鳥遊りん'],['星空下的露营夜话','藤咲ひより'],['周末赖床的理由','白井ゆき'],['夏日祭的归途','朝比奈もも'],['深夜电台只有你在听','水瀬あおい']]
+const T=['在站台遇见你','共撑一把伞','左耳 · 雨声与低语','右耳 · 雨声与低语','热毛巾和掏耳','吹头发','晚安之前','陪你入睡（长时间）'],D=['4:12','9:38','18:05','17:51','22:40','8:16','12:27','41:03']
+const ic=n=>`<i class="ti ti-${n}"></i>`,cv=(k,x='')=>`<div class="cv" style="--c:${G[k%G.length]}">${x}</div>`
+const tile=(k,hov)=>`<div class="tile">${cv(k,hov?`<div class="play">${ic('player-play-filled')}</div>`:k%5==1?`<div class="heart">${ic('heart-filled')}</div>`:'')}<b>${W[k][0]}</b><span>${W[k][1]}</span></div>`
+const it=(i,t,on)=>`<div class="it ${t==on?'on':''}">${ic(i)}${t}</div>`
+const side=(on,task,empty)=>`<div class="side"><div class="lights"><i></i><i></i><i></i></div><div class="cap toggle">${ic('layout-sidebar')}</div>
+${it('home','首页',on)}<div class="sh">资料库</div>${it('headphones','DLsite',on)}${it('heart','收藏',on)}${it('microphone-2','声优',on)}${it('history','播放历史',on)}
+${empty?'':`<div class="sh">分组</div>${it('stack-2','睡前',on)}${it('stack-2','通勤',on)}`}${task?`<div class="task"><div class="spin"></div><div><b>补全资料 3/12</b><span>RJ01234567</span></div></div>`:''}</div>`
+const now=`<div class="now">${cv(0)}<div class="m"><b>左耳 · 雨声与低语</b><span>雨夜，伞下的悄悄话</span><div class="pg"><i></i></div></div></div>`
+const ctl=`<div class="ctl"><span class="s">${ic('arrows-shuffle')}</span>${ic('player-track-prev-filled')}<span class="p">${ic('player-pause-filled')}</span>${ic('player-track-next-filled')}<span class="s">${ic('repeat')}</span></div>`
+const ext=on=>`<div class="x"><span class="${on=='ly'?'on':''}">${ic('quote')}</span><span class="${on=='q'?'on':''}">${ic('list')}</span>${ic('moon')}${ic('device-airpods')}<div class="vol"><i></i></div></div>`
+const np=(on,n)=>`<div class="np ${n?'narrow':''}">${ctl}${now}${ext(on)}</div>`
+const bar=(t,r='',back)=>`<div class="bar">${back?`<div class="cap">${ic('chevron-left')}${ic('chevron-right off')}</div>`:''}<div class="tt">${t}</div>${r}</div>`
+const libBtns=`<div class="cap">${ic('dice-3')}</div><div class="cap">${ic('layout-grid sel')}${ic('list')}</div><div class="cap">${ic('arrows-sort')}</div><div class="cap">${ic('plus')}</div>`
+const dBtns=`<div class="cap">${ic('dots')}</div>`
+const win=(s,m,p='')=>`<div class="scroll"><div class="win">${s}<div class="main">${m}</div>${p}</div></div>`
+const sec=(h,l)=>`<h2>${h}</h2><p class="lead">${l}</p>`
+const grid=`<div class="grid">${W.map((_,k)=>tile(k,k==4)).join('')}</div>`
+const tracks=n=>T.slice(0,n).map((t,i)=>`<div class="tk ${i==2?'on':''}"><span class="n">${i==2?ic('volume'):i+1}</span><span class="t">${t}</span>${i<7?`<i class="ti ti-quote q"></i>`:''}<span class="d">${D[i]}</span></div>`).join('')
+const ph=`<div class="ph"><b>曲目</b><span>8 首</span><span class="f">本篇 · WAV ${ic('chevron-down')}</span></div>`
+const pbtn=`<div class="btns"><span class="pill solid">${ic('player-play-filled')}继续播放</span><span class="pill">${ic('arrows-shuffle')}</span><span class="pill">${ic('heart')}</span></div>`
+const chips=`<div class="chips">${['治愈','耳语','掏耳','双声道','雨声','青梅竹马','哄睡'].map(x=>`<span>${x}</span>`).join('')}</div>`
+const LT='雨夜，伞下的悄悄话 ～在末班车前的站台，听她在耳边慢慢说完今天的事～'
+const F=[['评分','4.82 (312)'],['销量','3,204'],['排名','7 日第 18 名'],['价格','1,320 JPY'],['文件','1.8 GB · WAV'],['年龄','全年龄']]
+const facts=n=>F.slice(0,n).map(f=>`<div class="kv"><span>${f[0]}</span>${f[1]}</div>`).join('')
+const dots=`<div class="dots"><i></i><i></i><i></i><i></i></div>`,arrows=`<div class="ar l">${ic('chevron-left')}</div><div class="ar r">${ic('chevron-right')}</div>`
+const compact=`<div class="ch">${cv(0,arrows+dots)}<div class="inf"><div class="dt">${LT}</div><div class="va">白井ゆき、朝比奈もも</div><div class="meta">月见工坊 · 2026年11月8日 · 日文、简体中文</div>${pbtn}</div><div class="facts">${facts(6)}</div></div>${chips.replace('chips','chips gap')}`
+const compactNarrow=`<div class="ch" style="gap:18px">${cv(0,dots).replace('style="','style="width:190px;')}<div class="inf"><div class="dt" style="font-size:16px">${LT}</div><div class="va">白井ゆき、朝比奈もも</div><div class="meta" style="margin-bottom:10px">月见工坊 · 2026年11月8日</div>${pbtn}</div></div><div class="line">${F.slice(0,4).map(f=>`<span>${f[0]} <b>${f[1]}</b></span>`).join('')}</div>${chips.replace('chips','chips gap')}`
+const rest=(from)=>`${T.map((x,i)=>`<div class="tk" style="background:${i%2?'none':'var(--fill)'}"><span class="n">${i+1}</span><span class="t">${x}</span>${i<7?`<i class="ti ti-quote q"></i>`:''}<span class="d">${D[i]}</span></div>`).slice(from).join('')}<div class="files">全部文件<span>26 项 ${ic('chevron-right')}</span></div>
+<div class="sec"><div class="h">简介</div><div class="txt">下雨的夜晚，末班车前的站台。没有带伞的你，遇见了同样在等车的她。她把伞往你这边斜了一点，说起今天发生的事，声音越来越轻，也越来越近。<br>全篇双声道录制，建议戴上耳机收听。雨声贯穿始终，后半段没有台词，可以听着入睡。</div></div>
+<div class="sec"><div class="h">制作</div><div class="cred"><div><span>剧本</span>月见</div><div><span>插画</span>千早</div><div><span>音乐</span>夜雨音</div></div></div>`
+const lyrics=['伞往你那边斜一点吧','不然肩膀要淋湿了','……听得见吗？','雨声好像把别的都盖住了','那我再靠近一点说','今天辛苦了','回去给你热一杯牛奶']
+out.innerHTML=
+sec('1. 首页','和现在的 Apple Music 一样，播放条是浮在底部的一条玻璃。标题栏留给页面自己的按钮。侧边栏只列 M1 能用的页面，发现、网盘、视频等到做好那一段再出现。')+
+win(side('首页'),bar('首页')+`<div class="body"><div class="hero">${cv(0)}<div><small>继续收听</small><strong>雨夜，伞下的悄悄话</strong><p>第 3 首 · 剩 11 分钟</p><div class="btns"><span class="pill seal">${ic('player-play-filled')}播放</span><span class="pill">${ic('arrows-shuffle')}随机一部</span><span class="pill">${ic('tag')}按标签挑</span></div></div></div><div class="h">最近播放${ic('chevron-right')}</div><div class="row">${[1,2,3,4,5].map(k=>tile(k)).join('')}</div><div class="h">还没听过${ic('chevron-right')}</div><div class="row">${[6,7,8,9,10].map(k=>tile(k)).join('')}</div></div>`+np())+
+sec('2. 作品网格','单击进详情，鼠标停在封面上出现播放钮（见第二行第一个），右键出菜单。')+
+win(side('DLsite'),bar('DLsite',libBtns)+`<div class="body">${grid}<div class="menu" style="left:330px;top:96px"><div class="hv">${ic('player-play')}播放</div><div>${ic('heart')}添加收藏</div><div>${ic('folder-plus')}加入分组…</div><hr><div>${ic('refresh')}重新扫描</div><div>${ic('folder')}在访达中显示</div><hr><div>${ic('trash')}移除作品</div></div></div>`+np())+
+sec('3. 详情页','封面、标题、评分和销量并排，标签在下面一行；8 首曲目一屏放得下。作品图片和手机一样并在封面里：触控板左右滑切换；箭头平时不显示，鼠标移到封面上才出现。')+
+win(side('DLsite'),bar('RJ01234567',dBtns,1)+`<div class="body">${compact}${ph}${tracks(8)}</div>`+np())+
+sec('3b. 详情页往下滚','曲目、简介、制作都占满宽度，标题栏换成作品名。')+
+win(side('DLsite'),bar('雨夜，伞下的悄悄话',dBtns,1)+`<div class="body" style="padding-top:0">${rest(2)}</div>`+np())+
+sec('4. 点封面看大图','铺满窗口，←  → 切换，Esc 或点空白处关闭。')+
+`<div class="scroll"><div class="win">${side('DLsite')}<div class="main"></div><div class="view">${cv(3)}<div class="ar l">${ic('chevron-left')}</div><div class="ar r">${ic('chevron-right')}</div><div class="cl">${ic('x')}</div><div class="ct">2 / 4</div></div></div></div>`+
+sec('5. 歌词从右侧展开','点播放条上的引号打开，点一句跳到那一句。详情页变窄时，右边的信息收成一行。')+
+win(side('DLsite'),bar('RJ01234567',dBtns,1)+`<div class="body">${compactNarrow}${ph}${tracks(8)}</div>`+np('ly',1),`<div class="panel" style="padding-top:70px">${lyrics.map((t,i)=>`<p class="ly ${i==2?'on':''}">${t}</p>`).join('')}</div>`)+
+sec('6. 播放队列，同一个位置','和歌词二选一。上面一排是随机、循环、睡眠定时、倍速。')+
+win(side('DLsite'),bar('DLsite',libBtns)+`<div class="body"><div class="grid" style="grid-template-columns:repeat(3,1fr)">${W.slice(0,9).map((_,k)=>tile(k)).join('')}</div></div>`+np('q',1),`<div class="panel"><div class="opts"><div>${ic('arrows-shuffle')}</div><div class="on">${ic('repeat')}</div><div>${ic('moon')}</div><div>1x</div></div><div class="h" style="margin-bottom:6px">继续播放</div>${T.slice(3).map((t,i)=>`<div class="q">${cv(0)}<div><b>${t}</b><span>${D[i+3]}</span></div></div>`).join('')}</div>`)+
+sec('7. 把文件夹拖进窗口','拖到窗口任何位置都行，松手就开始。进度显示在侧边栏底部，不挡内容。右上角 ＋ 也能选文件夹。')+
+win(side('DLsite',1),bar('DLsite',libBtns)+`<div class="body">${grid}</div><div class="drop">${ic('folder-down')}导入到 DLsite</div>`)+
+sec('8. 空的资料库','')+
+win(side('DLsite',0,1),bar('DLsite',libBtns)+`<div class="body"><div class="empty">${ic('headphones')}<b>还没有作品</b>把名字含 RJ 编号的文件夹拖进来<span class="pill seal">选择文件夹…</span></div></div>`)+
+sec('9. 设置窗口（⌘,）','M1 只有这三页，网盘、翻译等跟着后面各段加。')+
+`<div class="scroll"><div class="win set"><div class="lights"><i></i><i></i><i></i></div><div class="tabs"><div>${ic('settings')}通用</div><div>${ic('player-play')}播放</div><div class="on">${ic('server-2')}服务器</div></div><div class="form"><div>地址<span>https://example.com</span></div><div>Token<span>已保存</span></div></div><div class="right"><span class="pill solid">保存</span></div></div></div>`
+if(matchMedia('(prefers-color-scheme:dark)').matches)document.documentElement.classList.add('dark')
+</script>
+</body></html>
