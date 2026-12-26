@@ -1,14 +1,13 @@
 import SwiftUI
 import TonariCore
-import UIKit
 
 struct DiagnosticLogView: View {
-    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
     private let log = DiagnosticLog.shared
     @State private var active = false
     @State private var session = ""
-    @State private var content = ""
     @State private var exportURL: URL?
+    @State private var size = 0
     @State private var reports: [CrashReports.Report] = []
 
     var body: some View {
@@ -57,36 +56,30 @@ struct DiagnosticLogView: View {
             }
 
             Section {
-                row("复制日志", "doc.on.doc") {
-                    UIPasteboard.general.string = content
-                    model.notices.show("日志已复制")
-                }
-                .disabled(content.isEmpty)
                 if let exportURL {
                     ShareLink(item: exportURL, subject: Text("诊断日志")) {
-                        Label("导出 txt", systemImage: "square.and.arrow.up")
+                        LabeledContent {
+                            Text(Formatting.bytes(size))
+                        } label: {
+                            Label("导出 txt", systemImage: "square.and.arrow.up")
+                        }
                     }
                 } else {
                     Label("导出 txt", systemImage: "square.and.arrow.up").foregroundStyle(.secondary)
                 }
-                row("刷新", "arrow.clockwise") { refresh() }
                 row("清空", "trash") {
                     log.clear()
                     refresh()
                 }
-                .disabled(content.isEmpty)
-            }
-
-            Section {
-                Text(content.isEmpty ? "暂无日志" : content)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(content.isEmpty ? .secondary : .primary)
-                    .textSelection(.enabled)
+                .disabled(exportURL == nil)
             }
         }
         .navigationTitle("诊断日志")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear(perform: refresh)
+        .onChange(of: scenePhase) {
+            if scenePhase == .active { refresh() }
+        }
     }
 
     private func row(_ title: String, _ icon: String, subtitle: String? = nil, action: @escaping () -> Void) -> some View {
@@ -107,8 +100,8 @@ struct DiagnosticLogView: View {
     private func refresh() {
         active = log.enabled
         session = log.session
-        content = log.read()
         exportURL = try? log.exportTxt()
+        size = (try? exportURL?.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         reports = try! CrashReports.shared.all()
     }
 }
