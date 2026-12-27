@@ -113,6 +113,9 @@ final class VideoController: SleepTarget {
             return
         }
         saveProgress()
+        // The next video takes a while to open; the last one's picture and
+        // sound would stay until then.
+        releaseEngine()
         self.video = video
         self.origin = origin
         observeLibrary()
@@ -226,9 +229,9 @@ final class VideoController: SleepTarget {
         engine?.playbackRate = rate ?? self.rate
     }
 
-    var volume: Float {
-        get { engine?.volume ?? 1 }
-        set { engine?.volume = newValue }
+    /// Kept here, since a new engine starts at full volume.
+    @ObservationIgnored var volume: Float = 1 {
+        didSet { engine?.volume = volume }
     }
 
     /// Ends the video session: progress saved, engine and mini player gone.
@@ -258,6 +261,7 @@ final class VideoController: SleepTarget {
 
     private func load(from startMs: Int, andPlay: Bool) {
         loadTask?.cancel()
+        pausedByUser = !andPlay
         isLoading = true
         isBuffering = false
         bufferedMs = 0
@@ -274,10 +278,12 @@ final class VideoController: SleepTarget {
                 let engine = readyEngine(system: recording != nil)
                 if let recording { (engine as! SystemVideoPlayer).recording = recording }
                 renderer?.isRunning = true
+                renderer?.showsFrames = false
                 engine.setHTTPHeaders(headers)
                 let opened = await engine.open(url, from: Int64(startMs))
                 try Task.checkCancellation()
                 guard opened else { throw VideoError.cannotOpen }
+                renderer?.showsFrames = true
                 durationMs = Int(engine.durationMs)
                 videoSize = engine.pictureSize
                 engine.playbackRate = temporaryRate ?? rate
@@ -286,10 +292,8 @@ final class VideoController: SleepTarget {
                 DiagnosticLog.shared.write("video", "loaded", [
                     "startMs": startMs, "durationMs": durationMs, "transcode": transcode,
                 ].merging(engine.formats) { $1 })
-                if andPlay {
-                    pausedByUser = false
-                    engine.state = .playing
-                }
+                // Paused meanwhile, by its button or by the other player starting.
+                if !pausedByUser { engine.state = .playing }
                 publishNowPlaying()
             } catch is CancellationError {
             } catch {
@@ -378,6 +382,7 @@ final class VideoController: SleepTarget {
                 self.statusChanged(status)
             }
         }
+        engine.volume = volume
         self.engine = engine
         return engine
     }

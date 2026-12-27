@@ -237,7 +237,7 @@ public struct PlaybackStore: Sendable {
                 UPDATE works SET last_played_at = ?
                 WHERE product_id IN (SELECT work_id FROM work_files WHERE file_path = ? AND file_kind = 'video')
                 """,
-            arguments: [date.unixSeconds, video.path]
+            arguments: [date.unixSeconds, video.workFilePath]
         )
     }
 

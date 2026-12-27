@@ -184,6 +184,26 @@ struct PlaybackStoreTests {
         #expect(shown.map(\.workId) == ["SSIS-001", "SSIS-002", "SSIS-002", "RJ01000009", nil, nil])
     }
 
+    /// Browsing 115 gives a file its id for a path, a work keeps the pickcode.
+    @Test func aVideoBrowsedOn115IsShownAsTheWorkHoldingIt() throws {
+        let (database, store) = try database()
+        let entry = RemoteEntry(id: "359", path: "359", name: "jur-908.mkv", kind: .video, size: 3, pickcode: "vpc", sourceId: P115Client.sourceId)
+        let video = PlayableVideo(remote: entry, sourceName: "115 网盘")
+        try store.recordVideo(video, at: Fixtures.date)
+        var work = Fixtures.work("JUR-908")
+        work.sampleImageLocalPaths = ["images/JUR-908/smp1.jpg"]
+        try database.writer.write { db in
+            try work.insert(db)
+            try WorkFile(id: "JUR-908|jur-908.mkv", workId: "JUR-908", filePath: "vpc", relativePath: "jur-908.mkv", fileName: "jur-908.mkv",
+                         fileKind: "video", fileSizeBytes: 3, createdAt: .now, updatedAt: .now).insert(db)
+        }
+        let label = try #require(try database.reader.read { try VideoQueries.labels([video], $0) }[video.id])
+        #expect(label.workId == "JUR-908" && label.cover == "images/JUR-908/smp1.jpg")
+        #expect(try !database.reader.read { try HomeQueries.unplayed($0) }.map(\.productId).contains("JUR-908"))
+        try store.recordVideo(video, at: Fixtures.date)
+        #expect(try database.reader.read { try Work.fetchOne($0, key: "JUR-908")!.lastPlayedAt } == Fixtures.date)
+    }
+
     /// The lock screen suggests works with audio only; Shortcuts offers both.
     @Test func recentWorksCountVideosUnlessAudioOnly() throws {
         let (database, store) = try database()

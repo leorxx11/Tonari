@@ -162,13 +162,25 @@ public final class MDKPlayer: @unchecked Sendable {
     /// paused — a play request sent earlier is overwritten by that switch.
     /// The callback's position is not a reliable failure signal (a 403 still
     /// reports 0), so success is read from the media status instead.
+    /// It loads from the top and seeks from there: VideoToolbox decodes an
+    /// H.264 file with open GOPs only once it has had the IDR frame that
+    /// starts it. Begun midway, every frame but the key ones is an error, which
+    /// mdk ignores, and the sound runs on under a still picture.
+    /// The renderer must be drawing, as for any seek.
     public func open(_ url: String, from position: Int64 = 0) async -> Bool {
         state = .stopped
         await waitFor(.stopped)
         api!.pointee.setMedia(player, url)
-        await prepare(from: position)
+        // From 0 it would resolve on load, before any frame is decoded; from
+        // 1 ms it has to decode the first one.
+        await prepare(from: position > 0 ? 1 : 0)
         guard mediaStatus.contains(.loaded) else { return false }
         await waitFor(.paused)
+        if position > 0 {
+            await withCheckedContinuation { continuation in
+                seek(toMs: position) { _ in continuation.resume() }
+            }
+        }
         return true
     }
 
@@ -186,7 +198,7 @@ public final class MDKPlayer: @unchecked Sendable {
                 },
                 opaque: box
             )
-            api!.pointee.prepare(player, position, callback, MDK_SeekFlag_Default)
+            api!.pointee.prepare(player, position, callback, MDK_SeekFlag_FromStart)
         }
     }
 

@@ -84,7 +84,7 @@ public enum HomeQueries {
                 (product_id IN (SELECT work_id FROM tracks) OR product_id IN (SELECT work_id FROM work_files WHERE file_kind = 'video'))
                 AND product_id NOT IN (
                     SELECT work_id FROM work_files
-                    WHERE file_kind = 'video' AND file_path IN (SELECT path FROM play_history_entries WHERE kind = 'video')
+                    WHERE file_kind = 'video' AND file_path IN (SELECT COALESCE(pickcode, path) FROM play_history_entries WHERE kind = 'video')
                 )
                 """)
             .order(Column("local_imported_at"), Column("product_id"))

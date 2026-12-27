@@ -354,18 +354,18 @@ public struct VideoLabel: Sendable, Equatable {
 
 public enum VideoQueries {
     /// How each video is shown, by its id. A video belongs to the library
-    /// work holding a file at its path, as `recordVideo` matches it.
+    /// work holding its file, as `recordVideo` matches it.
     public static func labels(_ videos: [PlayableVideo], _ db: Database) throws -> [String: VideoLabel] {
         let items = Dictionary(uniqueKeysWithValues: try VideoItem.filter(keys: videos.map(\.id)).fetchAll(db).map { ($0.id, $0) })
         let isVideo = Column("file_kind") == FileKind.video.rawValue
-        let files = try WorkFile.filter(isVideo && videos.map(\.path).contains(Column("file_path"))).fetchAll(db)
+        let files = try WorkFile.filter(isVideo && videos.map(\.workFilePath).contains(Column("file_path"))).fetchAll(db)
         let works = try Work.filter(keys: Set(files.map(\.workId))).filter(Column("is_removed") == false).fetchAll(db)
         let worksById = Dictionary(uniqueKeysWithValues: works.map { ($0.productId, $0) })
         let workByPath = Dictionary(files.compactMap { file in worksById[file.workId].map { (file.filePath, $0) } }) { first, _ in first }
         let siblings = try String.fetchAll(db, WorkFile.filter(isVideo && worksById.keys.contains(Column("work_id"))).select(Column("work_id")))
         let videoCounts = Dictionary(siblings.map { ($0, 1) }, uniquingKeysWith: +)
         return Dictionary(videos.map { video in
-            let work = workByPath[video.path]
+            let work = workByPath[video.workFilePath]
             return (video.id, VideoLabel(video, item: items[video.id], work: work, isOnly: work.map { videoCounts[$0.productId] == 1 } ?? true))
         }) { first, _ in first }
     }

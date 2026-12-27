@@ -29,6 +29,10 @@ final class VideoRenderer: NSObject, MTKViewDelegate, MDKMetalTarget {
         didSet { view?.isPaused = !isRunning }
     }
 
+    /// Off while a video opens: its first frame is drawn on the way to the
+    /// place it resumes from, and would flash by.
+    var showsFrames = true
+
     /// mdk asks from inside `renderVideo()`, which runs in `draw(in:)` on
     /// the main thread.
     nonisolated var currentTexture: AnyObject? {
@@ -71,6 +75,7 @@ final class VideoRenderer: NSObject, MTKViewDelegate, MDKMetalTarget {
             }
             guard let drawable = view.currentDrawable else { return }
             engine.renderVideo()
+            guard showsFrames else { return }
             let buffer = queue.makeCommandBuffer()!
             buffer.present(drawable)
             buffer.commit()

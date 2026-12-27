@@ -56,7 +56,7 @@
 
 ## 4. 实现要点与踩过的坑
 
-- **视频**：mdk-sdk 0.38，C API + 自写 Swift 封装 `MDKPlayer`（官方 swift-mdk 编不过）。用外部渲染上下文（MTKView 提供 drawable，主线程调 `renderVideo`）；让 mdk 自管视图会点 / 像素混用，自管图层会每帧改 frame 卡死 Core Animation 被看门狗强杀。截图数据是 RGBA。
+- **视频**：mdk-sdk 0.38，C API + 自写 Swift 封装 `MDKPlayer`（官方 swift-mdk 编不过）。用外部渲染上下文（MTKView 提供 drawable，主线程调 `renderVideo`）；让 mdk 自管视图会点 / 像素混用，自管图层会每帧改 frame 卡死 Core Animation 被看门狗强杀。截图数据是 RGBA。续播要先从头打开、解出第一帧，再跳到上次位置：开放 GOP 的 H.264 从中间打开时，VideoToolbox 除关键帧外每帧都报 -12909，mdk 忽略错误，结果声音照走、画面不动（0.41 仍如此，HEVC 没有）。
 - **115**：`P115Client` actor 串行、请求间隔 ≥1.2s、手动跟随重定向合并 Cookie；子文件夹不列内容摘要、预览文件点开才下载，避免触发风控。音频直链按曲解析，过期前 2 分钟重取，播放中失败或过期卡住重取一次。
 - **播放**：单个 `AVPlayer` 逐首加载；Combine `.values` 会丢 KVO 变化导致加载卡死，改用缓冲的 `AsyncStream`。音视频互斥由 `NowPlaying` 协调。
 - **画中画字幕**：逐句绘制成帧送入 `AVSampleBufferDisplayLayer`；AVKit 创建控制器时就查询播放状态，要先备好状态。

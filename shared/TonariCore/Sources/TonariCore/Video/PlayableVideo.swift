@@ -24,6 +24,9 @@ public struct PlayableVideo: Sendable, Hashable, Identifiable {
     public let size: Int?
 
     public var title: String { PlaybackStore.fileTitle(fileName) }
+    /// What a work's file is kept under: the pickcode on 115, where a file
+    /// met while browsing has its file id for a path.
+    public var workFilePath: String { pickcode ?? path }
     public var isLocal: Bool { sourceKind == "local" }
     public var isP115: Bool { sourceKind == "p115" }
     public var isWebdav: Bool { sourceKind == "webdav" }
