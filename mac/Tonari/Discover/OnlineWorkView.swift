@@ -28,8 +28,6 @@ struct OnlineWorkView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     OwnedBanner(productId: productId)
                     header(work)
-                    if !isWide { FactLine(facts: WorkFact.dlsite(work)) }
-                    WorkTags(work: work)
                     if !samples.tracks.isEmpty || !samples.videos.isEmpty { sampleSection.padding(.top, 20) }
                     if let html = work.descriptionHtml { OnlineDescription(html: html) }
                     WorkCredits(work: work)
@@ -49,7 +47,7 @@ struct OnlineWorkView: View {
                 }
             }
         }
-        .onGeometryChange(for: Bool.self) { $0.size.width >= 720 } action: { isWide = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 900 } action: { isWide = $0 }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 60 } action: { titleHidden = $1 }
         .navigationTitle(titleHidden ? online.work?.title ?? productId : productId)
         .toolbar {
@@ -69,18 +67,17 @@ struct OnlineWorkView: View {
 
     private func header(_ work: Work) -> some View {
         let images = ([work.mainImageUrl].compactMap(\.self) + work.sampleImageUrls).compactMap(URL.init(string:))
-        return WorkHeader(facts: WorkFact.dlsite(work), isWide: isWide, minHeight: isWide ? 177 : 142) {
+        return WorkHeader(work: work, facts: WorkFact.dlsite(work), isWide: isWide) {
             CoverPager(images: images.map(GalleryImage.remote), seed: productId, index: $coverIndex) { index in
                 RemoteImage(url: images[index]) { $0.resizable().scaledToFit() } placeholder: { ProgressView().controlSize(.small) }
             }
-            .frame(width: isWide ? 236 : 190)
         } info: {
             WorkTitle(work: work, isWide: isWide)
             HStack(spacing: 10) {
                 WantedButton(work: work, kind: .solid)
                 SiteLink(site: .dlsite, url: DLsite.workURL(productId))
             }
-            .padding(.top, 14)
+            .padding(.top, 16)
         }
     }
 

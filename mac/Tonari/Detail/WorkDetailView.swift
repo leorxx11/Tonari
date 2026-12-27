@@ -1,8 +1,8 @@
 import SwiftUI
 import TonariCore
 
-/// A work's page: cover, title and numbers side by side, tags on a line of
-/// their own, then its tracks, description and credits at full width.
+/// A work's page: cover, title, numbers and tags side by side, then its
+/// tracks, description and credits at full width.
 struct WorkDetailView: View {
     let productId: String
 
@@ -33,8 +33,6 @@ struct WorkDetailView: View {
                 let work = snapshot.work
                 VStack(alignment: .leading, spacing: 0) {
                     header(work)
-                    if !isWide { FactLine(facts: WorkFact.dlsite(work)) }
-                    WorkTags(work: work)
                     trackSection(snapshot).padding(.top, 20)
                     WorkDescriptionSection(work: work, showsOriginal: showsOriginal)
                     WorkCredits(work: work)
@@ -43,7 +41,7 @@ struct WorkDetailView: View {
                 .padding(.vertical, 20)
             }
         }
-        .onGeometryChange(for: Bool.self) { $0.size.width >= 720 } action: { isWide = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 900 } action: { isWide = $0 }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 60 } action: { titleHidden = $1 }
         .navigationTitle(titleHidden ? snapshot?.work.displayTitle ?? productId : productId)
         .toolbar { toolbar }
@@ -80,21 +78,20 @@ struct WorkDetailView: View {
 
     private func header(_ work: Work) -> some View {
         let images = [work.mainImageLocalPath].compactMap(\.self) + work.sampleImageLocalPaths
-        return WorkHeader(facts: WorkFact.dlsite(work), isWide: isWide, minHeight: isWide ? 177 : 142) {
+        return WorkHeader(work: work, facts: WorkFact.dlsite(work), isWide: isWide) {
             CoverPager(images: images.map(GalleryImage.local), seed: work.productId, index: $coverIndex) {
                 LocalImage(path: images[$0], contentMode: .fit)
             }
-            .frame(width: isWide ? 236 : 190)
         } info: {
             WorkTitle(work: work, isWide: isWide, showsOriginal: showsOriginal)
-            playButtons(work).padding(.top, 14)
+            playButtons(work).padding(.top, 16)
         }
     }
 
     private func playButtons(_ work: Work) -> some View {
         let folder = folder
         let resumes = snapshot!.tracks.contains { $0.id == work.lastPlayedTrackId }
-        return HStack(spacing: 10) {
+        return FlowLayout(spacing: 10, lineSpacing: 8) {
             Button(resumes ? "继续播放" : "播放", systemImage: "play.fill") { player.playWork(productId, database: database) }
                 .buttonStyle(PillButtonStyle(kind: .solid))
                 .disabled(folder == nil)

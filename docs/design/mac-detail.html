@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mac 版：作品页头部</title>
+<style>
+:root{--seal:#e04b40;--page:#ececeb;--ink:#1a1a19;--ink2:#5f5e5a;--note:#fff;--line:rgba(0,0,0,.1);
+--win:#fff;--text:#1d1d1f;--sub:#7c7c81;--sep:rgba(0,0,0,.1);--fill:rgba(0,0,0,.06);--edge:rgba(0,0,0,.14);--btn:#1d1d1f;--btnt:#fff}
+:root.dark{--page:#111;--ink:#f1efe8;--ink2:#b4b2a9;--note:#1d1d1d;--line:rgba(255,255,255,.12);
+--win:#1f1f1f;--text:#ececee;--sub:#98989d;--sep:rgba(255,255,255,.12);--fill:rgba(255,255,255,.1);--edge:rgba(255,255,255,.16);--btn:#f2f2f4;--btnt:#1d1d1f}
+*{box-sizing:border-box}
+body{margin:0;padding:28px 20px 60px;background:var(--page);color:var(--ink);font:13px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans",sans-serif}
+main{max-width:1049px;margin:0 auto}
+h1{font-size:22px;margin:0 0 6px}
+h2{font-size:18px;margin:44px 0 4px}
+h3{font-size:13px;font-weight:500;color:var(--ink2);margin:22px 0 8px}
+.lead{font-size:14px;line-height:1.7;color:var(--ink2);margin:0;max-width:760px}
+.theme{position:fixed;right:20px;top:20px;z-index:9;border:1px solid var(--line);background:var(--note);color:var(--ink);border-radius:16px;padding:7px 14px;font:inherit;cursor:pointer}
+.win{width:1049px;border-radius:12px;background:var(--win);color:var(--text);overflow:hidden;box-shadow:0 0 0 1px var(--edge),0 12px 30px rgba(0,0,0,.22)}
+.bar{height:52px;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid var(--sep);font-size:15px;font-weight:600}
+.bar span{flex:1}
+.cap{display:inline-flex;align-items:center;height:32px;border-radius:16px;background:var(--fill);padding:0 4px}
+.cap svg{width:18px;height:18px;margin:0 6px}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.body{padding:20px 24px 10px}
+.cv{border-radius:10px;position:relative;overflow:hidden;flex:none;background:var(--c)}
+.cv:before{content:"";position:absolute;width:56%;aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.18);right:-8%;top:-20%}
+.cv:after{content:"";position:absolute;width:80%;aspect-ratio:1;border-radius:50%;background:rgba(0,0,0,.12);left:-26%;bottom:-70%}
+.dots{position:absolute;bottom:9px;left:0;right:0;display:flex;gap:5px;justify-content:center;z-index:1}
+.dots i{width:6px;height:6px;border-radius:50%;background:#fff;opacity:.45}.dots i:first-child{opacity:1}
+.head{display:flex;gap:26px;align-items:stretch}
+.info{flex:1;min-width:0;display:flex;flex-direction:column}
+.t{font-size:20px;font-weight:700;line-height:1.35;margin-top:-4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cast{color:var(--seal);font-size:14px;margin-top:7px}
+.cr{color:var(--sub);margin-top:4px}
+.btns{display:flex;gap:10px;margin-top:16px}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;border-radius:16px;padding:0 15px;background:var(--fill);font-weight:500;white-space:nowrap}
+.pill svg{width:16px;height:16px}.pill.solid{background:var(--btn);color:var(--btnt)}
+.facts{display:flex;border-top:1px solid var(--sep);margin-top:18px;padding-top:13px;gap:30px}
+.facts div{white-space:nowrap}
+.facts small{display:block;color:var(--sub);font-size:12px}
+.facts b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.tags{display:flex;flex-wrap:wrap;gap:7px;margin-top:15px}
+.tag{height:25px;line-height:25px;border-radius:13px;background:var(--fill);padding:0 11px;font-size:12px}
+.tr{display:flex;align-items:center;gap:12px;height:36px;padding:0 10px;border-bottom:1px solid var(--sep)}
+.tr em{font-style:normal;color:var(--sub);width:24px;text-align:center}.tr span{flex:1}.tr small{color:var(--sub);font-size:12px}
+.sec{font-size:17px;font-weight:700;margin:22px 0 6px}.sec small{font-size:13px;font-weight:400;color:var(--sub);margin-left:6px}
+.ban{position:relative;border-radius:16px;overflow:hidden;padding:24px;color:#f4f4f5;
+--text:#f4f4f5;--sub:rgba(255,255,255,.66);--sep:rgba(255,255,255,.2);--fill:rgba(255,255,255,.17);--btn:#f2f2f4;--btnt:#1d1d1f;--seal:#ff8d80}
+.ban .bg{position:absolute;inset:-60px;background:var(--c);filter:blur(40px) brightness(.5)}
+.ban .head{position:relative}
+.foot{margin-top:auto}
+</style>
+</head>
+<body>
+<button class="theme" onclick="document.documentElement.classList.toggle('dark')">深色 / 浅色</button>
+<main id="m"></main>
+<script>
+document.documentElement.classList.add('dark');
+const P={left:'M15 6l-6 6 6 6',right:'M9 6l6 6-6 6',dots:'M5 12h.01M12 12h.01M19 12h.01',play:'M8 5.5v13l10.5-6.5z',film:'M4 5h16v14H4zM8 5v14M16 5v14M4 12h16',shuffle:'M4 7h3.5l8 10H20M17.5 14.5L20 17l-2.5 2.5M4 17h3.5l2-2.5M13.5 9.5l2-2.5H20M17.5 4.5L20 7l-2.5 2.5',heart:'M12 19.5l-7-7a4.6 4.6 0 0 1 7-6 4.6 4.6 0 0 1 7 6z',down:'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M6 19.5h12'};
+const I=(n,x='')=>`<svg viewBox="0 0 24 24" aria-hidden="true" ${x}><path d="${P[n]}"/></svg>`;
+const pink='linear-gradient(135deg,#d9a3b5,#8c5a78 55%,#4a3a5c)',blue='linear-gradient(135deg,#a9c3d6,#5e7f9c 55%,#2f4159)';
+const D={c:pink,r:4/3,id:'RJ01234567',t:'作品标题放在这里，中文译名通常比较长，会占两到三行，这里用来看换行以后的样子',cast:'声优甲、声优乙',cr:'社团名 · 2026-02-04 · 中文（简体字）',
+ btn:['播放'],ic:['shuffle','heart','down'],f:[['评分','4.88 (64)'],['销量','1,398'],['价格','990 JPY'],['文件','4.93 GB · WAV、MP3'],['年龄','R18']],
+ g:['双耳','低语','舔耳','治愈','制服','学园','环境音','日常','长时间','系列：系列名放这里'],
+ rows:['第一首曲目','第二首曲目','第三首曲目'],h:'曲目',n:'8 首'};
+const S={...D,t:'比较短的作品标题',cast:'声优甲',f:[['销量','61'],['价格','198 JPY'],['文件','6.57 GB · WAV、MP3'],['年龄','R18']],g:['双耳','低语','治愈']};
+const F={...D,c:blue,r:1.49,id:'ABC-123',t:'视频作品的标题放在这里，一般也比较长，会占到两行或者三行的位置',cast:'女优甲、女优乙',cr:'片商名 · 系列名',
+ btn:['继续播放 · 1:02:33','样片'],ic:['heart'],f:[['评分','4.52 (31)'],['收藏','2,860'],['排名','周榜第 12 名'],['配信','2026/08/18'],['时长','150 分钟']],
+ g:['单体作品','高画质','独家','剧情','制服','4K'],rows:['ABC-123.mp4'],h:'视频',n:''};
+const cv=(d,w)=>`<div class="cv" style="--c:${d.c};width:${w}px;height:${Math.round(w/d.r)}px"><div class="dots">${'<i></i>'.repeat(4)}</div></div>`;
+const top_=d=>`<div class="t">${d.t}</div><div class="cast">${d.cast}</div><div class="cr">${d.cr}</div><div class="btns"><span class="pill solid">${I('play','style="fill:currentColor"')}${d.btn[0]}</span>${d.btn.slice(1).map(b=>`<span class="pill">${I('film')}${b}</span>`).join('')}${d.ic.map(i=>`<span class="pill">${I(i)}</span>`).join('')}</div>`;
+const facts=d=>`<div class="facts">${d.f.map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('')}</div>`;
+const tags=d=>`<div class="tags">${d.g.map(g=>`<span class="tag">${g}</span>`).join('')}</div>`;
+const list=d=>`<div class="sec">${d.h}<small>${d.n}</small></div>${d.rows.map((r,i)=>`<div class="tr"><em>${i+1}</em><span>${r}</span><small>12:34</small></div>`).join('')}`;
+const win=(d,b,w=1049)=>`<div class="win" style="width:${w}px"><div class="bar"><div class="cap">${I('left')}${I('right','style="opacity:.3"')}</div><span>${d.id}</span><div class="cap">${I('dots','style="stroke-width:3"')}</div></div><div class="body">${b}${list(d)}</div></div>`;
+const A=(d,w)=>`<div class="head">${cv(d,w)}<div class="info">${top_(d)}<div class="foot">${facts(d)}${tags(d)}</div></div></div>`;
+const N=(d,w)=>`<div class="head">${cv(d,w)}<div class="info">${top_(d)}</div></div>${facts(d)}${tags(d)}`;
+const B=(d,w)=>`<div class="ban"><div class="bg" style="--c:${d.c}"></div><div class="head">${cv(d,w)}<div class="info">${top_(d)}<div class="foot">${facts(d)}</div></div></div></div>${tags(d)}`;
+document.getElementById('m').innerHTML=`<h1>作品页头部</h1><p class="lead">三栏改成两栏：去掉最右边那一栏，评分、销量这些横着排到按钮下面。标题顶端和封面顶端对齐，所有文字共用一条左边线。</p>
+<h2>A 两栏，信息全放右边（已定，2026-12-28）</h2><p class="lead">标签也收进右边。标题对齐封面顶边，评分和标签对齐封面底边；内容多的时候往下长，曲目跟着下移。</p>
+<h3>DLsite，长标题、标签多</h3>${win(D,A(D,380))}<h3>DLsite，短标题、标签少</h3>${win(S,A(S,380))}<h3>FANZA</h3>${win(F,A(F,410))}
+<h3>窗口窄的时候：评分和标签移到封面下面</h3>${win(D,N(D,250),700)}
+<h2>B 封面做背景的横幅（做出来看过，不用）</h2><p class="lead">和首页的大图同一个样子，评分那一行贴着封面底边，标签留在横幅下面。</p>
+<h3>DLsite，长标题、标签多</h3>${win(D,B(D,350))}<h3>DLsite，短标题、标签少</h3>${win(S,B(S,350))}<h3>FANZA</h3>${win(F,B(F,385))}`;
+</script>
+</body>
+</html>

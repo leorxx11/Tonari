@@ -33,8 +33,6 @@ struct FanzaDetailView: View {
                 let work = snapshot.work
                 VStack(alignment: .leading, spacing: 0) {
                     header(snapshot)
-                    if !isWide { FactLine(facts: WorkFact.fanza(work)) }
-                    WorkTags(work: work)
                     videoSection(snapshot).padding(.top, 20)
                     FanzaCastSection(work: work)
                     FanzaInfoTable(work: work)
@@ -47,7 +45,7 @@ struct FanzaDetailView: View {
                 .padding(.vertical, 20)
             }
         }
-        .onGeometryChange(for: Bool.self) { $0.size.width >= 760 } action: { isWide = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 900 } action: { isWide = $0 }
         .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 60 } action: { titleHidden = $1 }
         .navigationTitle(titleHidden ? snapshot?.work.displayTitle ?? productId : productId)
         .toolbar { toolbar }
@@ -87,18 +85,17 @@ struct FanzaDetailView: View {
     private func header(_ snapshot: Snapshot) -> some View {
         let work = snapshot.work
         let images = work.sampleImageLocalPaths
-        return WorkHeader(facts: WorkFact.fanza(work), isWide: isWide) {
+        return WorkHeader(work: work, facts: WorkFact.fanza(work), isWide: isWide, coverShare: 0.41, maxCoverWidth: 480) {
             CoverPager(
                 images: images.map(GalleryImage.local), seed: productId,
                 ratio: FanzaGallery.frameRatio(images.first.flatMap(ThumbnailCache.shared.pixelSize)), index: $coverIndex
             ) {
                 LocalImage(path: images[$0])
             }
-            .frame(width: isWide ? 300 : 230)
         } info: {
             status(work)
             FanzaTitle(work: work, isWide: isWide, showsOriginal: showsOriginal)
-            playButtons(snapshot).padding(.top, 14)
+            playButtons(snapshot).padding(.top, 16)
         }
     }
 
@@ -119,7 +116,7 @@ struct FanzaDetailView: View {
     private func playButtons(_ snapshot: Snapshot) -> some View {
         let target = snapshot.videos.first { $0.id == snapshot.playTarget }
         let work = snapshot.work
-        return HStack(spacing: 10) {
+        return FlowLayout(spacing: 10, lineSpacing: 8) {
             Button(target?.resumeMs.map { "继续播放 · \(Formatting.trackTime(ms: $0))" } ?? "播放", systemImage: "play.fill") {
                 model.playVideo(target!.playable, with: video)
             }

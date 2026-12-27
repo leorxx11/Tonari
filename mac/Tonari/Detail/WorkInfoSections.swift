@@ -7,28 +7,43 @@ extension EnvironmentValues {
     @Entry var chipRoute: (WorkChip) -> Route = { .chip($0) }
 }
 
-/// Cover, title and numbers side by side, heading a work's page.
+/// The head of a work's page: the title starts level with the cover's top,
+/// the numbers and tags end level with its bottom. In a narrow window those
+/// go below both.
 struct WorkHeader<Cover: View, Info: View>: View {
+    let work: Work
     let facts: [WorkFact]
     let isWide: Bool
-    var minHeight: CGFloat?
+    /// Of the page's width, up to the limit.
+    var coverShare: CGFloat = 0.38
+    var maxCoverWidth: CGFloat = 440
     @ViewBuilder let cover: () -> Cover
     @ViewBuilder let info: () -> Info
 
     var body: some View {
-        HStack(alignment: .top, spacing: isWide ? 22 : 18) {
-            cover()
-            VStack(alignment: .leading, spacing: 0, content: info)
-                .buttonStyle(.plain)
-                // Centred beside the cover, which is taller than a short title needs.
-                .frame(maxWidth: .infinity, minHeight: minHeight, maxHeight: .infinity, alignment: .leading)
-            if isWide, !facts.isEmpty {
-                Divider()
-                FactColumn(facts: facts)
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .top, spacing: isWide ? 26 : 20) {
+                cover()
+                    .containerRelativeFrame(.horizontal) { width, _ in min((width - 48) * coverShare, maxCoverWidth) }
+                VStack(alignment: .leading, spacing: 0) {
+                    info().buttonStyle(.plain)
+                    if isWide {
+                        Spacer(minLength: 18)
+                        factsAndTags
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            if !isWide { factsAndTags }
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.bottom, 14)
+    }
+
+    private var factsAndTags: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            if !facts.isEmpty { FactRow(facts: facts) }
+            WorkTags(work: work)
+        }
     }
 }
 
@@ -43,7 +58,7 @@ struct WorkTitle: View {
 
     var body: some View {
         Text(showsOriginal ? work.title : work.displayTitle)
-            .font(.system(size: isWide ? 18 : 16, weight: .bold))
+            .font(.system(size: isWide ? 20 : 17, weight: .bold))
             .lineLimit(3)
             .textSelection(.enabled)
             .help(work.title)
@@ -264,45 +279,26 @@ struct WorkFact: Identifiable {
             ("排名", rank.map { "\($0.0)第 \($0.1) 名" }),
             ("配信", detail.map { Formatting.slashDate($0.deliveryStartAt, in: Fanza.timeZone) }),
             ("时长", detail.flatMap { $0.durationSeconds > 0 ? "\($0.durationSeconds / 60) 分钟" : nil }),
-            ("片商", work.circleName),
         ])
     }
 }
 
-/// The numbers beside the title in a wide window.
-struct FactColumn: View {
+/// The numbers in a row under a line, each below its label.
+private struct FactRow: View {
     let facts: [WorkFact]
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(facts) { fact in
-                HStack {
-                    Text(fact.label).foregroundStyle(.secondary)
-                    Spacer(minLength: 8)
-                    Text(fact.value).lineLimit(1)
-                }
-                .frame(height: 29.5)
-            }
-        }
-        .frame(width: 192)
-    }
-}
-
-/// The first of them on a line, in a narrow one.
-struct FactLine: View {
-    let facts: [WorkFact]
-
-    var body: some View {
-        if !facts.isEmpty {
-            FlowLayout(spacing: 16, lineSpacing: 4) {
-                ForEach(facts.prefix(4)) { fact in
-                    HStack(spacing: 4) {
-                        Text(fact.label).foregroundStyle(.secondary)
-                        Text(fact.value).fontWeight(.medium)
+        VStack(alignment: .leading, spacing: 13) {
+            Divider()
+            FlowLayout(spacing: 30, lineSpacing: 10) {
+                ForEach(facts) { fact in
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(fact.label).font(.system(size: 12)).foregroundStyle(.secondary)
+                        Text(fact.value).font(.system(size: 15, weight: .semibold)).monospacedDigit()
                     }
+                    .lineLimit(1)
                 }
             }
-            .padding(.bottom, 12)
         }
     }
 }

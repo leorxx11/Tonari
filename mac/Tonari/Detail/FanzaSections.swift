@@ -15,7 +15,7 @@ struct FanzaTitle: View {
     var body: some View {
         FanzaBadges(detail: work.fanzaDetail).padding(.bottom, work.fanzaDetail == nil ? 0 : 7)
         Text(showsOriginal ? work.title : work.displayTitle)
-            .font(.system(size: isWide ? 18 : 16, weight: .bold))
+            .font(.system(size: isWide ? 20 : 17, weight: .bold))
             .lineLimit(3)
             .textSelection(.enabled)
             .help(work.title)
