@@ -1,10 +1,19 @@
 import Observation
+import SwiftUI
 import TonariCore
 
 enum SidebarItem: Hashable {
     case home
     case works, favorites, voiceActors, history
+    case account(RemoteAccount)
+    /// A WebDAV server, by id.
+    case server(String)
     case collection(String)
+
+    /// The item of the cloud source a remote file belongs to.
+    static func source(_ sourceId: String) -> SidebarItem {
+        RemoteAccount.allCases.first { $0.sourceId == sourceId }.map(SidebarItem.account) ?? .server(sourceId)
+    }
 }
 
 /// What the main window shows around the pages: the sidebar's choice, the
@@ -18,8 +27,21 @@ final class MainWindow {
     var panel: Panel?
     var gallery: GallerySelection?
     var pickingFolder = false
+    var serverForm: WebdavForm?
 
     func toggle(_ panel: Panel) {
         self.panel = self.panel == panel ? nil : panel
+    }
+
+    /// The pages down to where a cloud source was left, its root aside.
+    func lastPath(under root: RemoteEntry) -> NavigationPath {
+        NavigationPath(Array(BrowseLocation.routes(root).dropFirst()))
+    }
+
+    /// Shows a folder of a cloud source, with the folders above it to go
+    /// back through.
+    func openFolder(_ stack: [RemoteEntry], in model: AppModel) {
+        model.libraryPath = NavigationPath(stack.indices.dropFirst().map { Route.remoteFolder(Array(stack.prefix($0 + 1))) })
+        selection = .source(stack[0].sourceId)
     }
 }

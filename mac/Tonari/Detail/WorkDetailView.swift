@@ -289,7 +289,7 @@ struct WorkDetailView: View {
             Menu("更多", systemImage: "ellipsis") {
                 if let work = snapshot?.work {
                     Button("加入分组…", systemImage: "folder.badge.plus") { model.collectionPicker = .work(work) }
-                    Button("在访达中显示", systemImage: "folder") { work.revealInFinder() }
+                    RevealWorkButton(work: work)
                     Link(destination: DLsite.workURL(productId)) { Label("在 DLsite 中打开", systemImage: "safari") }
                     Divider()
                     Group {

@@ -1,9 +1,10 @@
 import SwiftUI
 import TonariCore
 
-/// Works played, newest first.
+/// Works and cloud files played, newest first.
 struct PlayHistoryView: View {
     @Environment(AppModel.self) private var model
+    @Environment(PlaybackController.self) private var player
     @Environment(\.appDatabase) private var database
     @State private var items: [RecentItem] = []
     @State private var loaded = false
@@ -13,7 +14,7 @@ struct PlayHistoryView: View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    Button { model.push(.work(item.workId!)) } label: { row(item, striped: index.isMultiple(of: 2)) }
+                    Button { open(item) } label: { row(item, striped: index.isMultiple(of: 2)) }
                         .buttonStyle(.plain)
                         .contextMenu {
                             Button("从历史中删除", systemImage: "trash") {
@@ -44,11 +45,19 @@ struct PlayHistoryView: View {
         }
         .task {
             await database.observe({ db in
-                try RecentItem.fetch(limit: PlaybackStore.maxHistoryEntries, db).filter { $0.workId != nil }
+                try RecentItem.fetch(limit: PlaybackStore.maxHistoryEntries, db).filter { $0.workId != nil || $0.entry.remoteFile != nil }
             }) {
                 items = $0
                 loaded = true
             }
+        }
+    }
+
+    private func open(_ item: RecentItem) {
+        if let workId = item.workId {
+            model.push(.work(workId))
+        } else {
+            player.play(files: [item.entry.remoteFile!], at: 0, sourceName: item.entry.sourceName!)
         }
     }
 
@@ -59,7 +68,7 @@ struct PlayHistoryView: View {
                 .clipShape(.rect(cornerRadius: 5))
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title).fontWeight(.medium)
-                Text(item.caption).foregroundStyle(.secondary)
+                Text(item.workId == nil ? item.entry.sourceName! : item.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 12)
             Text(item.entry.playedAt.formatted(.relative(presentation: .named))).foregroundStyle(.secondary)

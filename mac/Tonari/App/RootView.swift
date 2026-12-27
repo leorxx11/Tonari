@@ -11,11 +11,8 @@ struct RootView: View {
     var body: some View {
         @Bindable var window = window
         NavigationSplitView {
-            Sidebar(selection: Binding(get: { window.selection }, set: { item in
-                model.libraryPath = NavigationPath()
-                window.selection = item
-            }))
-            .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 300)
+            Sidebar()
+                .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 300)
         } detail: {
             PageStack(root: window.selection)
                 .id(window.selection)
@@ -46,6 +43,7 @@ struct RootView: View {
         .fileImporter(isPresented: $window.pickingFolder, allowedContentTypes: [.folder], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { importFolders(urls) }
         }
+        .sheet(item: $window.serverForm) { WebdavFormSheet(server: $0.server) }
         .modifier(WorkPrompts())
     }
 
@@ -89,7 +87,7 @@ private struct WorkPrompts: ViewModifier {
                 Button("移除", role: .destructive) { try! database.removeWork(work.productId) }
                 Button("取消", role: .cancel) {}
             } message: { _ in
-                Text("只清除 App 里的记录，磁盘上的原文件不受影响。重新导入可找回。")
+                Text("只清除 App 里的记录，原文件不受影响。重新导入可找回。")
             }
             .alert(
                 "未找到作品文件",

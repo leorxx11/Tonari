@@ -6,7 +6,10 @@ struct SettingsView: View {
         TabView {
             Tab("通用", systemImage: "gearshape") { GeneralSettings() }
             Tab("播放", systemImage: "play") { PlaybackSettings() }
+            Tab("网盘", systemImage: "cloud") { CloudSettings() }
+            Tab("来源", systemImage: "folder") { SourceSettings() }
             Tab("服务器", systemImage: "server.rack") { ServerSettings() }
+            Tab("备份", systemImage: "archivebox") { BackupSettings() }
         }
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)

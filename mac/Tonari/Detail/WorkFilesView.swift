@@ -1,5 +1,4 @@
 import AppKit
-import QuickLook
 import SwiftUI
 import TonariCore
 
@@ -21,7 +20,7 @@ struct WorkFilesView: View {
     @State private var selection: String?
     @State private var subtitlePreview: SubtitlePreviewSource?
     @State private var textPreview: PreviewFile?
-    @State private var documentURL: URL?
+    @State private var documentPreview: PreviewFile?
 
     var body: some View {
         let subtitled = Set(matched.values.map(\.trackId))
@@ -49,7 +48,7 @@ struct WorkFilesView: View {
         }
         .sheet(item: $subtitlePreview) { SubtitlePreviewSheet(source: $0) }
         .sheet(item: $textPreview) { TextPreviewSheet(file: $0) }
-        .quickLookPreview($documentURL)
+        .documentPreview($documentPreview)
         .task {
             await database.observe({ [productId] db in
                 let work = try WorkQueries.work(productId).fetchOne(db)
@@ -118,9 +117,11 @@ struct WorkFilesView: View {
         }
     }
 
-    private func reveal(_ path: String) -> some View {
-        Button("在访达中显示", systemImage: "folder") {
-            NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
+    @ViewBuilder private func reveal(_ path: String) -> some View {
+        if source?.isRemote != true {
+            Button("在访达中显示", systemImage: "folder") {
+                NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: path)])
+            }
         }
     }
 
@@ -147,7 +148,7 @@ struct WorkFilesView: View {
                 images: images.map { .file(.work($0, source: source)) }, index: images.firstIndex(of: file)!
             )
         case "text": textPreview = .work(file, source: source)
-        case "document": documentURL = URL(filePath: file.filePath)
+        case "document": documentPreview = .work(file, source: source)
         default: break
         }
     }

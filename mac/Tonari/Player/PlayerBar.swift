@@ -53,12 +53,12 @@ struct PlayerBar: View {
 
     private var nowPlaying: some View {
         HStack(spacing: 10) {
-            Button { if let work = player.work { model.push(.work(work.productId)) } } label: {
+            Button(action: openSource) {
                 LocalImage(path: player.work?.mainImageLocalPath, seed: player.work?.productId)
                     .frame(width: 52, height: 39)
                     .clipShape(.rect(cornerRadius: 6))
             }
-            .accessibilityLabel("查看作品")
+            .accessibilityLabel(player.work == nil ? "查看所在文件夹" : "查看作品")
             VStack(alignment: .leading, spacing: 1) {
                 Text(player.title).font(.system(size: 12.5, weight: .semibold))
                 Text([player.subtitle, player.sleep.statusText].compactMap(\.self).joined(separator: " · "))
@@ -69,6 +69,15 @@ struct PlayerBar: View {
             .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The work playing, or the cloud folder a file was played from.
+    private func openSource() {
+        if let work = player.work {
+            model.push(.work(work.productId))
+        } else if let origin = player.origin {
+            window.openFolder(origin, in: model)
+        }
     }
 
     private var extras: some View {

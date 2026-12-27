@@ -39,6 +39,8 @@ struct PageStack: View {
         case .favorites: CollectionDetailView(collectionId: nil)
         case .voiceActors: VoiceActorsView()
         case .history: PlayHistoryView()
+        case .account(let account): CloudAccountView(account: account)
+        case .server(let id): CloudServerView(serverId: id)
         case .collection(let id): CollectionDetailView(collectionId: id)
         }
     }
@@ -51,6 +53,7 @@ struct PageStack: View {
         case .chip(let chip): ChipWorksView(chip: chip)
         case .shelf(let shelf): ShelfWorksView(shelf: shelf)
         case .playHistory: PlayHistoryView()
+        case .remoteFolder(let stack): CloudFolderView(stack: stack)
         default: fatalError("No page for \(route)")
         }
     }

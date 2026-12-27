@@ -6,6 +6,7 @@ import TonariCore
 struct TonariApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     @State private var window = MainWindow()
+    @State private var accounts = CloudAccounts()
     @State private var model: AppModel
     @State private var enrichment: EnrichmentQueue
     @State private var player: PlaybackController
@@ -17,6 +18,7 @@ struct TonariApp: App {
     init() {
         do {
             try FileManager.default.createDirectory(at: .appData, withIntermediateDirectories: true)
+            try Self.applyRestore()
             database = try AppDatabase.open(in: .appData)
         } catch {
             fatalError("Failed to open the library: \(error)")
@@ -43,11 +45,28 @@ struct TonariApp: App {
         _nowPlaying = State(initialValue: NowPlaying(audio: player, video: video))
     }
 
+    /// Swaps in a backup staged from settings, before the library opens.
+    private static func applyRestore() throws {
+        let summary = try BackupRestore.applyPending(in: .appData, defaults: .standard) { secrets in
+            // A Baidu refresh token works once: sharing the phone's would sign
+            // out whichever of the two refreshes second.
+            for (key, value) in secrets where key != BaiduClient.tokenKey {
+                try KeychainStore.shared.set(value, for: key)
+            }
+        }
+        if let summary {
+            DiagnosticLog.shared.write("backup", "restore_applied", [
+                "prefs": summary.prefs, "secrets": summary.secrets, "dirs": summary.dirs,
+            ])
+        }
+    }
+
     var body: some Scene {
         // One window: the players and the pages open are the app's, not a window's.
         Window("Tonari", id: "main") {
             RootView()
                 .environment(window)
+                .environment(accounts)
                 .environment(model)
                 .environment(enrichment)
                 .environment(player)
@@ -68,9 +87,12 @@ struct TonariApp: App {
 
         Settings {
             SettingsView()
+                .environment(window)
+                .environment(accounts)
                 .environment(model)
                 .environment(enrichment)
                 .environment(player)
+                .environment(\.appDatabase, database)
         }
     }
 }

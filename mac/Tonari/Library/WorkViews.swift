@@ -187,7 +187,7 @@ private struct WorkContextMenu: ViewModifier {
             Divider()
             Button("重新扫描", systemImage: "arrow.clockwise") { model.rescanWork(work, database: database) }
                 .disabled(model.tasks.isBusy)
-            Button("在访达中显示", systemImage: "folder") { work.revealInFinder() }
+            RevealWorkButton(work: work)
             Divider()
             if let collectionId {
                 Button("移出分组", systemImage: "folder.badge.minus") {
@@ -200,8 +200,20 @@ private struct WorkContextMenu: ViewModifier {
     }
 }
 
-extension Work {
-    func revealInFinder() {
-        NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: localFolderPath)])
+/// Shows a work's folder in Finder; one on a cloud source has none.
+struct RevealWorkButton: View {
+    let work: Work
+
+    @Environment(\.appDatabase) private var database
+
+    var body: some View {
+        let source = try! database.reader.read { db in
+            try work.importedFolderId.flatMap { try ImportedFolder.fetchOne(db, key: $0) }
+        }
+        if source?.isRemote != true {
+            Button("在访达中显示", systemImage: "folder") {
+                NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: work.localFolderPath)])
+            }
+        }
     }
 }

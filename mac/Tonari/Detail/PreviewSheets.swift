@@ -1,3 +1,4 @@
+import QuickLook
 import SwiftUI
 import TonariCore
 
@@ -140,6 +141,49 @@ struct TextPreviewSheet: View {
                 failure = error.localizedDescription
             }
         }
+    }
+}
+
+extension View {
+    /// Opens a document in Quick Look, fetching one on a cloud source first.
+    func documentPreview(_ file: Binding<PreviewFile?>) -> some View {
+        modifier(DocumentPreview(file: file))
+    }
+}
+
+private struct DocumentPreview: ViewModifier {
+    @Binding var file: PreviewFile?
+
+    @Environment(\.appDatabase) private var database
+    @State private var url: URL?
+    @State private var failure: String?
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if file != nil && url == nil && failure == nil {
+                    ProgressView("正在打开…").padding(24).background(.regularMaterial, in: .rect(cornerRadius: 16))
+                }
+            }
+            .task(id: file) {
+                guard let file else { return }
+                if case .work(let local, let source) = file, source?.isRemote != true {
+                    url = URL(filePath: local.filePath)
+                    return
+                }
+                do {
+                    url = try await file.temporaryCopy(database)
+                } catch {
+                    DiagnosticLog.shared.write("files", "document_preview_failed", ["file": file.name, "error": "\(error)"])
+                    failure = error.localizedDescription
+                }
+            }
+            .quickLookPreview($url)
+            .onChange(of: url) { old, new in
+                if old != nil && new == nil { file = nil }
+            }
+            .alert("无法打开文件", isPresented: Binding(get: { failure != nil }, set: { _ in failure = nil; file = nil }), presenting: failure) { _ in
+            } message: { Text($0) }
     }
 }
 
