@@ -25,12 +25,30 @@ final class MainWindow {
 
     var selection = SidebarItem.home
     var panel: Panel?
+    /// The player fills the window, with a panel of its own.
+    var showsPlayer = false
+    var playerPanel: Panel? = .lyrics
     var gallery: GallerySelection?
     var pickingFolder = false
     var serverForm: WebdavForm?
 
+    /// The panel on screen, in the player or beside the page.
+    var shownPanel: Panel? {
+        get { showsPlayer ? playerPanel : panel }
+        set { if showsPlayer { playerPanel = newValue } else { panel = newValue } }
+    }
+
     func toggle(_ panel: Panel) {
-        self.panel = self.panel == panel ? nil : panel
+        shownPanel = shownPanel == panel ? nil : panel
+    }
+
+    /// Shows a work, unless its page is already the one open.
+    func openWork(_ productId: String, in model: AppModel) {
+        showsPlayer = false
+        var path = model.libraryPath
+        if !path.isEmpty { path.removeLast() }
+        path.append(Route.work(productId))
+        if path != model.libraryPath { model.push(.work(productId)) }
     }
 
     /// The pages down to where a cloud source was left, its root aside.
@@ -41,6 +59,7 @@ final class MainWindow {
     /// Shows a folder of a cloud source, with the folders above it to go
     /// back through.
     func openFolder(_ stack: [RemoteEntry], in model: AppModel) {
+        showsPlayer = false
         model.libraryPath = NavigationPath(stack.indices.dropFirst().map { Route.remoteFolder(Array(stack.prefix($0 + 1))) })
         selection = .source(stack[0].sourceId)
     }

@@ -5,6 +5,7 @@ struct RootView: View {
     @Environment(MainWindow.self) private var window
     @Environment(AppModel.self) private var model
     @Environment(EnrichmentQueue.self) private var enrichment
+    @Environment(PlaybackController.self) private var player
     @Environment(\.appDatabase) private var database
     @State private var dropping = false
 
@@ -22,7 +23,14 @@ struct RootView: View {
                 .inspectorColumnWidth(min: 260, ideal: 310, max: 420)
         }
         .frame(minWidth: 800, minHeight: 500)
-        .toolbarVisibility(window.gallery == nil ? .automatic : .hidden, for: .windowToolbar)
+        .toolbarVisibility(window.gallery == nil && !window.showsPlayer ? .automatic : .hidden, for: .windowToolbar)
+        .overlay {
+            ZStack {
+                if window.showsPlayer { FullPlayer().transition(.move(edge: .bottom)) }
+            }
+            .animation(.spring(duration: 0.45), value: window.showsPlayer)
+        }
+        .onChange(of: player.hasCurrent) { _, hasCurrent in if !hasCurrent { window.showsPlayer = false } }
         .overlay {
             if let selection = window.gallery {
                 GalleryView(selection: selection) { window.gallery = nil }

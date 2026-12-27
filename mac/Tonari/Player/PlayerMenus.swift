@@ -36,6 +36,38 @@ struct SleepMenu<Icon: View>: View {
     }
 }
 
+struct SubtitleOffsetItems: View {
+    let subtitle: Subtitle
+
+    @Environment(\.appDatabase) private var database
+
+    var body: some View {
+        let store = PlaybackStore(database: database)
+        Section("字幕时间 \(Formatting.offset(ms: subtitle.timeOffsetMs))") {
+            Button("提前 0.1 秒") { try! store.shiftSubtitle(of: subtitle.trackId, byMs: -100) }
+            Button("推后 0.1 秒") { try! store.shiftSubtitle(of: subtitle.trackId, byMs: 100) }
+            Button("重置") { try! store.resetSubtitleOffset(of: subtitle.trackId) }
+                .disabled(subtitle.timeOffsetMs == 0)
+        }
+    }
+}
+
+/// Goes to the work playing, or the cloud folder a file was played from.
+struct PlayingSourceItem: View {
+    @Environment(MainWindow.self) private var window
+    @Environment(AppModel.self) private var model
+    @Environment(PlaybackController.self) private var player
+
+    var body: some View {
+        if let work = player.work {
+            Button("查看作品", systemImage: "info.circle") { window.openWork(work.productId, in: model) }
+        }
+        if let origin = player.origin {
+            Button("查看所在文件夹", systemImage: "folder") { window.openFolder(origin, in: model) }
+        }
+    }
+}
+
 /// The output device's own glyph under a see-through system route picker,
 /// which opens the AirPlay menu.
 struct RouteButton: View {

@@ -38,8 +38,8 @@ struct PlaybackMenu: View {
             Button("快退 \(step) 秒") { player.skip(seconds: -step) }
                 .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
             Divider()
-            Button(window.panel == .lyrics ? "隐藏字幕" : "显示字幕") { window.toggle(.lyrics) }
-            Button(window.panel == .queue ? "隐藏播放队列" : "显示播放队列") { window.toggle(.queue) }
+            Button(window.shownPanel == .lyrics ? "隐藏字幕" : "显示字幕") { window.toggle(.lyrics) }
+            Button(window.shownPanel == .queue ? "隐藏播放队列" : "显示播放队列") { window.toggle(.queue) }
         }
         .disabled(!player.hasCurrent)
     }

@@ -8,7 +8,6 @@ struct PlayerBar: View {
     static let margin: CGFloat = 16
 
     @Environment(MainWindow.self) private var window
-    @Environment(AppModel.self) private var model
     @Environment(PlaybackController.self) private var player
     @AppStorage("player.volume") private var volume = 1.0
     @State private var isWide = true
@@ -53,12 +52,13 @@ struct PlayerBar: View {
 
     private var nowPlaying: some View {
         HStack(spacing: 10) {
-            Button(action: openSource) {
+            Button { window.showsPlayer = true } label: {
                 LocalImage(path: player.work?.mainImageLocalPath, seed: player.work?.productId)
                     .frame(width: 52, height: 39)
                     .clipShape(.rect(cornerRadius: 6))
             }
-            .accessibilityLabel(player.work == nil ? "查看所在文件夹" : "查看作品")
+            .accessibilityLabel("展开播放页")
+            .contextMenu { PlayingSourceItem() }
             VStack(alignment: .leading, spacing: 1) {
                 Text(player.title).font(.system(size: 12.5, weight: .semibold))
                 Text([player.subtitle, player.sleep.statusText].compactMap(\.self).joined(separator: " · "))
@@ -69,15 +69,6 @@ struct PlayerBar: View {
             .lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// The work playing, or the cloud folder a file was played from.
-    private func openSource() {
-        if let work = player.work {
-            model.push(.work(work.productId))
-        } else if let origin = player.origin {
-            window.openFolder(origin, in: model)
-        }
     }
 
     private var extras: some View {
@@ -122,29 +113,12 @@ private struct Scrubber: View {
 
     var body: some View {
         let duration = player.durationMs
-        let live = duration > 0 ? min(1, Double(player.positionMs) / Double(duration)) : 0
-        let fraction = dragged ?? live
+        let position = dragged.map { Int($0 * Double(duration)) } ?? player.positionMs
         let expanded = hovering || dragged != nil
         HStack(spacing: 6) {
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(.quaternary)
-                    Capsule().fill(.secondary).frame(width: proxy.size.width * fraction)
-                }
-                .frame(height: expanded ? 6 : 3)
-                .frame(maxHeight: .infinity)
-                .contentShape(.rect)
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { dragged = min(1, max(0, $0.location.x / proxy.size.width)) }
-                        .onEnded { _ in
-                            player.seek(to: Int(dragged! * Double(duration)))
-                            dragged = nil
-                        }
-                )
-            }
+            ScrubTrack(height: expanded ? 6 : 3, dragged: $dragged)
             if expanded {
-                Text("\(Formatting.trackTime(ms: Int(fraction * Double(duration)))) / \(Formatting.trackTime(ms: duration))")
+                Text("\(Formatting.trackTime(ms: position)) / \(Formatting.trackTime(ms: duration))")
                     .font(.system(size: 10).monospacedDigit())
                     .foregroundStyle(.secondary)
                     .fixedSize()
@@ -153,6 +127,37 @@ private struct Scrubber: View {
         .frame(height: 12)
         .onHover { hovering = $0 }
         .disabled(duration == 0)
+    }
+}
+
+/// How far the track is, to click or drag along; the seek waits for the
+/// release.
+struct ScrubTrack: View {
+    let height: CGFloat
+    @Binding var dragged: Double?
+
+    @Environment(PlaybackController.self) private var player
+
+    var body: some View {
+        let duration = Double(player.durationMs)
+        let live = duration > 0 ? min(1, Double(player.positionMs) / duration) : 0
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.quaternary)
+                Capsule().fill(.secondary).frame(width: proxy.size.width * (dragged ?? live))
+            }
+            .frame(height: height)
+            .frame(maxHeight: .infinity)
+            .contentShape(.rect)
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { dragged = min(1, max(0, $0.location.x / proxy.size.width)) }
+                    .onEnded { _ in
+                        player.seek(to: Int(dragged! * duration))
+                        dragged = nil
+                    }
+            )
+        }
     }
 }
 

@@ -19,11 +19,11 @@ struct PlayerPanel: View {
 /// Subtitles as Apple Music shows lyrics: the current line bright, the rest
 /// dimmed, scrolling along with playback. Scrolling by hand pauses the
 /// follow for a few seconds; clicking a line jumps there.
-private struct LyricsPanel: View {
+struct LyricsPanel: View {
     let subtitle: Subtitle?
+    var fontSize: CGFloat = 21
 
     @Environment(PlaybackController.self) private var player
-    @Environment(\.appDatabase) private var database
     @State private var holdUntil: Date?
 
     var body: some View {
@@ -31,10 +31,10 @@ private struct LyricsPanel: View {
             let current = subtitle.lineIndex(at: player.positionMs)
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 20) {
+                    LazyVStack(alignment: .leading, spacing: fontSize * 0.95) {
                         ForEach(Array(subtitle.originalLinesJson.enumerated()), id: \.offset) { index, line in
                             Text(line.text)
-                                .font(.system(size: 21, weight: .bold))
+                                .font(.system(size: fontSize, weight: .bold))
                                 .opacity(index == current ? 1 : 0.3)
                                 .animation(.spring(duration: 0.4), value: current)
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -66,14 +66,7 @@ private struct LyricsPanel: View {
                 }
             }
             .id(subtitle.trackId)
-            .contextMenu {
-                let store = PlaybackStore(database: database)
-                Text("字幕时间 \(Formatting.offset(ms: subtitle.timeOffsetMs))")
-                Button("提前 0.1 秒") { try! store.shiftSubtitle(of: subtitle.trackId, byMs: -100) }
-                Button("推后 0.1 秒") { try! store.shiftSubtitle(of: subtitle.trackId, byMs: 100) }
-                Button("重置") { try! store.resetSubtitleOffset(of: subtitle.trackId) }
-                    .disabled(subtitle.timeOffsetMs == 0)
-            }
+            .contextMenu { SubtitleOffsetItems(subtitle: subtitle) }
         } else {
             ContentUnavailableView("这首没有字幕", systemImage: "quote.bubble")
         }
@@ -81,7 +74,7 @@ private struct LyricsPanel: View {
 }
 
 /// Playback options as capsules, then what plays next.
-private struct QueuePanel: View {
+struct QueuePanel: View {
     @Environment(PlaybackController.self) private var player
 
     var body: some View {
