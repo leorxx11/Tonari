@@ -1,0 +1,91 @@
+import SwiftUI
+import TonariCore
+
+struct SettingsView: View {
+    var body: some View {
+        TabView {
+            Tab("通用", systemImage: "gearshape") { GeneralSettings() }
+            Tab("播放", systemImage: "play") { PlaybackSettings() }
+            Tab("服务器", systemImage: "server.rack") { ServerSettings() }
+        }
+        .frame(width: 520)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct GeneralSettings: View {
+    @AppStorage(Appearance.preferenceKey) private var appearance = Appearance.system
+
+    var body: some View {
+        Form {
+            Picker("外观", selection: $appearance) {
+                ForEach(Appearance.allCases, id: \.self) { Text($0.label) }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct PlaybackSettings: View {
+    @Environment(PlaybackController.self) private var player
+
+    var body: some View {
+        @Bindable var prefs = player.prefs
+        Form {
+            Picker("快进 / 快退步长", selection: $prefs.seekStep) {
+                ForEach(PlayerPrefs.seekStepPresets, id: \.self) { Text("\($0) 秒") }
+            }
+            Toggle("睡眠定时到点后播完当前曲目", isOn: $prefs.sleepFinishCurrentTrack)
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// The Tonari server DLsite is read through (docs/SERVER.md): its address,
+/// kept in preferences, and token, kept in the keychain.
+private struct ServerSettings: View {
+    @Environment(EnrichmentQueue.self) private var enrichment
+    @AppStorage(TonariServer.urlKey) private var savedAddress = ""
+    @State private var address = ""
+    @State private var token = ""
+    @State private var hasToken = false
+
+    private var url: URL? {
+        URL(string: address.trimmed).flatMap { ["https", "http"].contains($0.scheme) && $0.host() != nil ? $0 : nil }
+    }
+
+    private var changed: Bool {
+        address.trimmed != savedAddress || !token.trimmed.isEmpty
+    }
+
+    var body: some View {
+        Form {
+            TextField("地址", text: $address, prompt: Text(verbatim: "https://example.com"))
+            SecureField("Token", text: $token, prompt: Text(hasToken ? "已保存" : "必填"))
+            HStack {
+                Spacer()
+                Button("保存", action: save)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!changed || url == nil || (!hasToken && token.trimmed.isEmpty))
+            }
+        }
+        .formStyle(.grouped)
+        .task {
+            address = savedAddress
+            // The address is only ever saved along with a token.
+            hasToken = !savedAddress.isEmpty
+        }
+    }
+
+    private func save() {
+        if !token.trimmed.isEmpty {
+            try! KeychainStore.shared.set(token.trimmed, for: TonariServer.tokenKey)
+        }
+        savedAddress = url!.absoluteString
+        address = savedAddress
+        token = ""
+        hasToken = true
+        // Works imported before the server was set are still waiting.
+        Task { await enrichment.runPending(reset: true) }
+    }
+}
