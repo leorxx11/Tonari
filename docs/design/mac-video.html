@@ -225,7 +225,7 @@ const fgrid=`<div class="grid g6">${F.map((f,k)=>`<div class="tile">${cv(k,k==2?
 const row=(i,n,sub,size,c='')=>`<div class="fr ${c}"><div class="nm">${ic(i)}<div class="t"><b>${n}</b>${sub?`<small>${sub}</small>`:''}</div></div><span>${size}</span><span>2026/12/21</span></div>`
 const pick=(k,t,s,on)=>`<div class="pick ${on?'on':''}">${cv(k,'','por')}<div><b>${t}</b><span>${s}</span></div>${on?ic('check'):''}</div>`
 out.innerHTML=
-sec('1. 播放窗口','视频在单独的窗口里播，窗口按画面比例缩放，没有黑边。鼠标不动 3 秒，控制条、标题和红绿灯一起隐藏，全屏时一样。')+
+sec('1. 播放窗口','视频在单独的窗口里播，窗口按画面比例缩放，没有黑边。鼠标不动 3 秒，控制条、标题和红绿灯一起隐藏，暂停和全屏时一样；单击画面收起或叫出，控制条可以拖开。')+
 opt('A. 悬浮控制条','和 macOS 自带播放器一致，只挡住画面中下一小块。',1)+vw(vtop+hud)+
 opt('B. 贴底整条','进度条和窗口一样宽，长视频拖动更准；底部整条画面会压暗。')+vw(vtop+`<div class="edgebar">${scrub}<div class="hr"><div>${trans}${ic('volume')}${vol}</div><div><b>1×</b>${ic('moon')}${ic('dots')}${ic('maximize')}</div></div></div>`)+
 sec('2. 键盘和鼠标','空格播放 / 暂停，← → 快退快进，↑ ↓ 调音量，F 或双击画面全屏，Esc 退出全屏。按住 → 是 2 倍速，松开恢复，对应手机的长按。')+

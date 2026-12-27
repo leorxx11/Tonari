@@ -94,6 +94,51 @@ struct VideoControls: View {
     }
 }
 
+/// Puts the controls at the bottom center and lets them be dragged from there
+/// by any part that isn't a control, whole inside the window.
+struct MovableControls: ViewModifier {
+    let stage: CGSize
+    @Binding var offset: CGSize
+    @Binding var moving: Bool
+
+    @State private var size = CGSize.zero
+    @GestureState private var drag = CGSize.zero
+
+    private static let bottom: CGFloat = 22
+    private static let margin: CGFloat = 12
+    /// Clear of the title, where a drag moves the window.
+    private static let top: CGFloat = 48
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            .contentShape(.rect(cornerRadius: 20))
+            // Measured in the window: the controls move under the pointer.
+            .gesture(
+                DragGesture(minimumDistance: 3, coordinateSpace: .global)
+                    .updating($drag) { value, drag, _ in drag = value.translation }
+                    .onChanged { _ in moving = true }
+                    .onEnded {
+                        offset = placed($0.translation)
+                        moving = false
+                    }
+            )
+            .offset(placed(drag))
+            .padding(.horizontal, 16)
+            .padding(.bottom, Self.bottom)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+    }
+
+    private func placed(_ drag: CGSize) -> CGSize {
+        let side = (stage.width - size.width) / 2 - Self.margin
+        let up = stage.height - size.height - Self.bottom - Self.top
+        return CGSize(
+            width: min(max(offset.width + drag.width, -side), side),
+            height: min(max(offset.height + drag.height, -up), Self.bottom - Self.margin)
+        )
+    }
+}
+
 private struct BareMenu: ViewModifier {
     func body(content: Content) -> some View {
         content.menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()

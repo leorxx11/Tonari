@@ -5,7 +5,7 @@ import TonariCore
 
 /// The video in a window of its own shape (docs/design/mac-video.html). The
 /// floating controls, the title and the window's buttons leave together once
-/// the pointer rests.
+/// the pointer rests or the picture is clicked.
 struct VideoPlayerWindow: View {
     @Environment(MainWindow.self) private var mainWindow
     @Environment(VideoController.self) private var video
@@ -14,8 +14,14 @@ struct VideoPlayerWindow: View {
     @State private var host = VideoWindowHost()
     @State private var notices = Notices()
     @State private var controlsVisible = true
-    @State private var overControls = false
+    /// Where the controls were dragged to, from the bottom center.
+    @State private var controlsOffset = CGSize.zero
+    @State private var movingControls = false
+    @State private var menuOpen = false
+    @State private var stage = CGSize.zero
     @State private var pointer: CGPoint?
+    /// Where a click put the controls away, until the pointer leaves the spot.
+    @State private var dismissedAt: CGPoint?
     @State private var dragged: Double?
     @State private var hideTask: Task<Void, Never>?
     /// Delayed while playing, so brief stalls don't flash.
@@ -27,18 +33,28 @@ struct VideoPlayerWindow: View {
     @FocusState private var focused: Bool
 
     private static let hideAfter: Duration = .seconds(3)
+    /// How far the pointer slips in a click without meaning to move.
+    private static let clickSlip: CGFloat = 24
     private static let slowLoadAfter: Duration = .seconds(15)
     private static let volumeStep = 0.05
     private static let heldRate: Float = 2
 
     var body: some View {
         ZStack {
-            Color.black
+            Color.black.onGeometryChange(for: CGSize.self) { $0.size } action: { stage = $0 }
             VideoPicture(host: host)
             // Over the picture, whose view would keep the clicks.
             Color.clear
                 .contentShape(.rect)
                 .onTapGesture(count: 2) { host.toggleFullScreen() }
+                .onTapGesture {
+                    if controlsVisible {
+                        dismissedAt = pointer
+                        hide()
+                    } else {
+                        reveal()
+                    }
+                }
                 .simultaneousGesture(WindowDragGesture())
             if let transcoding = video.transcoding {
                 transcodeStatus(transcoding)
@@ -48,10 +64,7 @@ struct VideoPlayerWindow: View {
             if controlsVisible {
                 titleBar
                 VideoControls(host: host, notices: notices, dragged: $dragged)
-                    .onHover { overControls = $0 }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 22)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .modifier(MovableControls(stage: stage, offset: $controlsOffset, moving: $movingControls))
                     .transition(.opacity)
             }
             VStack(spacing: 8) {
@@ -82,8 +95,12 @@ struct VideoPlayerWindow: View {
             // Hiding the controls reports the pointer again where it was.
             guard case .active(let point) = phase, point != pointer else { return }
             pointer = point
+            if let dismissedAt, hypot(point.x - dismissedAt.x, point.y - dismissedAt.y) < Self.clickSlip { return }
             reveal()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { track($0, open: true) }
+        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { track($0, open: false) }
+        .onChange(of: holdsControls) { reveal() }
         .onAppear {
             focused = true
             mainWindow.showsVideo = true
@@ -94,8 +111,11 @@ struct VideoPlayerWindow: View {
         .onChange(of: controlsVisible) { host.showButtons(controlsVisible) }
         .onChange(of: host.isFullScreen) { host.showButtons(controlsVisible) }
         .onChange(of: video.videoSize, initial: true) { host.fit(video.videoSize) }
-        .onChange(of: volume, initial: true) { video.volume = Float(volume) }
-        .onChange(of: video.isPlaying) { reveal() }
+        .onChange(of: volume, initial: true) {
+            video.volume = Float(volume)
+            reveal()
+        }
+        .onChange(of: [video.isPlaying, video.isLoading]) { reveal() }
         .onChange(of: video.offersTranscode) { reveal() }
         .task(id: video.transcoding) { await video.watchTranscode() }
         .task(id: video.isPlaying) { await keepDisplayAwake() }
@@ -176,14 +196,29 @@ struct VideoPlayerWindow: View {
 
     // MARK: - Behaviour
 
+    /// Something in the controls is in use, whatever the pointer does.
+    private var holdsControls: Bool { dragged != nil || movingControls || menuOpen }
+
+    private func track(_ note: Notification, open: Bool) {
+        // A submenu closes before the menu it belongs to.
+        if (note.object as! NSMenu).supermenu == nil { menuOpen = open }
+    }
+
+    private func hide() {
+        hideTask?.cancel()
+        withAnimation(.easeInOut(duration: 0.3)) { controlsVisible = false }
+        NSCursor.setHiddenUntilMouseMoves(true)
+    }
+
     private func reveal() {
+        dismissedAt = nil
         withAnimation(.easeInOut(duration: 0.2)) { controlsVisible = true }
         hideTask?.cancel()
         hideTask = Task {
             try? await Task.sleep(for: Self.hideAfter)
-            guard !Task.isCancelled, video.isPlaying, !overControls, dragged == nil else { return }
-            withAnimation(.easeInOut(duration: 0.3)) { controlsVisible = false }
-            NSCursor.setHiddenUntilMouseMoves(true)
+            // The tip about the transcode shows with the controls.
+            guard !Task.isCancelled, !holdsControls, !video.isLoading, !video.offersTranscode else { return }
+            hide()
         }
     }
 
