@@ -2,39 +2,12 @@ import SafariServices
 import SwiftUI
 import TonariCore
 
-/// The sources signed in to with an account, as opposed to WebDAV servers.
-enum RemoteAccount: Identifiable, CaseIterable {
-    case p115, baidu
-
-    var id: Self { self }
-
-    var name: String {
-        switch self {
-        case .p115: P115Client.sourceName
-        case .baidu: BaiduClient.sourceName
-        }
-    }
-
-    /// The service's app icon in the asset catalog.
-    var logo: String {
-        switch self {
-        case .p115: "P115Logo"
-        case .baidu: "BaiduLogo"
-        }
-    }
-
+extension RemoteAccount {
     /// Where it is signed in and out.
     var settingsRoute: Route {
         switch self {
         case .p115: .p115Settings
         case .baidu: .baiduSettings
-        }
-    }
-
-    var sourceId: String {
-        switch self {
-        case .p115: P115Client.sourceId
-        case .baidu: BaiduClient.sourceId
         }
     }
 
@@ -45,20 +18,15 @@ enum RemoteAccount: Identifiable, CaseIterable {
         }
     }
 
-    /// Signs out and forgets where the source was browsed, since the next
-    /// account may not have that folder, and who was signed in.
+    /// Signs out and forgets who was signed in.
     func logout() async {
-        switch self {
-        case .p115: try! P115Auth().logout()
-        case .baidu:
-            try! BaiduAuth().logout()
+        forgetLogin()
+        if self == .baidu {
             // The approval page keeps Baidu's web login, which would approve
             // the next sign-in by itself, as the same account.
             await SFSafariViewController.DataStore.default.clearWebsiteData()
         }
-        BrowseLocation.forget(sourceId)
         AccountCache.profiles[name] = nil
-        DiagnosticLog.shared.write(sourceId, "logout")
     }
 }
 

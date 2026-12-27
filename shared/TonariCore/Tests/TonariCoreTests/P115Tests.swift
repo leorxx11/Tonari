@@ -17,6 +17,12 @@ struct P115TranscodeTests {
         try JSONSerialization.jsonObject(with: Data(text.utf8)) as! [String: Any]
     }
 
+    @Test func emptyLoginStatusStillWaits() {
+        #expect(P115Auth.status([:]) == .waiting)
+        #expect(P115Auth.status(["status": 2]) == .confirmed)
+        #expect(P115Auth.status(["status": -1]) == .expired)
+    }
+
     @Test func readsPendingVideo() throws {
         let data = try json(#"{"file_id":"1","file_sha1":"AB","pick_code":"pc","transcode_price":100,"video_push_state":false}"#)
         #expect(P115Client.transcode(data) == P115Transcode(pickcode: "pc", sha1: "AB", accelerated: false))

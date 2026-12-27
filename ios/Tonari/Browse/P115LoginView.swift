@@ -10,7 +10,7 @@ struct P115LoginView: View {
     @State private var expired = false
     @State private var attempt = 0
 
-    private let auth = P115Auth()
+    private let auth = P115Auth(device: .tv)
 
     var body: some View {
         VStack(spacing: 24) {

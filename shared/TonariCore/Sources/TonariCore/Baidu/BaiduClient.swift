@@ -29,7 +29,7 @@ public actor BaiduClient {
     public static let sourceId = "baidu"
     public static let sourceName = "百度网盘"
     public static let rootPath = "/"
-    static let tokenKey = "baidu_token"
+    public static let tokenKey = "baidu_token"
     /// Baidu asks API callers for this User-Agent, and signs a download
     /// link's CDN redirect for the User-Agent that asked for it, so every
     /// request, the player's included, sends this one.

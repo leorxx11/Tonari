@@ -106,7 +106,7 @@ public struct BaiduAuth: Sendable {
         }
     }
 
-    public func logout() throws {
+    public static func logout(keychain: KeychainStore = .shared) throws {
         try keychain.remove(BaiduClient.tokenKey)
     }
 

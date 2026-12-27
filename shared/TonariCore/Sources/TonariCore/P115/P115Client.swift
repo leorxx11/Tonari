@@ -38,7 +38,7 @@ public struct P115Transcode: Sendable, Equatable {
     public let accelerated: Bool
 }
 
-/// 115 web APIs authenticated with the cookie from a TV-QR login.
+/// 115 web APIs authenticated with the cookie from a QR login.
 public actor P115Client {
     /// One client app-wide, so every 115 request shares the same pacing.
     public static let shared = P115Client()
