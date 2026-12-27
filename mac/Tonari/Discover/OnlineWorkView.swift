@@ -183,7 +183,7 @@ private struct SampleRow: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 36)
-        .background(number.isMultiple(of: 2) ? AnyShapeStyle(.clear) : AnyShapeStyle(.quinary), in: .rect(cornerRadius: 7))
+        .listRow()
         .contentShape(.rect)
         .onTapGesture(count: 2, perform: toggle)
         .onHover { hovering = $0 }

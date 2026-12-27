@@ -2,11 +2,13 @@ import SwiftUI
 import TonariCore
 
 enum SettingsTab {
-    case general, playback, cloud, sources, server, backup
+    case general, playback, cloud, sources, server, translation, library, storage, backup
 }
 
 struct SettingsView: View {
     @Environment(MainWindow.self) private var window
+    @Environment(AppModel.self) private var model
+    @Environment(\.appearsActive) private var appearsActive
 
     var body: some View {
         @Bindable var window = window
@@ -16,10 +18,18 @@ struct SettingsView: View {
             Tab("网盘", systemImage: "cloud", value: SettingsTab.cloud) { CloudSettings() }
             Tab("来源", systemImage: "folder", value: SettingsTab.sources) { SourceSettings() }
             Tab("服务器", systemImage: "server.rack", value: SettingsTab.server) { ServerSettings() }
+            Tab("翻译", systemImage: "character.bubble", value: SettingsTab.translation) { TranslationSettings() }
+            Tab("资料", systemImage: "arrow.triangle.2.circlepath", value: SettingsTab.library) { LibrarySettings() }
+            Tab("存储", systemImage: "internaldrive", value: SettingsTab.storage) { StorageSettings() }
             Tab("备份", systemImage: "archivebox", value: SettingsTab.backup) { BackupSettings() }
         }
-        .frame(width: 520)
+        .frame(width: 600)
         .fixedSize(horizontal: false, vertical: true)
+        .overlay(alignment: .top) {
+            if window.usesSettings { NoticeBanner(notices: model.notices).animation(.snappy, value: model.notices.current) }
+        }
+        .onChange(of: appearsActive, initial: true) { window.usesSettings = appearsActive }
+        .onDisappear { window.usesSettings = false }
     }
 }
 
@@ -31,6 +41,7 @@ private struct GeneralSettings: View {
             Picker("外观", selection: $appearance) {
                 ForEach(Appearance.allCases, id: \.self) { Text($0.label) }
             }
+            DiagnosticSections()
         }
         .formStyle(.grouped)
     }

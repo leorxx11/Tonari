@@ -54,7 +54,8 @@ public enum BackupExport {
         try fm.createDirectory(at: out, withIntermediateDirectories: false)
 
         progress("导出数据库", 0, 1)
-        let snapshot = URL.temporaryDirectory.appending(path: "backup_\(UUID().uuidString).sqlite")
+        try fm.createDirectory(at: .appTemporary, withIntermediateDirectories: true)
+        let snapshot = URL.appTemporary.appending(path: "backup_\(UUID().uuidString).sqlite")
         try database.writer.writeWithoutTransaction { try $0.execute(sql: "VACUUM INTO ?", arguments: [snapshot.path]) }
         try fm.copyItem(at: snapshot, to: out.appending(path: AppDatabase.fileName))
         try fm.removeItem(at: snapshot)

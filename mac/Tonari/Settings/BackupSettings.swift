@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 import TonariCore
 
-/// Restores a backup exported on the phone: copied here first, swapped in
-/// when the app next opens.
+/// Exports a backup as a background task, and restores one: copied here
+/// first, swapped in when the app next opens.
 struct BackupSettings: View {
     private enum Phase {
         case idle
@@ -24,7 +24,8 @@ struct BackupSettings: View {
 
     var body: some View {
         Form {
-            Section {
+            ExportSection()
+            Section("恢复") {
                 switch phase {
                 case .idle:
                     pickRow
@@ -62,7 +63,7 @@ struct BackupSettings: View {
     }
 
     private var pickRow: some View {
-        LabeledContent("从手机备份恢复") {
+        LabeledContent("从备份恢复") {
             Button("选择备份文件夹…") { picking = true }.disabled(model.tasks.isBusy)
         }
     }
@@ -112,5 +113,53 @@ struct BackupSettings: View {
         ]
         try! process.run()
         NSApplication.shared.terminate(nil)
+    }
+}
+
+private struct ExportSection: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.appDatabase) private var database
+    @AppStorage(BackupExport.lastExportedKey) private var exportedAt = 0.0
+    @State private var included = Set(BackupDir.allCases)
+    @State private var sizes: [BackupDir: Int64] = [:]
+    @State private var confirming = false
+    @State private var picking = false
+
+    var body: some View {
+        Section("导出") {
+            ForEach(BackupDir.allCases, id: \.self) { dir in
+                Toggle(isOn: Binding(
+                    get: { included.contains(dir) }, set: { if $0 { included.insert(dir) } else { included.remove(dir) } }
+                )) {
+                    Text(dir.label)
+                    Text(sizes[dir].map { Formatting.bytes(Int($0)) } ?? "计算中…")
+                }
+            }
+            LabeledContent {
+                Button("导出备份…") { confirming = true }.disabled(model.tasks.isBusy)
+            } label: {
+                if exportedAt > 0 {
+                    Text("上次备份：\(Date(timeIntervalSince1970: exportedAt).formatted(date: .abbreviated, time: .shortened))")
+                } else {
+                    Text("还没有备份过")
+                }
+            }
+        }
+        .alert("导出备份？", isPresented: $confirming) {
+            Button("选择保存位置…") { picking = true }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("备份包含网盘登录、服务器 token 和翻译 API Key 等账号凭据，请妥善保管。")
+        }
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
+            guard case .success(let url) = result else { return }
+            // Baidu's token changes hands on every refresh, so two devices
+            // can't share one login.
+            model.exportBackup(
+                to: url, dirs: BackupDir.allCases.filter(included.contains), withoutSecrets: [BaiduClient.tokenKey], database: database
+            )
+        }
+        .fileDialogConfirmationLabel("导出到这里")
+        .task { sizes = await BackupDir.sizes() }
     }
 }

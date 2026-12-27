@@ -43,6 +43,7 @@ struct CloudAccountView: View {
 
     private func signedIn() {
         accounts.refresh(account)
+        window.forget(.account(account))
         model.libraryPath = window.lastPath(under: account.root)
     }
 }

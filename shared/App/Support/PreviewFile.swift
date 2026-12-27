@@ -44,7 +44,7 @@ enum PreviewFile: Hashable, Identifiable {
     /// which reads a file by URL and goes by its extension.
     @concurrent
     func temporaryCopy(_ database: AppDatabase) async throws -> URL {
-        let folder = URL.temporaryDirectory.appending(path: "previews/\(UUID().uuidString)")
+        let folder = URL.appTemporary.appending(path: "previews/\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appending(path: name)
         try await data(database).write(to: url)

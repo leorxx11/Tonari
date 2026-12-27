@@ -17,6 +17,7 @@ struct FanzaDetailView: View {
     @State private var coverIndex: Int? = 0
     @State private var isWide = true
     @State private var titleHidden = false
+    @State private var showsOriginal = false
     @State private var rematching = false
 
     private struct Snapshot: Sendable {
@@ -37,7 +38,7 @@ struct FanzaDetailView: View {
                     videoSection(snapshot).padding(.top, 20)
                     FanzaCastSection(work: work)
                     FanzaInfoTable(work: work)
-                    WorkDescriptionSection(work: work)
+                    WorkDescriptionSection(work: work, showsOriginal: showsOriginal)
                     if let cid = work.fanzaContentId {
                         FanzaReviewSummary(work: work, cid: cid).id(cid)
                     }
@@ -96,7 +97,7 @@ struct FanzaDetailView: View {
             .frame(width: isWide ? 300 : 230)
         } info: {
             status(work)
-            FanzaTitle(work: work, isWide: isWide)
+            FanzaTitle(work: work, isWide: isWide, showsOriginal: showsOriginal)
             Spacer(minLength: 12)
             playButtons(snapshot)
         }
@@ -142,8 +143,8 @@ struct FanzaDetailView: View {
         VStack(alignment: .leading, spacing: 0) {
             if !snapshot.videos.isEmpty {
                 Text("视频").font(.title3.bold()).padding(.bottom, 6)
-                ForEach(Array(snapshot.videos.enumerated()), id: \.element.id) { index, item in
-                    WorkVideoRow(item: item, striped: index.isMultiple(of: 2)) { model.playVideo(item.playable, with: video) }
+                ForEach(snapshot.videos) { item in
+                    WorkVideoRow(item: item) { model.playVideo(item.playable, with: video) }
                 }
             }
             if snapshot.fileCount > snapshot.videos.count {
@@ -159,8 +160,6 @@ struct FanzaDetailView: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .overlay(alignment: .top) { Divider() }
-                .padding(.top, 6)
             }
         }
     }
@@ -176,6 +175,8 @@ struct FanzaDetailView: View {
                     if let cid = work.fanzaContentId {
                         Link(destination: Fanza.workURL(cid)) { Label("在 FANZA 中打开", systemImage: "safari") }
                     }
+                    Divider()
+                    TranslationMenuItems(work: work, showsOriginal: $showsOriginal)
                     Divider()
                     Group {
                         Button("重新匹配…", systemImage: "arrow.triangle.swap") { rematching = true }
@@ -234,7 +235,6 @@ nonisolated struct WorkVideo: Identifiable, Sendable {
 
 private struct WorkVideoRow: View {
     let item: WorkVideo
-    let striped: Bool
     let play: () -> Void
 
     @Environment(VideoController.self) private var video
@@ -265,7 +265,7 @@ private struct WorkVideoRow: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 36)
-        .background(striped ? AnyShapeStyle(.quinary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 7))
+        .listRow()
         .contentShape(.rect)
         .onTapGesture(count: 2, perform: play)
         .onHover { hovering = $0 }

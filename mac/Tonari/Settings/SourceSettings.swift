@@ -35,10 +35,7 @@ struct SourceSettings: View {
             } footer: {
                 if !sources.isEmpty {
                     HStack(spacing: 10) {
-                        if let running = model.tasks.running {
-                            ProgressView().controlSize(.small)
-                            Text(running.detail).foregroundStyle(.secondary).lineLimit(1)
-                        }
+                        RunningTask()
                         Spacer(minLength: 0)
                         Button("全部检查新增") { check(sources) }.disabled(isBusy)
                     }
@@ -49,9 +46,6 @@ struct SourceSettings: View {
         .frame(height: 380)
         .overlay {
             if sources.isEmpty { ContentUnavailableView("还没有导入任何来源", systemImage: "folder") }
-        }
-        .overlay(alignment: .top) {
-            NoticeBanner(notices: model.notices).animation(.snappy, value: model.notices.current)
         }
         .alert(
             "重扫「\(rescanning?.folder.displayName ?? "")」？",
@@ -114,6 +108,20 @@ struct SourceSettings: View {
 
     private func check(_ sources: [SourceQueries.Source]) {
         Task { await sync.syncSources(sources.map(\.folder), tasks: model.tasks, enrichment: enrichment) }
+    }
+}
+
+/// What the task running now is at, for pages whose buttons start one.
+struct RunningTask: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if let running = model.tasks.running {
+            HStack(spacing: 10) {
+                ProgressView().controlSize(.small)
+                Text(running.detail).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
     }
 }
 

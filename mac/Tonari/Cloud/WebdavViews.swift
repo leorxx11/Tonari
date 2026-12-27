@@ -14,6 +14,7 @@ struct WebdavFormSheet: View {
     let server: WebdavServer?
 
     @Environment(\.appDatabase) private var database
+    @Environment(MainWindow.self) private var window
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var scheme: String
@@ -114,6 +115,8 @@ struct WebdavFormSheet: View {
 
     private func save() {
         try! database.saveWebdavServer(draft!, password: password.isEmpty ? nil : password)
+        // Its folders may be elsewhere now.
+        window.forget(.server(draft!.id))
         dismiss()
     }
 }

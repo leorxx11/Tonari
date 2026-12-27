@@ -44,7 +44,7 @@ struct RootView: View {
             if let drop { DropHint(target: drop) }
         }
         .overlay(alignment: .top) {
-            NoticeBanner(notices: model.notices).animation(.snappy, value: model.notices.current)
+            if !window.usesSettings { NoticeBanner(notices: model.notices).animation(.snappy, value: model.notices.current) }
         }
         .overlay { ImportDrop(isBusy: model.tasks.isBusy, target: $drop, add: add) }
         .fileImporter(
@@ -74,6 +74,7 @@ struct RootView: View {
 private struct WorkPrompts: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(PlaybackController.self) private var player
+    @Environment(OfflineDownloads.self) private var offline
     @Environment(\.appDatabase) private var database
 
     func body(content: Content) -> some View {
@@ -89,6 +90,16 @@ private struct WorkPrompts: ViewModifier {
                 Button("取消", role: .cancel) {}
             } message: { _ in
                 Text("只清除 App 里的记录，原文件不受影响。重新导入可找回。")
+            }
+            .alert(
+                "\(model.droppingDownload?.dropTitle ?? "")「\(model.droppingDownload?.work.displayTitle ?? "")」？",
+                isPresented: Binding(get: { model.droppingDownload != nil }, set: { if !$0 { model.droppingDownload = nil } }),
+                presenting: model.droppingDownload
+            ) { entry in
+                Button(entry.dropTitle, role: .destructive) { offline.drop(entry.id) }
+                Button("保留", role: .cancel) {}
+            } message: { _ in
+                Text("只删除这台 Mac 上的文件，作品和网盘不受影响。")
             }
             .alert(
                 "未找到作品文件",

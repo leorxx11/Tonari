@@ -92,9 +92,7 @@ struct VideoWall: View {
         ScrollView {
             if model.videoViewMode == .list {
                 LazyVStack(spacing: 0) {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        cell(item) { row(item, striped: index.isMultiple(of: 2)) }
-                    }
+                    ForEach(items) { item in cell(item) { row(item) } }
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
@@ -133,7 +131,7 @@ struct VideoWall: View {
             .contextMenu { menu(item) }
     }
 
-    private func row(_ item: VideoItem, striped: Bool) -> some View {
+    private func row(_ item: VideoItem) -> some View {
         HStack(spacing: 12) {
             VideoThumbnail(coverPath: item.coverPath, seed: item.id, cornerRadius: 5).frame(width: 75, height: 42)
             VStack(alignment: .leading, spacing: 2) {
@@ -152,7 +150,7 @@ struct VideoWall: View {
         .lineLimit(1)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(striped ? AnyShapeStyle(.quinary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 7))
+        .listRow()
     }
 
     @ViewBuilder private func menu(_ item: VideoItem) -> some View {

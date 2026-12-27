@@ -48,9 +48,7 @@ struct WorkList<Empty: View>: View {
         ScrollView {
             if model.viewMode == .list {
                 LazyVStack(spacing: 0) {
-                    ForEach(Array(works.enumerated()), id: \.element.id) { index, work in
-                        WorkRow(work: work, media: media[work], shape: shape, striped: index.isMultiple(of: 2), collectionId: collectionId)
-                    }
+                    ForEach(works) { WorkRow(work: $0, media: media[$0], shape: shape, collectionId: collectionId) }
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
@@ -159,7 +157,6 @@ private struct WorkRow: View {
     let work: Work
     let media: WorkMedia
     let shape: CoverShape
-    let striped: Bool
     let collectionId: String?
 
     @Environment(AppModel.self) private var model
@@ -186,7 +183,7 @@ private struct WorkRow: View {
             .lineLimit(1)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(striped ? AnyShapeStyle(.quinary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 7))
+            .listRow()
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -221,6 +218,7 @@ private struct WorkContextMenu: ViewModifier {
                 try! database.setFavorite(work.productId, !work.isFavorite)
             }
             Button("加入分组…", systemImage: "folder.badge.plus") { model.collectionPicker = .work(work) }
+            DownloadMenuItems(work: work, hasTracks: media.trackCount > 0)
             Divider()
             Button("重新扫描", systemImage: "arrow.clockwise") { model.rescanWork(work, database: database) }
                 .disabled(model.tasks.isBusy)

@@ -52,13 +52,6 @@ struct OfflineStatusLine: View {
     }
 }
 
-extension Notices {
-    /// Confirms a work was added to the queue, which doesn't move while paused.
-    func downloadAdded(paused: Bool) {
-        if paused { show("已加入下载，下载已暂停", .info) } else { show("已加入下载") }
-    }
-}
-
 /// A track's mark in the track list: an arrow once downloaded, a ring while
 /// it downloads, nothing otherwise.
 struct TrackDownloadMark: View {

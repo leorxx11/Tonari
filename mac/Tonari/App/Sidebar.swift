@@ -5,7 +5,9 @@ struct Sidebar: View {
     @Environment(MainWindow.self) private var window
     @Environment(AppModel.self) private var model
     @Environment(CloudAccounts.self) private var accounts
+    @Environment(OfflineDownloads.self) private var offline
     @Environment(\.appDatabase) private var database
+    @State private var unread = 0
     @State private var servers: [WebdavServer] = []
     @State private var deletingServer: WebdavServer?
     @State private var collections: [LibraryCollection] = []
@@ -16,8 +18,9 @@ struct Sidebar: View {
 
     var body: some View {
         List(selection: Binding(get: { window.selection }, set: { if let item = $0 { select(item) } })) {
-            row(.search, "搜索", "magnifyingglass")
             row(.home, "首页", "house")
+            row(.search, "搜索", "magnifyingglass")
+            row(.messages, "消息", "bell", badge: unread)
             Section("发现") {
                 ForEach(Catalog.allCases, id: \.self) { row(.discover($0), $0.label, $0.systemImage) }
                 row(.wishlist, "心愿单", "bookmark")
@@ -26,9 +29,19 @@ struct Sidebar: View {
                 ForEach(Catalog.allCases, id: \.self) { row(.works($0), $0.label, $0.systemImage) }
                 row(.videos, "视频", "film")
                 row(.favorites, "收藏", "heart")
+                HStack {
+                    Label("已下载", systemImage: "arrow.down.circle").listItemTint(.monochrome)
+                    if let progress = offline.overallProgress {
+                        Spacer(minLength: 0)
+                        if offline.paused { Image(systemName: "pause.fill").font(.caption) } else { ProgressRing(progress: progress) }
+                        Text(progress.formatted(.percent.precision(.fractionLength(0)))).font(.subheadline.monospacedDigit())
+                    }
+                }
+                .tag(SidebarItem.downloads)
                 row(.voiceActors, "声优", "music.mic")
                 row(.actresses, "女优", "person.crop.circle")
                 row(.history, "播放历史", "clock.arrow.circlepath")
+                row(.stats, "播放统计", "chart.bar")
             }
             Section {
                 ForEach(RemoteAccount.allCases) { account in
@@ -96,6 +109,9 @@ struct Sidebar: View {
             if window.selection == .server(server.id) { select(.home) }
         }
         .task {
+            await database.observe(AppEvents.unreadCount) { unread = $0 }
+        }
+        .task {
             await database.observe(WebdavServers.all) { servers = $0 }
         }
         .task(id: sort) {
@@ -103,23 +119,25 @@ struct Sidebar: View {
         }
     }
 
-    /// Cloud sources open where they were left.
+    /// Every page opens where it was left; cloud sources remember that across
+    /// launches.
     private func select(_ item: SidebarItem) {
-        model.libraryPath = switch item {
-        case .account(let account): lastPath(account)
-        case .server(let id): window.lastPath(under: servers.first { $0.id == id }!.root)
-        default: NavigationPath()
+        switch item {
+        case .account(let account):
+            if accounts.states[account] == nil { accounts.refresh(account) }
+            if accounts.states[account] != .loggedIn { window.forget(item) }
+            window.select(item, first: accounts.states[account] == .loggedIn ? window.lastPath(under: account.root) : NavigationPath(), in: model)
+        case .server(let id):
+            window.select(item, first: window.lastPath(under: servers.first { $0.id == id }!.root), in: model)
+        default:
+            window.select(item, in: model)
         }
-        window.selection = item
     }
 
-    private func lastPath(_ account: RemoteAccount) -> NavigationPath {
-        if accounts.states[account] == nil { accounts.refresh(account) }
-        return accounts.states[account] == .loggedIn ? window.lastPath(under: account.root) : NavigationPath()
-    }
-
-    private func row(_ item: SidebarItem, _ title: String, _ systemImage: String) -> some View {
-        Label(title, systemImage: systemImage).listItemTint(.monochrome).tag(item)
+    /// The badge goes inside the tag: around it, the list no longer finds the
+    /// tag and the row can't be selected.
+    private func row(_ item: SidebarItem, _ title: String, _ systemImage: String, badge: Int = 0) -> some View {
+        Label(title, systemImage: systemImage).listItemTint(.monochrome).badge(badge).tag(item)
     }
 }
 

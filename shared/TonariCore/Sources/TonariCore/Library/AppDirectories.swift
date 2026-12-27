@@ -19,4 +19,14 @@ extension URL {
         cachesDirectory
         #endif
     }
+
+    /// Emptied from the storage page, so on a Mac, where every app shares the
+    /// temporary folder, it's one of our own.
+    public static var appTemporary: URL {
+        #if os(macOS)
+        temporaryDirectory.appending(path: "Tonari")
+        #else
+        temporaryDirectory
+        #endif
+    }
 }

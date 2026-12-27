@@ -35,12 +35,13 @@ struct WorkHeader<Cover: View, Info: View>: View {
 struct WorkTitle: View {
     let work: Work
     let isWide: Bool
+    var showsOriginal = false
 
     @Environment(AppModel.self) private var model
     @Environment(\.chipRoute) private var chipRoute
 
     var body: some View {
-        Text(work.displayTitle)
+        Text(showsOriginal ? work.title : work.displayTitle)
             .font(.system(size: isWide ? 18 : 16, weight: .bold))
             .lineLimit(3)
             .textSelection(.enabled)
@@ -129,6 +130,7 @@ struct WorkCredits: View {
 /// offers to download.
 struct WorkDescriptionSection: View {
     let work: Work
+    let showsOriginal: Bool
 
     @Environment(MainWindow.self) private var window
     @Environment(AppModel.self) private var model
@@ -138,7 +140,8 @@ struct WorkDescriptionSection: View {
     @State private var downloads = 0
 
     var body: some View {
-        let html = work.descriptionHtmlZh.flatMap { $0.isEmpty ? nil : $0 } ?? work.descriptionHtml
+        let translated = work.descriptionHtmlZh.flatMap { $0.isEmpty ? nil : $0 }
+        let html = showsOriginal ? work.descriptionHtml : translated ?? work.descriptionHtml
         VStack(alignment: .leading, spacing: 12) {
             if !items.isEmpty {
                 Text("简介").font(.title3.bold())
@@ -208,6 +211,25 @@ struct WorkDescriptionSection: View {
             }
             downloads += 1
         }
+    }
+}
+
+/// Translating a work, and switching its page between the two.
+struct TranslationMenuItems: View {
+    let work: Work
+    var tracks: [Track] = []
+    @Binding var showsOriginal: Bool
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.appDatabase) private var database
+
+    var body: some View {
+        let isTranslated = work.isTranslated(tracks: tracks)
+        Button(isTranslated ? "重新翻译" : "翻译为中文", systemImage: "character.bubble") {
+            model.translate(work.productId, force: isTranslated, database: database) { showsOriginal = false }
+        }
+        .disabled(model.tasks.isBusy)
+        Button(showsOriginal ? "显示译文" : "显示原文", systemImage: "character.book.closed") { showsOriginal.toggle() }
     }
 }
 

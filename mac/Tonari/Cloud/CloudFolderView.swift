@@ -18,6 +18,8 @@ struct CloudFolderView: View {
     @Environment(\.appDatabase) private var database
     @State private var entries: [RemoteEntry] = []
     @State private var loaded = false
+    /// Some folders are works', which may have covers to leave room for.
+    @State private var holdsWorks = false
     @State private var error: Error?
     @State private var imported: [String: Work] = [:]
     @State private var keptVideos: Set<String> = []
@@ -50,10 +52,7 @@ struct CloudFolderView: View {
             if !shown.isEmpty {
                 LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
                     Section {
-                        ForEach(Array(shown.enumerated()), id: \.element.id) { index, entry in
-                            row(entry, among: shown)
-                                .background(index.isMultiple(of: 2) ? AnyShapeStyle(.quinary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 7))
-                        }
+                        ForEach(shown) { row($0, among: shown).listRow() }
                     } header: {
                         header
                     }
@@ -70,6 +69,9 @@ struct CloudFolderView: View {
         .sheet(item: $subtitlePreview) { SubtitlePreviewSheet(source: $0) }
         .sheet(item: $textPreview) { TextPreviewSheet(file: $0) }
         .documentPreview($documentPreview)
+        .onAppear {
+            if !loaded, let kept = window.listing(of: current) { show(kept) }
+        }
         .task(id: isShowing) {
             guard isShowing else { return }
             BrowseLocation.save(stack)
@@ -121,12 +123,13 @@ struct CloudFolderView: View {
 
     // MARK: - Rows
 
+    private var iconWidth: CGFloat { holdsWorks ? 48 : 24 }
     private static let sizeWidth: CGFloat = 84
     private static let dateWidth: CGFloat = 92
 
     private var header: some View {
         HStack(spacing: 12) {
-            sortButton(.name)
+            sortButton(.name).padding(.leading, iconWidth + 12)
             Spacer(minLength: 0)
             sortButton(.size).frame(width: Self.sizeWidth, alignment: .trailing)
             sortButton(.modifiedAt).frame(width: Self.dateWidth, alignment: .trailing)
@@ -187,7 +190,7 @@ struct CloudFolderView: View {
                 Image(systemName: playing ? (entry.kind == .video ? "play.rectangle.fill" : "waveform") : fileIcon(entry.kind.rawValue).0)
                     .font(.title3)
                     .foregroundStyle(playing ? AnyShapeStyle(Color.seal) : AnyShapeStyle(.secondary))
-                    .frame(width: 48)
+                    .frame(width: iconWidth)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(work?.displayTitle ?? entry.name).fontWeight(.medium)
@@ -253,6 +256,7 @@ struct CloudFolderView: View {
     private func open(_ entry: RemoteEntry, among shown: [RemoteEntry]) {
         switch entry.kind {
         case .folder:
+            window.keepListing(nil, of: entry)
             model.push(.remoteFolder(stack + [entry]))
         case .audio:
             let audio = shown.filter { $0.kind == .audio }
@@ -273,11 +277,18 @@ struct CloudFolderView: View {
         Task { await model.importRemoteFolder(folder, catalog: catalog, database: database, enrichment: enrichment) }
     }
 
+    private func show(_ listed: [RemoteEntry]) {
+        entries = listed
+        holdsWorks = listed.contains { $0.isFolder && Catalog.anyId($0.name) != nil }
+        loaded = true
+    }
+
     private func load() async {
         error = nil
         do {
-            entries = try await RemoteFiles(database).list(current)
-            loaded = true
+            let listed = try await RemoteFiles(database).list(current)
+            window.keepListing(listed, of: current)
+            show(listed)
         } catch {
             // Moving on to another folder cancels the request under way.
             if Task.isCancelled { return }

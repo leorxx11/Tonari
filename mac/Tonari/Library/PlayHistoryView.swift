@@ -14,8 +14,8 @@ struct PlayHistoryView: View {
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 0) {
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    Button { open(item) } label: { row(item, striped: index.isMultiple(of: 2)) }
+                ForEach(items) { item in
+                    Button { open(item) } label: { row(item) }
                         .buttonStyle(.plain)
                         .contextMenu {
                             Button("从历史中删除", systemImage: "trash") {
@@ -69,7 +69,7 @@ struct PlayHistoryView: View {
         return item.workId == nil ? item.entry.sourceName! : item.caption
     }
 
-    private func row(_ item: RecentItem, striped: Bool) -> some View {
+    private func row(_ item: RecentItem) -> some View {
         HStack(spacing: 12) {
             Group {
                 if item.video != nil {
@@ -89,7 +89,7 @@ struct PlayHistoryView: View {
         .lineLimit(1)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(striped ? AnyShapeStyle(.quinary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 7))
+        .listRow()
         .contentShape(.rect)
     }
 }

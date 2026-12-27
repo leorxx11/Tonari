@@ -52,7 +52,7 @@ struct LibraryUpdateView: View {
                 ActionRow(
                     "更新统计数据",
                     value: statsRefreshedAt > 0 ? Date(timeIntervalSince1970: statsRefreshedAt).formatted(.relative(presentation: .named)) : "从未",
-                    action: refreshAllStats
+                    action: { model.refreshAllStats(with: enrichment) }
                 )
                 .disabled(model.tasks.isBusy || counts.enrichedTotal == 0)
             }
@@ -107,26 +107,6 @@ struct LibraryUpdateView: View {
 
     private func startOutdatedUpgrade() {
         if model.hasServer(for: "更新资料") { enrichment.startUpgrade(notices: model.notices) }
-    }
-
-    private func refreshAllStats() {
-        guard model.hasServer(for: "更新统计数据") else { return }
-        let tasks = model.tasks
-        let service = enrichment.service
-        Task {
-            await tasks.run("更新统计数据", detail: "准备中") {
-                let result = await service.refreshAllStats { done, total in
-                    Task { @MainActor in tasks.report("正在批量更新 \(done)/\(total)…") }
-                }
-                if result.updated > 0 {
-                    statsRefreshedAt = Date.now.timeIntervalSince1970
-                }
-                if result.total == 0 { return "没有可更新统计数据的作品" }
-                return result.failed == 0
-                    ? "已更新 \(result.updated) 部作品的统计数据"
-                    : "已更新 \(result.updated)/\(result.total) 部，\(result.failed) 部失败"
-            }
-        }
     }
 }
 

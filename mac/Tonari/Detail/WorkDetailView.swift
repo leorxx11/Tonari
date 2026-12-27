@@ -17,6 +17,7 @@ struct WorkDetailView: View {
     @State private var coverIndex: Int? = 0
     @State private var isWide = true
     @State private var titleHidden = false
+    @State private var showsOriginal = false
     @State private var subtitlePreview: SubtitlePreviewSource?
 
     private struct Snapshot: Sendable {
@@ -35,7 +36,7 @@ struct WorkDetailView: View {
                     if !isWide { FactLine(facts: WorkFact.dlsite(work)) }
                     WorkTags(work: work)
                     trackSection(snapshot).padding(.top, 20)
-                    WorkDescriptionSection(work: work)
+                    WorkDescriptionSection(work: work, showsOriginal: showsOriginal)
                     WorkCredits(work: work)
                 }
                 .padding(.horizontal, 24)
@@ -85,7 +86,7 @@ struct WorkDetailView: View {
             }
             .frame(width: isWide ? 236 : 190)
         } info: {
-            WorkTitle(work: work, isWide: isWide)
+            WorkTitle(work: work, isWide: isWide, showsOriginal: showsOriginal)
             Spacer(minLength: 12)
             playButtons(work)
         }
@@ -107,6 +108,7 @@ struct WorkDetailView: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(PillButtonStyle())
+            DownloadButton(work: work, folder: folder)
         }
     }
 
@@ -131,7 +133,10 @@ struct WorkDetailView: View {
                 }
                 .padding(.bottom, 6)
                 ForEach(Array(folder.tracks.enumerated()), id: \.element.id) { index, track in
-                    TrackRow(number: index + 1, track: track, subtitled: snapshot.subtitled.contains(track.id)) {
+                    TrackRow(
+                        number: index + 1, track: track, title: showsOriginal ? track.title : track.titleZh ?? track.title,
+                        subtitled: snapshot.subtitled.contains(track.id)
+                    ) {
                         play(folder, at: index)
                     } previewSubtitle: {
                         subtitlePreview = .track(track)
@@ -153,8 +158,6 @@ struct WorkDetailView: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .overlay(alignment: .top) { Divider() }
-                .padding(.top, 6)
             }
         }
     }
@@ -204,8 +207,11 @@ struct WorkDetailView: View {
             Menu("更多", systemImage: "ellipsis") {
                 if let work = snapshot?.work {
                     Button("加入分组…", systemImage: "folder.badge.plus") { model.collectionPicker = .work(work) }
+                    DownloadMenuItems(work: work, hasTracks: !snapshot!.tracks.isEmpty)
                     RevealWorkButton(work: work)
                     Link(destination: DLsite.workURL(productId)) { Label("在 DLsite 中打开", systemImage: "safari") }
+                    Divider()
+                    TranslationMenuItems(work: work, tracks: snapshot!.tracks, showsOriginal: $showsOriginal)
                     Divider()
                     Group {
                         Button("刷新资料", systemImage: "arrow.triangle.2.circlepath") {
@@ -231,6 +237,7 @@ struct WorkDetailView: View {
 private struct TrackRow: View {
     let number: Int
     let track: Track
+    let title: String
     let subtitled: Bool
     let play: () -> Void
     let previewSubtitle: () -> Void
@@ -259,10 +266,11 @@ private struct TrackRow: View {
                 }
             }
             .frame(width: 24)
-            Text(track.titleZh ?? track.title)
+            Text(title)
                 .fontWeight(isCurrent ? .semibold : .regular)
                 .lineLimit(1)
             Spacer(minLength: 0)
+            TrackDownloadMark(track: track)
             if subtitled {
                 Image(systemName: "quote.bubble").foregroundStyle(.secondary).help("有字幕")
             }
@@ -275,7 +283,7 @@ private struct TrackRow: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 36)
-        .background(number.isMultiple(of: 2) ? AnyShapeStyle(.clear) : AnyShapeStyle(.quinary), in: .rect(cornerRadius: 7))
+        .listRow()
         .contentShape(.rect)
         .onTapGesture(count: 2, perform: play)
         .onHover { hovering = $0 }

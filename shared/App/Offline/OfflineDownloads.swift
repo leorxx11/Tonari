@@ -1,11 +1,10 @@
 import Foundation
 import Observation
 import TonariCore
-import UIKit
 
 /// Downloads the tracks of kept-offline 115 works on a background URLSession,
 /// which carries on while the app is suspended or gone, from a window of
-/// tracks handed over ahead of time.
+/// tracks handed over ahead of time, as many as the platform calls for.
 ///
 /// iOS throttles tasks created while the app is in the background (measured
 /// 1.8 MB/s against 11.7 MB/s), while ones created in the foreground keep full
@@ -15,14 +14,22 @@ import UIKit
 /// and coming back fills the rest of the window beside it.
 @Observable
 final class OfflineDownloads {
+    /// What the phone and the Mac do differently.
+    struct Platform {
+        /// Tracks handed over at once while downloads get full speed.
+        let windowCount: Int
+        /// Downloads started now get full speed.
+        let isFullSpeed: () -> Bool
+        /// The user has the app in front of them, so a banner reaches them.
+        let isInFront: () -> Bool
+    }
+
     static let sessionId = "tonari.offline"
     /// Handed over by the app delegate when the system wakes the app for
     /// finished downloads; called once nothing is left to hand to the session.
     static var backgroundCompletion: (() -> Void)?
-    private static let pausedKey = "offline.paused"
-    /// Fifteen tracks, and at most about 15 minutes at full speed: within the
-    /// shortest link seen (32 minutes).
-    private static let windowCount = 15
+    static let pausedKey = "offline.paused"
+    /// About 15 minutes at full speed: within the shortest link seen (32 minutes).
     private static let windowBytes = 10_000_000_000
 
     /// Every kept work and how far it has got, oldest first.
@@ -43,6 +50,7 @@ final class OfflineDownloads {
     let notifications = DownloadNotifications()
     @ObservationIgnored private let database: AppDatabase
     @ObservationIgnored private let notices: Notices
+    @ObservationIgnored private let platform: Platform
     @ObservationIgnored private let files = OfflineFiles.shared
     @ObservationIgnored private var session: URLSession!
     @ObservationIgnored private var adoption: Task<Void, Never>!
@@ -56,9 +64,10 @@ final class OfflineDownloads {
     @ObservationIgnored private var needsRefill = false
     @ObservationIgnored private var eventsFinished = false
 
-    init(database: AppDatabase, notices: Notices) {
+    init(database: AppDatabase, notices: Notices, platform: Platform) {
         self.database = database
         self.notices = notices
+        self.platform = platform
         let configuration = URLSessionConfiguration.background(withIdentifier: Self.sessionId)
         configuration.sessionSendsLaunchEvents = true
         configuration.isDiscretionary = false
@@ -114,7 +123,9 @@ final class OfflineDownloads {
     func progressText(of entry: OfflineQueries.Entry) -> String {
         let status = entry.status
         let done = Int(progress(of: entry) * Double(status.totalBytes))
-        let state = paused ? "已暂停" : submitted.keys.contains { $0.hasPrefix(entry.id + "/") } ? "正在下载" : "等待下载"
+        // Between two tracks the next one's link is still being resolved.
+        let running = submitted.keys.contains { $0.hasPrefix(entry.id + "/") } || resolving.contains { $0.hasPrefix(entry.id + "/") }
+        let state = paused ? "已暂停" : running ? "正在下载" : "等待下载"
         return "\(state) \(status.downloaded)/\(status.total) · \(Formatting.bytes(done)) / \(Formatting.bytes(status.totalBytes))"
     }
 
@@ -150,6 +161,10 @@ final class OfflineDownloads {
         session.getAllTasks { $0.forEach { $0.cancel() } }
     }
 
+    func togglePaused() {
+        if paused { resume() } else { pause() }
+    }
+
     func resume() {
         paused = false
         retried.removeAll()
@@ -168,10 +183,6 @@ final class OfflineDownloads {
 
     private static func path(_ track: Track) -> String {
         "\(track.workId)/\(track.relativePath)"
-    }
-
-    private var isActive: Bool {
-        UIApplication.shared.applicationState == .active
     }
 
     private func keptChanged(_ works: [OfflineWork]) {
@@ -207,14 +218,14 @@ final class OfflineDownloads {
             needsRefill = true
             return
         }
-        let foreground = isActive
+        let foreground = platform.isFullSpeed()
         let pending = try! database.reader.read { try OfflineQueries.pending($0, files: files) }
         let queued = pending.filter { submitted[Self.path($0)] != nil }
         let picks = paused ? [] : OfflineWindow.next(
             pending.filter { submitted[Self.path($0)] == nil && !resolving.contains(Self.path($0)) },
             queuedCount: queued.count,
             queuedBytes: queued.reduce(0) { $0 + $1.fileSizeBytes - (written[Self.path($1)] ?? 0) },
-            limitCount: foreground ? Self.windowCount : 1, limitBytes: Self.windowBytes
+            limitCount: foreground ? platform.windowCount : 1, limitBytes: Self.windowBytes
         )
         guard !picks.isEmpty else { return finishBackgroundEvents() }
         DiagnosticLog.shared.write("offline", "window_refill", ["queued": queued.count, "count": picks.count, "foreground": foreground])
@@ -222,7 +233,7 @@ final class OfflineDownloads {
         resolving.formUnion(picks.map(Self.path))
         Task {
             for track in picks {
-                if paused || (foreground && !isActive) {
+                if paused || (foreground && !platform.isFullSpeed()) {
                     resolving.remove(Self.path(track))
                     continue
                 }
@@ -253,7 +264,7 @@ final class OfflineDownloads {
             task.taskDescription = path
             submitted[path] = task.taskIdentifier
             task.resume()
-            DiagnosticLog.shared.write("offline", "download_submit", ["track": path, "background": !isActive])
+            DiagnosticLog.shared.write("offline", "download_submit", ["track": path, "background": !platform.isFullSpeed()])
         } catch {
             fail(track, error.localizedDescription)
         }
@@ -309,7 +320,7 @@ final class OfflineDownloads {
     // MARK: - Telling the user
 
     private func announceDone(_ work: Work) {
-        if isActive {
+        if platform.isInFront() {
             notices.show("《\(work.displayTitle)》已下载完成")
         } else {
             notifications.post(title: "下载完成", body: work.displayTitle, opening: .work(work.productId))
@@ -325,11 +336,18 @@ final class OfflineDownloads {
             category: "offline", title: "离线下载已暂停", detail: reason,
             productId: track.workId, workTitle: title, action: .resumeDownloads
         )
-        if isActive {
+        if platform.isInFront() {
             notices.show("离线下载已暂停：\(reason)", .failure)
         } else {
             notifications.post(title: "离线下载已暂停", body: reason, opening: .messages)
         }
+    }
+}
+
+extension Notices {
+    /// Confirms a work was added to the queue, which doesn't move while paused.
+    func downloadAdded(paused: Bool) {
+        if paused { show("已加入下载，下载已暂停", .info) } else { show("已加入下载") }
     }
 }
 

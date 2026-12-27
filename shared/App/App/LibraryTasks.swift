@@ -170,4 +170,100 @@ extension AppModel {
         default: return try await RemoteImport.webdav(database, client: try database.webdavClient(folder.serverId!)).reimportWork(work)
         }
     }
+
+    /// Translates what a work is missing, or with `force` redoes it all;
+    /// `done` runs once the translation is in.
+    func translate(_ productId: String, force: Bool, database: AppDatabase, done: @escaping () -> Void) {
+        let tasks = tasks
+        let translation = WorkTranslation(database: database)
+        Task {
+            await tasks.run("翻译", detail: productId) {
+                try await translation.translate(productId, force: force) { stage in
+                    let text = switch stage {
+                    case .title: "翻译标题"
+                    case .description(let done, let total): "翻译简介 \(done)/\(total) 段"
+                    case .trackNames(let done, let total): "翻译曲目名 \(done)/\(total)"
+                    }
+                    Task { @MainActor in tasks.report(text) }
+                }
+                done()
+                return "翻译完成"
+            }
+        }
+    }
+
+    /// Brings the ratings, sales and ranks of the whole library up to date.
+    func refreshAllStats(with enrichment: EnrichmentQueue) {
+        guard hasServer(for: "更新统计数据") else { return }
+        let tasks = tasks
+        let service = enrichment.service
+        Task {
+            await tasks.run("更新统计数据", detail: "准备中") {
+                let result = await service.refreshAllStats { done, total in
+                    Task { @MainActor in tasks.report("正在批量更新 \(done)/\(total)…") }
+                }
+                if result.updated > 0 {
+                    UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: LibraryUpdate.statsRefreshedKey)
+                }
+                if result.total == 0 { return "没有可更新统计数据的作品" }
+                return result.failed == 0
+                    ? "已更新 \(result.updated) 部作品的统计数据"
+                    : "已更新 \(result.updated)/\(result.total) 部，\(result.failed) 部失败"
+            }
+        }
+    }
+
+    /// Writes a backup into `folder`, leaving out the secrets named.
+    func exportBackup(to folder: URL, dirs: [BackupDir], withoutSecrets skipped: Set<String> = [], database: AppDatabase) {
+        let tasks = tasks
+        Task {
+            await tasks.run("备份", detail: "准备中") {
+                let backup = try await Self.writeBackup(of: database, into: folder, dirs: dirs, withoutSecrets: skipped, tasks: tasks)
+                UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: BackupExport.lastExportedKey)
+                try database.logEvent(category: "backup", severity: .info, title: "备份完成", detail: backup.lastPathComponent)
+                return "备份完成：\(backup.lastPathComponent)"
+            }
+        }
+    }
+
+    @concurrent
+    private static func writeBackup(
+        of database: AppDatabase, into url: URL, dirs: [BackupDir], withoutSecrets skipped: Set<String>, tasks: LibraryTasks
+    ) async throws -> URL {
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        var reported = ""
+        return try BackupExport.run(
+            database: database,
+            documents: .appData,
+            into: url,
+            dirs: dirs,
+            prefs: UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier!)!,
+            secrets: try KeychainStore.shared.all().filter { !skipped.contains($0.key) }
+        ) { stage, done, total in
+            // Image folders are thousands of small files; report per percent.
+            let text = total > 1
+                ? "\(stage) \(done * 100 / total)% · \(total.formatted(.byteCount(style: .file)))"
+                : stage
+            guard text != reported else { return }
+            reported = text
+            Task { @MainActor in tasks.report(text) }
+        }
+    }
+}
+
+extension BackupDir {
+    @concurrent
+    static func sizes() async -> [BackupDir: Int64] {
+        Dictionary(uniqueKeysWithValues: allCases.map { ($0, try! $0.size(in: .appData)) })
+    }
+}
+
+extension Work {
+    /// Everything there is to translate has been, `tracks` included.
+    func isTranslated(tracks: [Track] = []) -> Bool {
+        titleZh?.isEmpty == false
+            && (descriptionHtml?.isEmpty != false || descriptionHtmlZh?.isEmpty == false)
+            && tracks.allSatisfy { $0.titleZh?.isEmpty == false }
+    }
 }

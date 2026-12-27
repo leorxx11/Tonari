@@ -5,6 +5,7 @@ import TonariCore
 struct FanzaTitle: View {
     let work: Work
     let isWide: Bool
+    var showsOriginal = false
 
     @Environment(AppModel.self) private var model
 
@@ -13,7 +14,7 @@ struct FanzaTitle: View {
 
     var body: some View {
         FanzaBadges(detail: work.fanzaDetail).padding(.bottom, work.fanzaDetail == nil ? 0 : 7)
-        Text(work.displayTitle)
+        Text(showsOriginal ? work.title : work.displayTitle)
             .font(.system(size: isWide ? 18 : 16, weight: .bold))
             .lineLimit(3)
             .textSelection(.enabled)

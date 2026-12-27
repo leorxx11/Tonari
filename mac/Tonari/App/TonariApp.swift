@@ -1,4 +1,5 @@
 import AppKit
+import MetricKit
 import SwiftUI
 import TonariCore
 
@@ -12,24 +13,35 @@ struct TonariApp: App {
     @State private var player: PlaybackController
     @State private var video: VideoController
     @State private var nowPlaying: NowPlaying
+    @State private var offline: OfflineDownloads
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
     @AppStorage(Appearance.preferenceKey) private var appearance = Appearance.system
     private let database: AppDatabase
+    private let crashReporter: CrashReporter
 
     init() {
         do {
             try FileManager.default.createDirectory(at: .appData, withIntermediateDirectories: true)
-            try Self.applyRestore()
+            let restored = try Self.applyRestore()
             database = try AppDatabase.open(in: .appData)
+            // A phone's backup lists what the phone keeps, which is for the
+            // user to start here.
+            if restored, try database.reader.read({ try !OfflineQueries.all($0).isEmpty }) {
+                UserDefaults.standard.set(true, forKey: OfflineDownloads.pausedKey)
+            }
         } catch {
             fatalError("Failed to open the library: \(error)")
         }
+        crashReporter = CrashReporter(database: database)
+        MXMetricManager.shared.add(crashReporter)
         let model = AppModel(database: database)
         // Every page opens on one stack; the sidebar picks its root.
         model.tab = .library
         let enrichment = EnrichmentQueue(database: database)
         Task { [database] in
+            try! database.remindStatsRefreshIfDue(defaults: .standard)
+            try! database.notifyMetadataUpgradeIfNeeded(defaults: .standard)
             async let lists: Void = model.discover.refreshStale()
             async let fanzaLists: Void = model.fanzaDiscover.refreshStale()
             await WorkImages.prune(database)
@@ -48,17 +60,26 @@ struct TonariApp: App {
             }
         }
         let window = MainWindow()
+        let offline = OfflineDownloads(database: database, notices: model.notices, platform: .mac)
+        offline.notifications.open = { target in
+            switch target {
+            case .work(let productId): window.openWork(productId, in: model)
+            case .messages: window.open(.messages, in: model)
+            }
+        }
         video.isInBackground = { !window.showsVideo }
         _window = State(initialValue: window)
         _model = State(initialValue: model)
         _enrichment = State(initialValue: enrichment)
         _player = State(initialValue: player)
         _video = State(initialValue: video)
+        _offline = State(initialValue: offline)
         _nowPlaying = State(initialValue: NowPlaying(audio: player, video: video))
     }
 
-    /// Swaps in a backup staged from settings, before the library opens.
-    private static func applyRestore() throws {
+    /// Swaps in a backup staged from settings, before the library opens; says
+    /// whether there was one.
+    private static func applyRestore() throws -> Bool {
         let summary = try BackupRestore.applyPending(in: .appData, defaults: .standard) { secrets in
             // A Baidu refresh token works once: sharing the phone's would sign
             // out whichever of the two refreshes second.
@@ -71,6 +92,7 @@ struct TonariApp: App {
                 "prefs": summary.prefs, "secrets": summary.secrets, "dirs": summary.dirs,
             ])
         }
+        return summary != nil
     }
 
     var body: some Scene {
@@ -134,6 +156,7 @@ struct TonariApp: App {
                 .environment(model)
                 .environment(enrichment)
                 .environment(player)
+                .environment(offline)
                 .environment(\.appDatabase, database)
         }
     }
@@ -147,6 +170,7 @@ struct TonariApp: App {
             .environment(player)
             .environment(video)
             .environment(nowPlaying)
+            .environment(offline)
             .environment(\.appDatabase, database)
     }
 }

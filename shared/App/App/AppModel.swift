@@ -106,6 +106,8 @@ final class AppModel {
     var collectionPicker: CollectionMember?
     /// Work awaiting confirmation to be removed from the library.
     var removingWork: Work?
+    /// Download awaiting confirmation to be deleted, on the Mac.
+    var droppingDownload: OfflineQueries.Entry?
     /// Work whose single-work rescan found its folder missing or empty.
     var missingRescanWork: Work?
     let tasks: LibraryTasks

@@ -74,7 +74,7 @@ struct TonariApp: App {
             _subtitlePiP = State(initialValue: subtitlePiP)
             _video = State(initialValue: video)
             _nowPlaying = State(initialValue: NowPlaying(audio: player, video: video))
-            let offline = OfflineDownloads(database: database, notices: model.notices)
+            let offline = OfflineDownloads(database: database, notices: model.notices, platform: .phone)
             offline.notifications.open = { target in
                 switch target {
                 case .work(let productId): model.openWork(productId)

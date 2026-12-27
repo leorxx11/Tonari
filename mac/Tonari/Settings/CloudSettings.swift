@@ -49,10 +49,7 @@ struct CloudSettings: View {
         .formStyle(.grouped)
         .sheet(item: $form) { WebdavFormSheet(server: $0.server) }
         .confirmingDeletion(of: $deleting) { server in
-            if window.selection == .server(server.id) {
-                model.libraryPath = NavigationPath()
-                window.selection = .home
-            }
+            if window.selection == .server(server.id) { window.select(.home, in: model) }
         }
         .alert(
             "退出\(signingOut?.name ?? "")？",
@@ -60,6 +57,7 @@ struct CloudSettings: View {
         ) { account in
             Button("退出登录", role: .destructive) {
                 if window.selection == .account(account) { model.libraryPath = NavigationPath() }
+                window.forget(.account(account))
                 accounts.signOut(account)
             }
             Button("取消", role: .cancel) {}
@@ -73,8 +71,7 @@ struct CloudSettings: View {
     }
 
     private func signIn(_ account: RemoteAccount) {
-        model.libraryPath = NavigationPath()
-        window.selection = .account(account)
+        window.open(.account(account), in: model)
         openWindow(id: "main")
     }
 }

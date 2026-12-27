@@ -72,7 +72,7 @@ struct BackupView: View {
         .navigationTitle("备份与恢复")
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            sizes = await Self.sizes()
+            sizes = await BackupDir.sizes()
         }
         .confirmationDialog("导出备份", isPresented: $confirmingExport, titleVisibility: .visible) {
             Button("选择保存位置…") {
@@ -84,7 +84,11 @@ struct BackupView: View {
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
             guard case .success(let url) = result else { return }
-            if pickingForExport { export(to: url) } else { inspect(url) }
+            if pickingForExport {
+                model.exportBackup(to: url, dirs: BackupDir.allCases.filter(included.contains), database: database)
+            } else {
+                inspect(url)
+            }
         }
         .alert("确认恢复？", isPresented: isConfirming) {
             Button("取消", role: .cancel) {
@@ -98,48 +102,6 @@ struct BackupView: View {
             if case .confirming(_, let manifest) = phase {
                 Text("备份时间：\(manifest.createdAt.prefix(16).replacingOccurrences(of: "T", with: " "))\n恢复会覆盖当前的媒体库数据和设置，且无法撤销。本地文件夹来源之后需要重新授权一次。")
             }
-        }
-    }
-
-    @concurrent
-    private static func sizes() async -> [BackupDir: Int64] {
-        Dictionary(uniqueKeysWithValues: BackupDir.allCases.map { ($0, try! $0.size(in: .documentsDirectory)) })
-    }
-
-    private func export(to url: URL) {
-        let tasks = model.tasks
-        let database = database
-        let dirs = BackupDir.allCases.filter(included.contains)
-        Task {
-            await tasks.run("备份", detail: "准备中") {
-                let backup = try await Self.write(database: database, into: url, dirs: dirs, tasks: tasks)
-                UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: BackupExport.lastExportedKey)
-                try database.logEvent(category: "backup", severity: .info, title: "备份完成", detail: backup.lastPathComponent)
-                return "备份完成：\(backup.lastPathComponent)"
-            }
-        }
-    }
-
-    @concurrent
-    private static func write(database: AppDatabase, into url: URL, dirs: [BackupDir], tasks: LibraryTasks) async throws -> URL {
-        let accessing = url.startAccessingSecurityScopedResource()
-        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-        var reported = ""
-        return try BackupExport.run(
-            database: database,
-            documents: .documentsDirectory,
-            into: url,
-            dirs: dirs,
-            prefs: UserDefaults.standard.persistentDomain(forName: Bundle.main.bundleIdentifier!)!,
-            secrets: try KeychainStore.shared.all()
-        ) { stage, done, total in
-            // Image folders are thousands of small files; report per percent.
-            let text = total > 1
-                ? "\(stage) \(done * 100 / total)% · \(total.formatted(.byteCount(style: .file)))"
-                : stage
-            guard text != reported else { return }
-            reported = text
-            Task { @MainActor in tasks.report(text) }
         }
     }
 
