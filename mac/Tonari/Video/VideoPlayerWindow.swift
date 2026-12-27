@@ -34,7 +34,7 @@ struct VideoPlayerWindow: View {
     var body: some View {
         ZStack {
             Color.black
-            VideoPicture()
+            VideoPicture(host: host)
             // Over the picture, whose view would keep the clicks.
             Color.clear
                 .contentShape(.rect)
@@ -241,6 +241,7 @@ private struct VideoWindowEvents: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onReceive(events(NSWindow.willCloseNotification)) { _ in
+                host.willClose()
                 mainWindow.showsVideo = false
                 video.setTemporaryRate(nil)
                 if video.isPlaying || video.isLoading { video.pause() }

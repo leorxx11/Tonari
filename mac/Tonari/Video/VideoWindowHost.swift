@@ -8,6 +8,7 @@ import SwiftUI
 @Observable
 final class VideoWindowHost {
     private(set) var isFullScreen = false
+    private(set) var closings = 0
     @ObservationIgnored private(set) weak var window: NSWindow?
     @ObservationIgnored private var videoSize: CGSize?
 
@@ -17,6 +18,10 @@ final class VideoWindowHost {
         // The buttons of an inactive window vanish on black in light mode.
         window.appearance = NSAppearance(named: .darkAqua)
         fit(videoSize)
+    }
+
+    func willClose() {
+        closings += 1
     }
 
     func toggleFullScreen() {
