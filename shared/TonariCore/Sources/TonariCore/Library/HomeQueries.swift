@@ -17,22 +17,29 @@ public enum HomeQueries {
         public let playedAt: Date
     }
 
-    /// What the home page offers to pick up: whichever came last of the
-    /// latest audio work and the latest video left unfinished.
+    /// What the home page offers to pick up: an audio work, or a video left
+    /// unfinished.
     public enum Resume: Sendable {
         case work(ContinueListening)
         case video(VideoProgress)
+
+        var playedAt: Date {
+            switch self {
+            case .work(let listening): listening.playedAt
+            case .video(let progress): progress.playedAt
+            }
+        }
     }
 
     public static func resume(_ db: Database) throws -> Resume? {
-        let work = try continueListening(db)
-        let video = try PlaybackStore.continueWatching(limit: 1, db).first
-        switch (work, video) {
-        case let (work?, video?): return video.playedAt > work.playedAt ? .video(video) : .work(work)
-        case let (work?, nil): return .work(work)
-        case let (nil, video?): return .video(video)
-        case (nil, nil): return nil
-        }
+        try resumes(limit: 1, db).first
+    }
+
+    /// Audio works and videos together, latest first.
+    public static func resumes(limit: Int, _ db: Database) throws -> [Resume] {
+        let works = try continueListening(limit: limit, db).map(Resume.work)
+        let videos = try PlaybackStore.continueWatching(limit: limit, db).map(Resume.video)
+        return Array((works + videos).sorted { $0.playedAt > $1.playedAt }.prefix(limit))
     }
 
     /// A tag with how many library works carry it and how long it was
@@ -43,16 +50,17 @@ public enum HomeQueries {
         public let listenedMs: Int
     }
 
-    /// The work of the latest audio entry in the play history.
-    public static func continueListening(_ db: Database) throws -> ContinueListening? {
+    /// The works of the latest audio entries in the play history.
+    public static func continueListening(limit: Int, _ db: Database) throws -> [ContinueListening] {
         let entries = try PlayHistoryEntry.filter(Column("kind") == "work").order(Column("played_at").desc).fetchAll(db)
-        for entry in entries {
+        var found: [ContinueListening] = []
+        for entry in entries where found.count < limit {
             guard let work = try entry.workId.flatMap({ try Work.fetchOne(db, key: $0) }), !work.isRemoved else { continue }
             let track = try work.lastPlayedTrackId.flatMap { try Track.fetchOne(db, key: $0) }
             let remaining = track.flatMap { $0.durationMs > 0 ? max(0, $0.durationMs - $0.lastPositionMs) : nil }
-            return ContinueListening(work: work, trackNumber: try trackNumber(of: work, db), remainingMs: remaining, playedAt: entry.playedAt)
+            found.append(ContinueListening(work: work, trackNumber: try trackNumber(of: work, db), remainingMs: remaining, playedAt: entry.playedAt))
         }
-        return nil
+        return found
     }
 
     /// Position of the work's last track within its folder, as its track

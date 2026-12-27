@@ -172,7 +172,7 @@ struct HomeQueriesTests {
                 ).insert(db)
             }
         }
-        #expect(try database.reader.read(HomeQueries.continueListening)?.work.productId == "RJ2")
+        #expect(try database.reader.read { try HomeQueries.continueListening(limit: 2, $0) }.map(\.work.productId) == ["RJ2"])
     }
 
     @Test func resumeOffersWhicheverCameLast() throws {
@@ -199,5 +199,17 @@ struct HomeQueriesTests {
         try database.writer.write { try video("half", minutesAgo: 2, positionMs: 60_000).insert($0) }
         guard case .video(let progress) = try database.reader.read(HomeQueries.resume) else { Issue.record("expected the video"); return }
         #expect(progress.video.pickcode == "half")
+
+        try database.writer.write { try video("older", minutesAgo: 9, positionMs: 60_000).insert($0) }
+        func ids(limit: Int) throws -> [String] {
+            try database.reader.read { try HomeQueries.resumes(limit: limit, $0) }.map {
+                switch $0 {
+                case .work(let work): work.work.productId
+                case .video(let progress): progress.video.pickcode!
+                }
+            }
+        }
+        #expect(try ids(limit: 5) == ["half", "RJ1", "older"])
+        #expect(try ids(limit: 2) == ["half", "RJ1"])
     }
 }

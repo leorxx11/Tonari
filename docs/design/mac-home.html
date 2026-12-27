@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mac 版：首页顶部</title>
+<style>
+:root{--seal:#e04b40;--page:#ececeb;--ink:#1a1a19;--ink2:#5f5e5a;--note:#fff;--line:rgba(0,0,0,.1);
+--win:#fff;--text:#1d1d1f;--sub:#7c7c81;--sep:rgba(0,0,0,.1);--fill:rgba(0,0,0,.06);--edge:rgba(0,0,0,.14);--btn:#1d1d1f;--btnt:#fff}
+:root.dark{--page:#111;--ink:#f1efe8;--ink2:#b4b2a9;--note:#1d1d1d;--line:rgba(255,255,255,.12);
+--win:#1f1f1f;--text:#ececee;--sub:#98989d;--sep:rgba(255,255,255,.12);--fill:rgba(255,255,255,.1);--edge:rgba(255,255,255,.16);--btn:#f2f2f4;--btnt:#1d1d1f}
+*{box-sizing:border-box}
+body{margin:0;padding:28px 20px 60px;background:var(--page);color:var(--ink);font:13px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans",sans-serif}
+main{max-width:1049px;margin:0 auto}
+h1{font-size:22px;margin:0 0 6px}
+h2{font-size:18px;margin:44px 0 4px}
+h3{font-size:13px;font-weight:500;color:var(--ink2);margin:22px 0 8px}
+.lead{font-size:14px;line-height:1.7;color:var(--ink2);margin:0 0 12px;max-width:760px}
+.theme{position:fixed;right:20px;top:20px;z-index:9;border:1px solid var(--line);background:var(--note);color:var(--ink);border-radius:16px;padding:7px 14px;font:inherit;cursor:pointer}
+.win{width:1049px;border-radius:12px;background:var(--win);color:var(--text);overflow:hidden;box-shadow:0 0 0 1px var(--edge),0 12px 30px rgba(0,0,0,.22)}
+.bar{height:52px;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid var(--sep);font-size:15px;font-weight:600}
+.bar span{flex:1}
+.cap{display:inline-flex;align-items:center;height:32px;border-radius:16px;background:var(--fill);padding:0 4px}
+.cap svg{width:18px;height:18px;margin:0 6px}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.body{padding:20px 24px 10px}
+.cv{border-radius:10px;position:relative;overflow:hidden;flex:none;background:var(--c)}
+.cv:before{content:"";position:absolute;width:56%;aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.18);right:-8%;top:-20%}
+.cv:after{content:"";position:absolute;width:80%;aspect-ratio:1;border-radius:50%;background:rgba(0,0,0,.12);left:-26%;bottom:-70%}
+.dots{position:absolute;bottom:9px;left:0;right:0;display:flex;gap:5px;justify-content:center;z-index:1}
+.dots i{width:6px;height:6px;border-radius:50%;background:#fff;opacity:.45}.dots i:first-child{opacity:1}
+.body{padding:20px 24px 26px}
+.sec{font-size:17px;font-weight:700;margin:0 0 12px}
+.row{display:flex;gap:16px;margin-top:28px;flex-wrap:wrap}.row .sec{width:100%;margin-bottom:-4px}
+.b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s{color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pg{position:absolute;left:8px;right:8px;bottom:8px;height:4px;border-radius:2px;background:rgba(255,255,255,.35);z-index:1}
+.pg i{display:block;height:4px;border-radius:2px;background:#fff}
+.go{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#e04b40,#a3221d);color:#f7e9c8;display:flex;align-items:center;justify-content:center;z-index:1}
+.go svg{width:20px;height:20px;fill:currentColor}
+.a{display:flex;gap:28px;align-items:stretch}
+.a .big{flex:none}.a .big .b{font-size:17px;font-weight:700;margin-top:10px}.a .big .s{margin-top:2px}
+.ls{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between}
+.li{display:flex;gap:13px;align-items:center;min-width:0}
+.li .tx{flex:1;min-width:0}.li .cv{border-radius:6px}.li .pg{left:5px;right:5px;bottom:5px;height:3px}.li .pg i{height:3px}
+.li>svg{width:17px;height:17px;color:var(--sub);flex:none;margin-right:4px}
+.card .b{margin-top:8px}
+.c{display:flex;gap:26px}.c .in{flex:1;min-width:0;display:flex;flex-direction:column}
+.c .t{font-size:20px;font-weight:700;line-height:1.35;margin-top:3px}.cast{color:var(--seal);font-size:14px;margin-top:6px}.c .s{margin-top:3px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:32px;border-radius:16px;padding:0 15px;background:var(--fill);font-weight:500}
+.pill svg{width:16px;height:16px}.pill.solid{background:var(--btn);color:var(--btnt)}
+.btns{display:flex;gap:10px;margin-top:14px}.foot{margin-top:auto;border-top:1px solid var(--sep);padding-top:12px}
+.facts{display:flex;gap:30px}.facts small{display:block;color:var(--sub);font-size:12px}.facts b{font-size:15px;font-weight:600}
+.tags{display:flex;gap:7px;margin-top:13px}.tag{height:25px;line-height:25px;border-radius:13px;background:var(--fill);padding:0 11px;font-size:12px}
+</style>
+</head>
+<body>
+<button class="theme" onclick="document.documentElement.classList.toggle('dark')">深色 / 浅色</button>
+<main id="m"></main>
+<script>
+document.documentElement.classList.add('dark');
+const P={left:'M15 6l-6 6 6 6',right:'M9 6l6 6-6 6',dots:'M5 12h.01M12 12h.01M19 12h.01',play:'M8 5.5v13l10.5-6.5z',film:'M4 5h16v14H4zM8 5v14M16 5v14M4 12h16',shuffle:'M4 7h3.5l8 10H20M17.5 14.5L20 17l-2.5 2.5M4 17h3.5l2-2.5M13.5 9.5l2-2.5H20M17.5 4.5L20 7l-2.5 2.5',heart:'M12 19.5l-7-7a4.6 4.6 0 0 1 7-6 4.6 4.6 0 0 1 7 6z',down:'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M6 19.5h12'};
+const I=(n,x='')=>`<svg viewBox="0 0 24 24" aria-hidden="true" ${x}><path d="${P[n]}"/></svg>`;
+
+const G=['#a9c3d6,#5e7f9c 55%,#2f4159','#d9a3b5,#8c5a78 55%,#4a3a5c','#c9b48f,#8a6d4b 55%,#4a3b2c','#9fc7b4,#55806f 55%,#2b463d','#b3a9da,#6d61a3 55%,#393160','#d8a58f,#a05f4e 55%,#57302b'].map(c=>`linear-gradient(135deg,${c})`);
+const W=[['视频作品的标题放在这里，比较长的时候只显示一行','剩 1 小时 32 分钟 · ABC-123',30],['音声作品的标题放在这里','第 3 首 · 剩 11 分钟',55],['另一部视频作品的标题','剩 48 分钟 · DEF-456',62],['第二部音声作品，中文译名一般比较长一些','第 1 首 · 剩 25 分钟',18],['单独导入的视频文件名','剩 9 分钟',85],['第三部音声作品的标题','第 6 首 · 剩 4 分钟',78]];
+const cv=(n,w,h,o={})=>`<div class="cv" style="--c:${G[n%6]};width:${w}px;height:${h}px">${o.go?`<div class="go">${I('play')}</div>`:''}${o.p?`<div class="pg"><i style="width:${o.p}%"></i></div>`:''}</div>`;
+const win=(b,w=1049)=>`<div class="win" style="width:${w}px"><div class="bar"><span>首页</span><div class="cap">${I('shuffle')}</div></div><div class="body">${b}</div></div>`;
+const shelf=(t,w,n)=>`<div class="row"><div class="sec">${t}</div>${[...Array(n)].map((_,i)=>`<div class="card" style="width:${w}px">${cv(i+2,w,w*.75)}<div class="b">作品标题放在这里</div><div class="s">声优 · 社团</div></div>`).join('')}</div>`;
+const li=n=>`<div class="li">${cv(n,88,54,{p:W[n][2]})}<div class="tx"><div class="b">${W[n][0]}</div><div class="s">${W[n][1]}</div></div>${I('play')}</div>`;
+const A=(w,n)=>`<div class="sec">继续</div><div class="a"><div class="big" style="width:${w}px">${cv(0,w,Math.round(w*9/16),{p:30,go:1})}<div class="b">${W[0][0]}</div><div class="s">${W[0][1]}</div></div><div class="ls">${[1,2,3,4,5].slice(0,n).map(li).join('')}</div></div>`;
+const B=(w,n)=>`<div class="sec">继续</div><div style="display:flex;gap:16px">${W.slice(0,n).map((x,i)=>`<div class="card" style="width:${w}px">${cv(i,w,Math.round(w*9/16),{p:x[2],go:i==0})}<div class="b" style="font-size:14px">${x[0]}</div><div class="s">${x[1]}</div></div>`).join('')}</div>`;
+const C=`<div class="c">${cv(0,373,250)}<div class="in"><div class="s" style="margin:0">继续观看</div><div class="t">视频作品的标题放在这里，比较长的时候会占到两行，这里用来看换行</div><div class="cast">女优甲、女优乙</div><div class="btns"><span class="pill solid">${I('play','style="fill:currentColor"')}继续播放 · 33:12</span><span class="pill">${I('heart')}</span></div><div class="foot"><div class="facts">${[['剩余','1 小时 32 分钟'],['番号','ABC-123'],['评分','4.52 (31)'],['配信','2026/08/18']].map(([a,b])=>`<div><small>${a}</small><b>${b}</b></div>`).join('')}</div><div class="tags">${['单体作品','高画质','独家','剧情','制服'].map(t=>`<span class="tag">${t}</span>`).join('')}</div></div></div></div>`;
+document.getElementById('m').innerHTML=`<h1>首页顶部</h1><p class="lead">三个方案都不加底色，单独的进度条去掉，进度画在封面底边。</p>
+<h2>A 左边一张大图，右边接着看、接着听（已定，2026-12-28）</h2><p class="lead">左边是最近放的那一个，右边列出其他没放完的，视频和音声排在一起，点一下接着放。原来的「继续观看」一排并进来。</p>
+${win(A(500,5)+shelf('最近播放',187,5))}<h3>窗口窄的时候</h3>${win(A(290,3)+shelf('最近播放',186,3),640)}
+<h2>B 一排大卡片</h2><p class="lead">不突出某一个，没放完的排成一排大卡片，横向滑动看更多，窗口变窄就少放一张。</p>
+${win(B(323,3)+shelf('最近播放',187,5))}
+<h2>C 和作品页同一种排法</h2><p class="lead">右边补上女优或声优、剩余时间、评分和标签，把高度填满；进度写进播放按钮。「继续观看」一排保留。</p>
+${win(C+B(238,4).replace('>继续<','>继续观看<').replace('class="sec"','class="sec" style="margin-top:28px"'))}`;
+</script>
+</body>
+</html>
