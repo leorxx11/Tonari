@@ -228,7 +228,7 @@ struct VideoTile: View {
     }
 }
 
-private struct ProgressLine: View {
+struct ProgressLine: View {
     let fraction: Double
 
     var body: some View {
@@ -237,37 +237,6 @@ private struct ProgressLine: View {
                 Capsule().fill(.white.opacity(0.35))
                 Capsule().fill(.white).frame(width: proxy.size.width * fraction)
             }
-        }
-    }
-}
-
-/// Videos half watched, for the home page.
-struct ContinueWatchingRow: View {
-    let watching: ContinueWatching
-
-    @Environment(AppModel.self) private var model
-    @Environment(VideoController.self) private var video
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("继续观看").font(.title3.bold()).padding(.horizontal, 24)
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 16) {
-                    ForEach(watching.progress) { item in
-                        let label = watching.labels[item.id]!
-                        Button { model.playVideo(item.video, with: video) } label: {
-                            VideoTile(
-                                cover: label.cover, seed: item.id, title: label.title, detail: "剩 \(item.remainingText) · \(label.detail)",
-                                progress: Double(item.positionMs) / Double(item.durationMs)
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .frame(width: 240)
-                    }
-                }
-            }
-            .scrollIndicators(.hidden)
-            .contentMargins(.horizontal, 24, for: .scrollContent)
         }
     }
 }

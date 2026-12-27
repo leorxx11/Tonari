@@ -98,8 +98,7 @@ struct FanzaDetailView: View {
         } info: {
             status(work)
             FanzaTitle(work: work, isWide: isWide, showsOriginal: showsOriginal)
-            Spacer(minLength: 12)
-            playButtons(snapshot)
+            playButtons(snapshot).padding(.top, 14)
         }
     }
 

@@ -80,7 +80,6 @@ struct FanzaOnlineWorkView: View {
             }
         } info: {
             FanzaTitle(work: work, isWide: isWide)
-            Spacer(minLength: 12)
             FlowLayout(spacing: 10, lineSpacing: 8) {
                 FanzaPreviewButton(cid: work.fanzaContentId!, hasMovie: work.fanzaDetail!.hasSampleMovie, kind: .solid)
                 // Without a 番号 it never matches a library folder, so it
@@ -88,6 +87,7 @@ struct FanzaOnlineWorkView: View {
                 WantedButton(work: work).disabled(FanzaNumber.extract(work.productId) != work.productId)
                 SiteLink(site: .fanza, url: Fanza.workURL(work.fanzaContentId!))
             }
+            .padding(.top, 14)
         }
     }
 }

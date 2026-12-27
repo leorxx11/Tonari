@@ -87,8 +87,7 @@ struct WorkDetailView: View {
             .frame(width: isWide ? 236 : 190)
         } info: {
             WorkTitle(work: work, isWide: isWide, showsOriginal: showsOriginal)
-            Spacer(minLength: 12)
-            playButtons(work)
+            playButtons(work).padding(.top, 14)
         }
     }
 

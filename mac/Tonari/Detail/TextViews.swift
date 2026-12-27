@@ -20,7 +20,6 @@ struct DescriptionText: NSViewRepresentable {
         view.drawsBackground = false
         view.textContainerInset = .zero
         view.textContainer!.lineFragmentPadding = 0
-        view.textContainer!.widthTracksTextView = false
         return view
     }
 
@@ -32,8 +31,12 @@ struct DescriptionText: NSViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextView, context: Context) -> CGSize? {
-        guard let width = proposal.width, width.isFinite else { return nil }
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
         let container = nsView.textContainer!
+        let shown = container.size
+        // Also asked about widths the view never takes, so the text goes back
+        // to its own afterwards.
+        defer { container.size = shown }
         container.size = CGSize(width: width, height: .greatestFiniteMagnitude)
         nsView.layoutManager!.ensureLayout(for: container)
         return CGSize(width: width, height: nsView.layoutManager!.usedRect(for: container).height.rounded(.up))

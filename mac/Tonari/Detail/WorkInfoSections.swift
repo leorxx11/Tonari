@@ -20,7 +20,8 @@ struct WorkHeader<Cover: View, Info: View>: View {
             cover()
             VStack(alignment: .leading, spacing: 0, content: info)
                 .buttonStyle(.plain)
-                .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
+                // Centred beside the cover, which is taller than a short title needs.
+                .frame(maxWidth: .infinity, minHeight: minHeight, maxHeight: .infinity, alignment: .leading)
             if isWide, !facts.isEmpty {
                 Divider()
                 FactColumn(facts: facts)
@@ -126,8 +127,8 @@ struct WorkCredits: View {
     }
 }
 
-/// The DLsite description with its pictures in place; one that isn't on disk
-/// offers to download.
+/// The DLsite description with its pictures; one that isn't on disk offers to
+/// download.
 struct WorkDescriptionSection: View {
     let work: Work
     let showsOriginal: Bool
@@ -160,31 +161,22 @@ struct WorkDescriptionSection: View {
         }
     }
 
-    /// Lazy, so a long description lays out only as it scrolls in.
     private var content: some View {
-        let urls = WorkDescription.imageURLs(items)
-        let local = localImages(count: urls.count)
+        let local = localImages(count: WorkDescription.imageURLs(items).count)
         let shown = local.compactMap(\.self)
-        return LazyVStack(alignment: .leading, spacing: 12) {
-            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                switch item {
-                case .text(let blocks):
-                    DescriptionText(blocks: blocks)
-                case .image(let url):
-                    if let path = local[urls.firstIndex(of: url)!] {
-                        FittedLocalImage(path: path)
-                            .clipShape(.rect(cornerRadius: 6))
-                            .frame(maxWidth: 440)
-                            .onTapGesture {
-                                window.gallery = GallerySelection(images: shown.map(GalleryImage.local), index: shown.firstIndex(of: path)!)
-                            }
-                    } else {
-                        HStack(spacing: 12) {
-                            Label("简介图片未下载", systemImage: "photo.badge.exclamationmark").foregroundStyle(.secondary)
-                            Button("下载", action: downloadImages).disabled(model.tasks.isBusy)
-                        }
+        return IllustratedText(items: items) { index in
+            if let path = local[index] {
+                FittedLocalImage(path: path)
+                    .clipShape(.rect(cornerRadius: 6))
+                    .onTapGesture {
+                        window.gallery = GallerySelection(images: shown.map(GalleryImage.local), index: shown.firstIndex(of: path)!)
                     }
+            } else {
+                HStack(spacing: 12) {
+                    Label("简介图片未下载", systemImage: "photo.badge.exclamationmark").foregroundStyle(.secondary)
+                    Button("下载", action: downloadImages).disabled(model.tasks.isBusy)
                 }
+                .padding(10)
             }
         }
     }

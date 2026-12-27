@@ -76,11 +76,11 @@ struct OnlineWorkView: View {
             .frame(width: isWide ? 236 : 190)
         } info: {
             WorkTitle(work: work, isWide: isWide)
-            Spacer(minLength: 12)
             HStack(spacing: 10) {
                 WantedButton(work: work, kind: .solid)
                 SiteLink(site: .dlsite, url: DLsite.workURL(productId))
             }
+            .padding(.top, 14)
         }
     }
 
@@ -249,7 +249,7 @@ struct SiteLink: View {
     }
 }
 
-/// A description with its pictures in place, loaded over the network.
+/// A description with its pictures, loaded over the network.
 struct OnlineDescription: View {
     let html: String
 
@@ -257,19 +257,17 @@ struct OnlineDescription: View {
     @State private var items: [WorkDescription.Item] = []
 
     var body: some View {
-        let images = WorkDescription.imageURLs(items).compactMap(URL.init(string:))
+        let images = WorkDescription.imageURLs(items).map { URL(string: $0)! }
         VStack(alignment: .leading, spacing: 12) {
             if !items.isEmpty {
                 Text("简介").font(.title3.bold())
-                // Lazy, so a long description lays out only as it scrolls in.
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                        switch item {
-                        case .text(let blocks):
-                            DescriptionText(blocks: blocks)
-                        case .image(let url):
-                            if let url = URL(string: url) { picture(url, among: images) }
-                        }
+                IllustratedText(items: items) { index in
+                    RemoteImage(url: images[index]) { $0.resizable().scaledToFit() } placeholder: {
+                        Color.imageBackground.aspectRatio(16 / 10, contentMode: .fit)
+                    }
+                    .clipShape(.rect(cornerRadius: 6))
+                    .onTapGesture {
+                        window.gallery = GallerySelection(images: images.map(GalleryImage.remote), index: index)
                     }
                 }
             }
@@ -282,17 +280,6 @@ struct OnlineDescription: View {
                 DiagnosticLog.shared.write("discover", "description_parse_failed", ["error": "\(error)"])
                 items = []
             }
-        }
-    }
-
-    private func picture(_ url: URL, among images: [URL]) -> some View {
-        RemoteImage(url: url) { $0.resizable().scaledToFit() } placeholder: {
-            Color.imageBackground.aspectRatio(16 / 10, contentMode: .fit)
-        }
-        .clipShape(.rect(cornerRadius: 6))
-        .frame(maxWidth: 440)
-        .onTapGesture {
-            window.gallery = GallerySelection(images: images.map(GalleryImage.remote), index: images.firstIndex(of: url)!)
         }
     }
 }
