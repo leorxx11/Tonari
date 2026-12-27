@@ -154,7 +154,7 @@ struct SubtitlePreviewSheet: View {
                 }
                 .disabled(subtitle.timeOffsetMs == 0)
             } label: {
-                Text("偏移 \(PlayerView.offsetText(subtitle.timeOffsetMs))")
+                Text("偏移 \(Formatting.offset(ms: subtitle.timeOffsetMs))")
                     .font(.subheadline.monospacedDigit())
                     .frame(minWidth: 76, minHeight: 22)
             }

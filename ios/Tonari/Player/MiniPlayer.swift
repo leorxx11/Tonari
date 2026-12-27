@@ -135,7 +135,7 @@ private struct AudioMiniPlayer: View {
             showingSleep = true
         }
         Picker(selection: Binding(get: { player.rate }, set: { player.setRate($0) })) {
-            ForEach(PlayerView.rates, id: \.self) { Text("\($0.formatted())x") }
+            ForEach(PlayerPrefs.rates, id: \.self) { Text("\($0.formatted())x") }
         } label: {
             Label("播放速度 · \(player.rate.formatted())x", systemImage: "gauge.with.dots.needle.67percent")
         }
@@ -191,7 +191,7 @@ private struct VideoMiniPlayer: View {
         .contextMenu {
             Button("睡眠定时", systemImage: "moon.zzz") { showingSleep = true }
             Picker(selection: Binding(get: { video.rate }, set: { video.setRate($0) })) {
-                ForEach(PlayerView.rates, id: \.self) { Text("\($0.formatted())x") }
+                ForEach(PlayerPrefs.rates, id: \.self) { Text("\($0.formatted())x") }
             } label: {
                 Label("播放速度 · \(video.rate.formatted())x", systemImage: "gauge.with.dots.needle.67percent")
             }

@@ -118,7 +118,7 @@ struct WorkFilesView: View {
         ForEach(level.filter(\.isFolder)) { node in
             let folder = path + [node.name]
             NavigationLink(value: Route.files(productId, folder: folder)) {
-                FileRow(icon: "folder.fill", tint: .blue, title: node.name, detail: Self.summary(node.kindCounts)) {
+                FileRow(icon: "folder.fill", tint: .blue, title: node.name, detail: fileSummary(node.kindCounts)) {
                     if let trackFolder, trackFolder.starts(with: folder) {
                         Image(systemName: "checkmark").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
                     }
@@ -232,15 +232,5 @@ struct WorkFilesView: View {
         let queue = try! PlaybackStore(database: database).queue(for: productId, folder: path)
         player.play(queue, at: queue.tracks.firstIndex { $0.id == track.id }!)
         TrackFolderMemory.remember(path, for: productId)
-    }
-
-    /// `24 首 · 字幕 24`, `12 张图片`.
-    static func summary(_ counts: [String: Int]) -> String {
-        let parts: [(String, (Int) -> String)] = [
-            ("audio", { "\($0) 首" }), ("subtitle", { "字幕 \($0)" }), ("image", { "\($0) 张图片" }),
-            ("text", { "\($0) 个文本" }), ("document", { "\($0) 个文档" }), ("video", { "\($0) 个视频" }),
-            ("other", { "\($0) 个其他文件" }),
-        ]
-        return parts.compactMap { kind, text in counts[kind].map(text) }.joined(separator: " · ")
     }
 }

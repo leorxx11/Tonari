@@ -120,7 +120,7 @@ struct QueuePanel: View {
                 }
                 Menu {
                     Picker("播放速度", selection: Binding(get: { player.rate }, set: { player.setRate($0) })) {
-                        ForEach(PlayerView.rates, id: \.self) { Text("\($0.formatted())x") }
+                        ForEach(PlayerPrefs.rates, id: \.self) { Text("\($0.formatted())x") }
                     }
                 } label: {
                     capsule(active: player.rate != 1) {

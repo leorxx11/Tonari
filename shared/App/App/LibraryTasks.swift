@@ -68,14 +68,17 @@ extension AppModel {
         return false
     }
 
-    /// Adds a folder picked in Files as a source and imports its works.
-    func importLocalFolder(_ url: URL, catalog: Catalog, database: AppDatabase, enrichment: EnrichmentQueue) async {
+    /// Adds folders the user picked as sources and imports their works, then
+    /// fills in the metadata of them all.
+    func importLocalFolders(_ urls: [URL], catalog: Catalog, database: AppDatabase, enrichment: EnrichmentQueue) async {
         let flow = LocalImport(database: database)
-        await tasks.run("导入本地文件夹", detail: url.lastPathComponent) {
-            let folder = try flow.addFolder(url, catalog: catalog)
-            let summary = try await flow.importFolder(folder)
-            if summary.workIds.isEmpty { try flow.removeIfEmpty(folder) }
-            return summary.resultText
+        for url in urls {
+            await tasks.run("导入本地文件夹", detail: url.lastPathComponent) {
+                let folder = try flow.addFolder(url, catalog: catalog)
+                let summary = try await flow.importFolder(folder)
+                if summary.workIds.isEmpty { try flow.removeIfEmpty(folder) }
+                return summary.resultText
+            }
         }
         await enrichment.runPending()
     }

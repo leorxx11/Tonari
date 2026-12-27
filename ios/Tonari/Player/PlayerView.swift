@@ -12,8 +12,6 @@ struct PlayerView: View {
     /// Reopening the player returns to the panel it was closed on.
     private static let panelKey = "player.panel"
 
-    static let rates: [Float] = [0.75, 1, 1.25, 1.5, 2]
-
     @Environment(PlaybackController.self) private var player
     @Environment(SubtitlePiP.self) private var subtitlePiP
     @Environment(AppModel.self) private var model
@@ -181,7 +179,7 @@ struct PlayerView: View {
     private var moreMenu: some View {
         Menu {
             Picker("播放速度", selection: Binding(get: { player.rate }, set: { player.setRate($0) })) {
-                ForEach(Self.rates, id: \.self) { Text("\($0.formatted())x") }
+                ForEach(PlayerPrefs.rates, id: \.self) { Text("\($0.formatted())x") }
             }
             .pickerStyle(.menu)
             if let subtitle = player.currentSubtitle {
@@ -192,7 +190,7 @@ struct PlayerView: View {
                         Button("画中画字幕", systemImage: "pip.enter") { subtitlePiP.start() }
                     }
                 }
-                Section("字幕时间 · 当前 \(Self.offsetText(subtitle.timeOffsetMs))") {
+                Section("字幕时间 · 当前 \(Formatting.offset(ms: subtitle.timeOffsetMs))") {
                     Button("字幕提前 0.1 秒", systemImage: "backward") { shiftSubtitle(by: -100) }
                     Button("字幕推后 0.1 秒", systemImage: "forward") { shiftSubtitle(by: 100) }
                     if subtitle.timeOffsetMs != 0 {
@@ -225,10 +223,6 @@ struct PlayerView: View {
 
     private func shiftSubtitle(by delta: Int) {
         try! PlaybackStore(database: database).shiftSubtitle(of: player.currentSubtitle!.trackId, byMs: delta)
-    }
-
-    static func offsetText(_ ms: Int) -> String {
-        ms == 0 ? "0 秒" : String(format: "%+.1f 秒", Double(ms) / 1000)
     }
 
     private var controls: some View {

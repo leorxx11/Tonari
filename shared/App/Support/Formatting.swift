@@ -44,6 +44,11 @@ enum Formatting {
         return minutes % 60 == 0 ? "\(minutes / 60) 小时" : "\(minutes / 60) 小时 \(minutes % 60) 分"
     }
 
+    /// `+0.3 秒`, how far a subtitle is shifted.
+    static func offset(ms: Int) -> String {
+        ms == 0 ? "0 秒" : String(format: "%+.1f 秒", Double(ms) / 1000)
+    }
+
     static func bytes(_ n: Int) -> String {
         Int64(n).formatted(.byteCount(style: .file))
     }

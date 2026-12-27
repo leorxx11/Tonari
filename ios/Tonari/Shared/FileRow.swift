@@ -72,17 +72,3 @@ extension FileRow where Accessory == EmptyView {
         self.init(icon: icon, tint: tint, title: title, detail: detail) { EmptyView() }
     }
 }
-
-/// Symbol and color per file kind (`audio`, `subtitle`, ... or `folder`).
-func fileIcon(_ kind: String) -> (String, Color) {
-    switch kind {
-    case "folder": ("folder.fill", .blue)
-    case "audio": ("music.note", .pink)
-    case "image": ("photo", .green)
-    case "subtitle": ("captions.bubble", .cyan)
-    case "text": ("doc.text", .orange)
-    case "document": ("doc.richtext", .red)
-    case "video": ("film", .purple)
-    default: ("doc", .gray)
-    }
-}

@@ -598,7 +598,7 @@ struct VideoPlayerView: View {
                 video.setRate($0)
                 scheduleHide()
             })) {
-                ForEach(PlayerView.rates, id: \.self) { Text("\($0.formatted())x") }
+                ForEach(PlayerPrefs.rates, id: \.self) { Text("\($0.formatted())x") }
             }
         } label: {
             Text("\(video.rate.formatted())x")

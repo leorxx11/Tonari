@@ -87,7 +87,7 @@ struct BrowseView: View {
                 if importingVideos {
                     Task { await model.importVideos(urls, database: database) }
                 } else {
-                    Task { await model.importLocalFolder(urls[0], catalog: importCatalog, database: database, enrichment: enrichment) }
+                    Task { await model.importLocalFolders([urls[0]], catalog: importCatalog, database: database, enrichment: enrichment) }
                 }
             }
             .onAppear {

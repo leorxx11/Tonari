@@ -76,7 +76,7 @@ struct LibraryView: View {
                 if importingVideos {
                     Task { await model.importVideos(urls, database: database) }
                 } else {
-                    Task { await model.importLocalFolder(urls[0], catalog: importCatalog, database: database, enrichment: enrichment) }
+                    Task { await model.importLocalFolders([urls[0]], catalog: importCatalog, database: database, enrichment: enrichment) }
                 }
             }
             .alert(namingTitle, isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {

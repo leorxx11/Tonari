@@ -4,6 +4,7 @@ import TonariCore
 /// Player settings under the Flutter build's preference keys.
 @Observable
 final class PlayerPrefs {
+    static let rates: [Float] = [0.75, 1, 1.25, 1.5, 2]
     static let seekStepPresets = [5, 10, 15, 30, 60]
     private static let seekStepKey = "player.seekStepSeconds"
     private static let sleepFinishKey = "player.sleepFinishCurrentTrack"

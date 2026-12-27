@@ -27,7 +27,7 @@ struct WorksView: View {
             .toolbar { toolbar }
             .fileImporter(isPresented: $pickingFolder, allowedContentTypes: [.folder]) { result in
                 guard case .success(let url) = result else { return }
-                Task { await model.importLocalFolder(url, catalog: importCatalog, database: database, enrichment: enrichment) }
+                Task { await model.importLocalFolders([url], catalog: importCatalog, database: database, enrichment: enrichment) }
             }
             .safeAreaInset(edge: .bottom) { TaskBanner() }
             .task(id: QueryKey(sort: sort, source: model.source)) {

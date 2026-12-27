@@ -45,7 +45,8 @@ final class PlaybackController: SleepTarget {
     @ObservationIgnored var workStarted: ((Work) -> Void)?
     @ObservationIgnored var follower: (any PlaybackFollower)?
 
-    @ObservationIgnored private let player = AVPlayer()
+    /// Open to the Mac's route picker, which routes one player at a time.
+    @ObservationIgnored let player = AVPlayer()
     @ObservationIgnored private let store: PlaybackStore
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var scopedFolder: URL?
