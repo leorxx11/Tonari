@@ -363,7 +363,7 @@ private struct VideoResumeCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("继续观看").font(.caption).opacity(0.8)
                         Text(label.title).font(.headline).lineLimit(2)
-                        Text("剩 \(ContinueWatchingRow.remaining(progress)) · \(label.detail)")
+                        Text("剩 \(progress.remainingText) · \(label.detail)")
                             .font(.caption).opacity(0.85).lineLimit(1)
                     }
                     .foregroundStyle(.white)

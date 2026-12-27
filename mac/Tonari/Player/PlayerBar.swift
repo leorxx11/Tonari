@@ -1,22 +1,21 @@
 import SwiftUI
 import TonariCore
 
-/// The capsule floating over the bottom of every page. In a narrow window it
-/// drops shuffle, repeat and volume.
+/// The capsule floating over the bottom of every page, for whichever player
+/// is in front. In a narrow window it drops shuffle, repeat and volume.
 struct PlayerBar: View {
     static let height: CGFloat = 58
     static let margin: CGFloat = 16
 
-    @Environment(MainWindow.self) private var window
-    @Environment(PlaybackController.self) private var player
-    @AppStorage("player.volume") private var volume = 1.0
+    @Environment(NowPlaying.self) private var nowPlaying
     @State private var isWide = true
 
     var body: some View {
         HStack(spacing: 14) {
-            transport
-            nowPlaying
-            extras
+            switch nowPlaying.front {
+            case .audio: AudioBar(isWide: isWide)
+            case .video: VideoBar(isWide: isWide)
+            }
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 18)
@@ -27,7 +26,92 @@ struct PlayerBar: View {
         .padding(.bottom, Self.margin)
         .frame(maxWidth: .infinity)
         .onGeometryChange(for: Bool.self) { $0.size.width >= 680 } action: { isWide = $0 }
-        .onChange(of: volume, initial: true) { player.volume = Float(volume) }
+    }
+}
+
+extension NowPlaying {
+    var hasCurrent: Bool { front == .video ? video.hasCurrent : audio.hasCurrent }
+}
+
+/// The video in front; its picture and the last button go to its window.
+private struct VideoBar: View {
+    let isWide: Bool
+
+    @Environment(AppModel.self) private var model
+    @Environment(PlaybackController.self) private var player
+    @Environment(VideoController.self) private var video
+
+    var body: some View {
+        let step = player.prefs.seekStep
+        HStack(spacing: 12) {
+            Button("后退 \(step) 秒", systemImage: skipSymbol("gobackward", step)) { video.skip(seconds: -step) }
+            Button(video.isPlaying ? "暂停" : "播放", systemImage: video.isPlaying ? "pause.fill" : "play.fill", action: video.togglePlay)
+                .font(.system(size: 24))
+                .frame(width: 26)
+                .contentTransition(.symbolEffect(.replace))
+            Button("前进 \(step) 秒", systemImage: skipSymbol("goforward", step)) { video.skip(seconds: step) }
+        }
+        .font(.system(size: 16))
+        .labelStyle(.iconOnly)
+        .disabled(video.isLoading)
+        HStack(spacing: 10) {
+            Button { model.showingVideo = true } label: {
+                VideoThumbnail(coverPath: video.cover, seed: video.video?.id, cornerRadius: 6).frame(height: 39)
+            }
+            .accessibilityLabel("显示视频窗口")
+            VStack(alignment: .leading, spacing: 1) {
+                Text(video.title).font(.system(size: 12.5, weight: .semibold))
+                Text([video.detail, player.sleep.statusText].compactMap(\.self).joined(separator: " · "))
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                VideoScrubber()
+            }
+            .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(spacing: 12) {
+            BarSleepButton()
+            if isWide { VolumeSlider() }
+            Button("显示视频窗口", systemImage: "macwindow") { model.showingVideo = true }.help("显示视频窗口")
+        }
+        .font(.system(size: 16))
+        .foregroundStyle(.secondary)
+        .labelStyle(.iconOnly)
+    }
+}
+
+private struct BarSleepButton: View {
+    @Environment(PlaybackController.self) private var player
+
+    var body: some View {
+        SleepMenu {
+            Image(systemName: player.sleep.isActive ? "moon.fill" : "moon")
+                .foregroundStyle(player.sleep.isActive ? AnyShapeStyle(Color.seal) : AnyShapeStyle(.secondary))
+        }
+        .fixedSize()
+    }
+}
+
+/// One volume for both players.
+private struct VolumeSlider: View {
+    @AppStorage("player.volume") private var volume = 1.0
+
+    var body: some View {
+        Slider(value: $volume).controlSize(.mini).frame(width: 72).accessibilityLabel("音量")
+    }
+}
+
+private struct AudioBar: View {
+    let isWide: Bool
+
+    @Environment(MainWindow.self) private var window
+    @Environment(PlaybackController.self) private var player
+    @AppStorage("player.volume") private var volume = 1.0
+
+    var body: some View {
+        transport
+        nowPlaying
+        extras.onChange(of: volume, initial: true) { player.volume = Float(volume) }
     }
 
     private var transport: some View {
@@ -64,7 +148,7 @@ struct PlayerBar: View {
                 Text([player.subtitle, player.sleep.statusText].compactMap(\.self).joined(separator: " · "))
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
-                Scrubber()
+                AudioScrubber()
             }
             .lineLimit(1)
         }
@@ -75,15 +159,9 @@ struct PlayerBar: View {
         HStack(spacing: 12) {
             panelButton(.lyrics, "字幕", "quote.bubble")
             panelButton(.queue, "播放队列", "list.bullet")
-            SleepMenu {
-                Image(systemName: player.sleep.isActive ? "moon.fill" : "moon")
-                    .foregroundStyle(player.sleep.isActive ? AnyShapeStyle(Color.seal) : AnyShapeStyle(.secondary))
-            }
-            .fixedSize()
+            BarSleepButton()
             RouteButton()
-            if isWide {
-                Slider(value: $volume).controlSize(.mini).frame(width: 72).accessibilityLabel("音量")
-            }
+            if isWide { VolumeSlider() }
         }
         .font(.system(size: 16))
         .foregroundStyle(.secondary)
@@ -104,21 +182,39 @@ struct PlayerBar: View {
     }
 }
 
-/// A thin bar to click or drag, thicker under the pointer. It reads the clock
-/// itself, so only the bar redraws as it ticks.
-private struct Scrubber: View {
+/// Read the clocks themselves, so only the bar redraws as they tick.
+private struct AudioScrubber: View {
     @Environment(PlaybackController.self) private var player
+
+    var body: some View {
+        BarScrubber(position: player.positionMs, duration: player.durationMs, seek: player.seek)
+    }
+}
+
+private struct VideoScrubber: View {
+    @Environment(VideoController.self) private var video
+
+    var body: some View {
+        BarScrubber(position: video.positionMs, duration: video.durationMs, seek: video.seek)
+    }
+}
+
+/// A thin bar to click or drag, thicker under the pointer.
+private struct BarScrubber: View {
+    let position: Int
+    let duration: Int
+    let seek: (Int) -> Void
+
     @State private var dragged: Double?
     @State private var hovering = false
 
     var body: some View {
-        let duration = player.durationMs
-        let position = dragged.map { Int($0 * Double(duration)) } ?? player.positionMs
+        let shown = dragged.map { Int($0 * Double(duration)) } ?? position
         let expanded = hovering || dragged != nil
         HStack(spacing: 6) {
-            ScrubTrack(height: expanded ? 6 : 3, dragged: $dragged)
+            ScrubTrack(height: expanded ? 6 : 3, position: position, duration: duration, dragged: $dragged, seek: seek)
             if expanded {
-                Text("\(Formatting.trackTime(ms: position)) / \(Formatting.trackTime(ms: duration))")
+                Text("\(Formatting.trackTime(ms: shown)) / \(Formatting.trackTime(ms: duration))")
                     .font(.system(size: 10).monospacedDigit())
                     .foregroundStyle(.secondary)
                     .fixedSize()
@@ -130,34 +226,44 @@ private struct Scrubber: View {
     }
 }
 
-/// How far the track is, to click or drag along; the seek waits for the
+/// How far playback is, to click or drag along; the seek waits for the
 /// release.
 struct ScrubTrack: View {
     let height: CGFloat
+    let position: Int
+    /// Where what is loaded ends.
+    var buffered = 0
+    let duration: Int
     @Binding var dragged: Double?
-
-    @Environment(PlaybackController.self) private var player
+    let seek: (Int) -> Void
 
     var body: some View {
-        let duration = Double(player.durationMs)
-        let live = duration > 0 ? min(1, Double(player.positionMs) / duration) : 0
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule().fill(.quaternary)
-                Capsule().fill(.secondary).frame(width: proxy.size.width * (dragged ?? live))
+                if buffered > 0 { Capsule().fill(.quaternary).frame(width: proxy.size.width * fraction(buffered)) }
+                Capsule().fill(.secondary).frame(width: proxy.size.width * (dragged ?? fraction(position)))
             }
             .frame(height: height)
             .frame(maxHeight: .infinity)
             .contentShape(.rect)
             .gesture(
                 DragGesture(minimumDistance: 0)
-                    .onChanged { dragged = min(1, max(0, $0.location.x / proxy.size.width)) }
-                    .onEnded { _ in
-                        player.seek(to: Int(dragged! * duration))
+                    .onChanged { dragged = fraction($0, in: proxy.size.width) }
+                    .onEnded {
+                        seek(Int(fraction($0, in: proxy.size.width) * Double(duration)))
                         dragged = nil
                     }
             )
         }
+    }
+
+    private func fraction(_ drag: DragGesture.Value, in width: CGFloat) -> Double {
+        min(1, max(0, drag.location.x / width))
+    }
+
+    private func fraction(_ ms: Int) -> Double {
+        duration > 0 ? min(1, Double(ms) / Double(duration)) : 0
     }
 }
 

@@ -144,14 +144,14 @@ struct FullPlayer: View {
         return HStack {
             Button("上一首", systemImage: "backward.fill", action: player.previous).disabled(!player.hasPrevious)
             Spacer()
-            Button("后退 \(step) 秒", systemImage: Self.skipSymbol("gobackward", step)) { player.skip(seconds: -step) }
+            Button("后退 \(step) 秒", systemImage: skipSymbol("gobackward", step)) { player.skip(seconds: -step) }
             Spacer()
             Button(player.isPlaying ? "暂停" : "播放", systemImage: player.isPlaying ? "pause.fill" : "play.fill", action: player.togglePlay)
                 .font(.system(size: 40))
                 .frame(width: 48, height: 48)
                 .contentTransition(.symbolEffect(.replace))
             Spacer()
-            Button("前进 \(step) 秒", systemImage: Self.skipSymbol("goforward", step)) { player.skip(seconds: step) }
+            Button("前进 \(step) 秒", systemImage: skipSymbol("goforward", step)) { player.skip(seconds: step) }
             Spacer()
             Button("下一首", systemImage: "forward.fill", action: player.next).disabled(!player.hasNext)
         }
@@ -173,11 +173,11 @@ struct FullPlayer: View {
         .font(.system(size: 12))
         .foregroundStyle(.secondary)
     }
+}
 
-    /// SF Symbols has numbered skip glyphs for common steps only.
-    private static func skipSymbol(_ base: String, _ seconds: Int) -> String {
-        [5, 10, 15, 30, 45, 60, 75, 90].contains(seconds) ? "\(base).\(seconds)" : base
-    }
+/// SF Symbols has numbered skip glyphs for common steps only.
+func skipSymbol(_ base: String, _ seconds: Int) -> String {
+    [5, 10, 15, 30, 45, 60, 75, 90].contains(seconds) ? "\(base).\(seconds)" : base
 }
 
 /// The page's own bar, the times under it.
@@ -189,7 +189,7 @@ private struct FullScrubber: View {
         let duration = player.durationMs
         let position = dragged.map { Int($0 * Double(duration)) } ?? player.positionMs
         VStack(spacing: 3) {
-            ScrubTrack(height: 6, dragged: $dragged).frame(height: 14)
+            ScrubTrack(height: 6, position: player.positionMs, duration: duration, dragged: $dragged, seek: player.seek).frame(height: 14)
             HStack {
                 Text(Formatting.trackTime(ms: position))
                 Spacer()

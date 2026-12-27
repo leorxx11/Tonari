@@ -8,16 +8,57 @@ struct ImportCommand: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button("导入文件夹…") {
-            openWindow(id: "main")
-            window.pickingFolder = true
+        Group {
+            Button("导入 DLsite 作品…") { pick(.works(.dlsite)) }.keyboardShortcut("o")
+            Button("导入 FANZA 作品…") { pick(.works(.fanza)) }.keyboardShortcut("o", modifiers: [.command, .shift])
+            Button("导入视频…") { pick(.videos) }
         }
-        .keyboardShortcut("o")
         .disabled(model.tasks.isBusy)
+    }
+
+    private func pick(_ kind: ImportKind) {
+        openWindow(id: "main")
+        window.pickFiles(for: kind)
     }
 }
 
+/// Works whichever player is in front.
 struct PlaybackMenu: View {
+    let window: MainWindow
+    let model: AppModel
+    let nowPlaying: NowPlaying
+
+    var body: some View {
+        switch nowPlaying.front {
+        case .audio: AudioMenu(window: window, player: nowPlaying.audio)
+        case .video: VideoMenu(model: model, video: nowPlaying.video, step: nowPlaying.audio.prefs.seekStep)
+        }
+    }
+}
+
+private struct VideoMenu: View {
+    let model: AppModel
+    let video: VideoController
+    let step: Int
+
+    var body: some View {
+        Group {
+            Button(video.isPlaying ? "暂停" : "播放", action: video.togglePlay)
+                .keyboardShortcut(.space, modifiers: [])
+                .disabled(video.isLoading)
+            Divider()
+            Button("快进 \(step) 秒") { video.skip(seconds: step) }
+                .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+            Button("快退 \(step) 秒") { video.skip(seconds: -step) }
+                .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+            Divider()
+            Button("显示视频窗口") { model.showingVideo = true }
+        }
+        .disabled(!video.hasCurrent)
+    }
+}
+
+private struct AudioMenu: View {
     let window: MainWindow
     let player: PlaybackController
 

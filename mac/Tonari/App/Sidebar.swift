@@ -18,9 +18,11 @@ struct Sidebar: View {
         List(selection: Binding(get: { window.selection }, set: { if let item = $0 { select(item) } })) {
             row(.home, "首页", "house")
             Section("资料库") {
-                row(.works, "DLsite", "headphones")
+                ForEach(Catalog.allCases, id: \.self) { row(.works($0), $0.label, $0.systemImage) }
+                row(.videos, "视频", "film")
                 row(.favorites, "收藏", "heart")
                 row(.voiceActors, "声优", "music.mic")
+                row(.actresses, "女优", "person.crop.circle")
                 row(.history, "播放历史", "clock.arrow.circlepath")
             }
             Section {

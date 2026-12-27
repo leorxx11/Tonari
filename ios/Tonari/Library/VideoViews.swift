@@ -189,17 +189,6 @@ struct VideoLibraryView: View {
     }
 }
 
-/// Videos half watched, library or not, straight from the play history.
-nonisolated struct ContinueWatching: Sendable {
-    var progress: [VideoProgress] = []
-    var labels: [String: VideoLabel] = [:]
-
-    static func fetch(_ db: Database) throws -> ContinueWatching {
-        let progress = try PlaybackStore.continueWatching(limit: 12, db)
-        return ContinueWatching(progress: progress, labels: try VideoQueries.labels(progress.map(\.video), db))
-    }
-}
-
 /// 16:9 frames with a progress bar, paging sideways; a tap resumes.
 struct ContinueWatchingRow: View {
     let watching: ContinueWatching
@@ -217,7 +206,7 @@ struct ContinueWatchingRow: View {
                                 .overlay(alignment: .bottom) { progressBar(item) }
                                 .padding(.bottom, 4)
                             Text(label.title).font(.subheadline).lineLimit(1)
-                            Text("剩 \(Self.remaining(item)) · \(label.detail)")
+                            Text("剩 \(item.remainingText) · \(label.detail)")
                                 .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         }
                         .frame(width: 220)
@@ -243,11 +232,6 @@ struct ContinueWatchingRow: View {
         .frame(height: 4)
         .padding(8)
     }
-
-    static func remaining(_ item: VideoProgress) -> String {
-        let minutes = max(1, (item.durationMs - item.positionMs) / 60_000)
-        return minutes >= 60 ? "\(minutes / 60) 小时 \(minutes % 60) 分钟" : "\(minutes) 分钟"
-    }
 }
 
 struct VideoRow: View {
@@ -263,8 +247,4 @@ struct VideoRow: View {
             }
         }
     }
-}
-
-extension VideoItem {
-    var displayTitle: String { customTitle ?? PlaybackStore.fileTitle(fileName) }
 }

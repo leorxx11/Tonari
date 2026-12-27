@@ -14,11 +14,13 @@ struct CloudFolderView: View {
     @Environment(CloudAccounts.self) private var accounts
     @Environment(EnrichmentQueue.self) private var enrichment
     @Environment(PlaybackController.self) private var player
+    @Environment(VideoController.self) private var video
     @Environment(\.appDatabase) private var database
     @State private var entries: [RemoteEntry] = []
     @State private var loaded = false
     @State private var error: Error?
     @State private var imported: [String: Work] = [:]
+    @State private var keptVideos: Set<String> = []
     @State private var subtitlePreview: SubtitlePreviewSource?
     @State private var textPreview: PreviewFile?
     @State private var documentPreview: PreviewFile?
@@ -75,10 +77,15 @@ struct CloudFolderView: View {
         }
         .task(id: entries.map(\.id)) {
             let ids = entries.filter(\.isFolder).compactMap { Catalog.anyId($0.name) }
+            let videos = entries.filter { $0.kind == .video }.map { playable($0).id }
             await database.observe({ db in
-                try Work.filter(ids.contains(Column("product_id"))).filter(Column("is_removed") == false).fetchAll(db)
+                (
+                    try Work.filter(ids.contains(Column("product_id"))).filter(Column("is_removed") == false).fetchAll(db),
+                    try VideoItem.filter(keys: videos).fetchAll(db).map(\.id)
+                )
             }) {
-                imported = Dictionary(uniqueKeysWithValues: $0.map { ($0.productId, $0) })
+                imported = Dictionary(uniqueKeysWithValues: $0.0.map { ($0.productId, $0) })
+                keptVideos = Set($0.1)
             }
         }
     }
@@ -105,9 +112,10 @@ struct CloudFolderView: View {
         ToolbarItemGroup {
             Button("刷新", systemImage: "arrow.clockwise") { Task { await load() } }
                 .keyboardShortcut("r")
-            Button("导入此文件夹", systemImage: "square.and.arrow.down") { startImport(current) }
+            Menu("导入此文件夹", systemImage: "square.and.arrow.down") { importItems(current) }
+                .menuIndicator(.hidden)
                 .help("导入此文件夹")
-                .disabled(!loaded || !canImport(current))
+                .disabled(!loaded || model.tasks.isBusy)
         }
     }
 
@@ -155,27 +163,28 @@ struct CloudFolderView: View {
         let workId = entry.isFolder ? Catalog.anyId(entry.name) : nil
         let label = label(entry, workId: workId)
         switch entry.kind {
-        case .video, .other:
+        case .other:
             label
         default:
             Button { open(entry, among: shown) } label: { label }
                 .buttonStyle(.plain)
                 .contextMenu {
                     if entry.isFolder { folderMenu(entry, work: workId.flatMap { imported[$0] }) }
+                    if entry.kind == .video { videoMenu(entry) }
                 }
         }
     }
 
     private func label(_ entry: RemoteEntry, workId: String?) -> some View {
         let work = workId.flatMap { imported[$0] }
-        let playing = player.currentFile?.id == entry.id
+        let playing = entry.kind == .video ? video.video?.id == playable(entry).id : player.currentFile?.id == entry.id
         return HStack(spacing: 12) {
             if let work {
                 LocalImage(path: work.mainImageLocalPath, seed: work.productId)
                     .frame(width: 48, height: 36)
                     .clipShape(.rect(cornerRadius: 5))
             } else {
-                Image(systemName: playing ? "waveform" : fileIcon(entry.kind.rawValue).0)
+                Image(systemName: playing ? (entry.kind == .video ? "play.rectangle.fill" : "waveform") : fileIcon(entry.kind.rawValue).0)
                     .font(.title3)
                     .foregroundStyle(playing ? AnyShapeStyle(Color.seal) : AnyShapeStyle(.secondary))
                     .frame(width: 48)
@@ -189,6 +198,9 @@ struct CloudFolderView: View {
                 }
             }
             Spacer(minLength: 0)
+            if entry.kind == .video, keptVideos.contains(playable(entry).id) {
+                Text("已在视频库").font(.subheadline).foregroundStyle(.secondary)
+            }
             Group {
                 Text(entry.size.map(Formatting.bytes) ?? "").frame(width: Self.sizeWidth, alignment: .trailing)
                 Text(entry.modifiedAt.map(Formatting.date) ?? "").frame(width: Self.dateWidth, alignment: .trailing)
@@ -205,13 +217,35 @@ struct CloudFolderView: View {
 
     @ViewBuilder private func folderMenu(_ folder: RemoteEntry, work: Work?) -> some View {
         if let work {
-            Button("打开作品", systemImage: "music.note.list") { model.push(.work(work.productId)) }
+            Button("打开作品", systemImage: "info.circle") { model.push(.work(work.productId)) }
             Button("重新扫描此作品", systemImage: "arrow.clockwise") { model.rescanWork(work, database: database) }
                 .disabled(model.tasks.isBusy)
         } else {
-            Button("导入「\(Catalog.anyId(folder.name) ?? folder.name)」", systemImage: "square.and.arrow.down") { startImport(folder) }
-                .disabled(!canImport(folder))
+            importItems(folder).disabled(model.tasks.isBusy)
         }
+    }
+
+    /// A folder named after a work can only be that catalog's, listed first.
+    private func importItems(_ folder: RemoteEntry) -> some View {
+        let named = Catalog.anyId(folder.name).map(Catalog.of)
+        return ForEach(named == .fanza ? [.fanza, .dlsite] : Catalog.allCases, id: \.self) { catalog in
+            Button("导入为 \(catalog.label) 作品", systemImage: catalog.systemImage) { startImport(folder, as: catalog) }
+                .disabled(named != nil && named != catalog)
+        }
+    }
+
+    @ViewBuilder private func videoMenu(_ entry: RemoteEntry) -> some View {
+        let playable = playable(entry)
+        Button("播放", systemImage: "play") { model.playVideo(playable, origin: stack, with: video) }
+        if keptVideos.contains(playable.id) {
+            Button("移出视频库", systemImage: "minus.circle") { try! database.removeVideo(playable.id) }
+        } else {
+            Button("加入视频库", systemImage: "plus.circle") { try! database.addVideo(playable) }
+        }
+    }
+
+    private func playable(_ entry: RemoteEntry) -> PlayableVideo {
+        PlayableVideo(remote: entry, sourceName: stack[0].name)
     }
 
     // MARK: - Actions
@@ -229,17 +263,14 @@ struct CloudFolderView: View {
         case .subtitle: subtitlePreview = .file(.remote(entry))
         case .text: textPreview = .remote(entry)
         case .document: documentPreview = .remote(entry)
-        case .video, .other: break
+        case .video: model.playVideo(playable(entry), origin: stack, with: video)
+        case .other: break
         }
     }
 
-    /// The Mac app has no page for FANZA works yet.
-    private func canImport(_ folder: RemoteEntry) -> Bool {
-        !model.tasks.isBusy && Catalog.anyId(folder.name).map(Catalog.of) != .fanza
-    }
-
-    private func startImport(_ folder: RemoteEntry) {
-        Task { await model.importRemoteFolder(folder, catalog: .dlsite, database: database, enrichment: enrichment) }
+    private func startImport(_ folder: RemoteEntry, as catalog: Catalog) {
+        guard model.canImport(catalog) else { return }
+        Task { await model.importRemoteFolder(folder, catalog: catalog, database: database, enrichment: enrichment) }
     }
 
     private func load() async {

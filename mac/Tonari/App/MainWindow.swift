@@ -4,7 +4,8 @@ import TonariCore
 
 enum SidebarItem: Hashable {
     case home
-    case works, favorites, voiceActors, history
+    case works(Catalog)
+    case videos, favorites, voiceActors, actresses, history
     case account(RemoteAccount)
     /// A WebDAV server, by id.
     case server(String)
@@ -14,6 +15,12 @@ enum SidebarItem: Hashable {
     static func source(_ sourceId: String) -> SidebarItem {
         RemoteAccount.allCases.first { $0.sourceId == sourceId }.map(SidebarItem.account) ?? .server(sourceId)
     }
+}
+
+/// What the file picker adds to the library.
+enum ImportKind: Equatable {
+    case works(Catalog)
+    case videos
 }
 
 /// What the main window shows around the pages: the sidebar's choice, the
@@ -29,13 +36,21 @@ final class MainWindow {
     var showsPlayer = false
     var playerPanel: Panel? = .lyrics
     var gallery: GallerySelection?
-    var pickingFolder = false
+    /// The video's window is open.
+    var showsVideo = false
+    var isImporting = false
+    private(set) var importKind = ImportKind.works(.dlsite)
     var serverForm: WebdavForm?
 
     /// The panel on screen, in the player or beside the page.
     var shownPanel: Panel? {
         get { showsPlayer ? playerPanel : panel }
         set { if showsPlayer { playerPanel = newValue } else { panel = newValue } }
+    }
+
+    func pickFiles(for kind: ImportKind) {
+        importKind = kind
+        isImporting = true
     }
 
     func toggle(_ panel: Panel) {

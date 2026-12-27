@@ -2,6 +2,28 @@ import AppKit
 import SwiftUI
 import TonariCore
 
+/// What a listed work has to play: its tracks, else its videos.
+nonisolated struct WorkMedia: Sendable {
+    let trackCount: Int
+    let hasVideo: Bool
+
+    var isEmpty: Bool { trackCount == 0 && !hasVideo }
+}
+
+/// What every work in the library has to play.
+nonisolated struct LibraryMedia: Sendable {
+    var trackCounts: [String: Int] = [:]
+    var videoWorks: Set<String> = []
+
+    static func fetch(_ db: Database) throws -> LibraryMedia {
+        LibraryMedia(trackCounts: try WorkQueries.trackCounts(db), videoWorks: try WorkQueries.videoWorkIds(db))
+    }
+
+    subscript(work: Work) -> WorkMedia {
+        WorkMedia(trackCount: trackCounts[work.productId] ?? 0, hasVideo: videoWorks.contains(work.productId))
+    }
+}
+
 /// Works in the chosen layout, kept up to date with the library.
 struct WorkList<Empty: View>: View {
     /// Changes along with what `fetch` asks for.
@@ -13,22 +35,28 @@ struct WorkList<Empty: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(\.appDatabase) private var database
     @State private var works: [Work] = []
-    @State private var trackCounts: [String: Int] = [:]
+    @State private var media = LibraryMedia()
     @State private var loaded = false
 
+    /// FANZA's posters stand upright when they have the wall to themselves.
+    private var shape: CoverShape {
+        works.allSatisfy { Catalog.of($0.productId) == .fanza } ? .poster : .landscape
+    }
+
     var body: some View {
+        let shape = shape
         ScrollView {
             if model.viewMode == .list {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(works.enumerated()), id: \.element.id) { index, work in
-                        WorkRow(work: work, trackCount: trackCount(work), striped: index.isMultiple(of: 2), collectionId: collectionId)
+                        WorkRow(work: work, media: media[work], shape: shape, striped: index.isMultiple(of: 2), collectionId: collectionId)
                     }
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 18, alignment: .top)], spacing: 22) {
-                    ForEach(works) { WorkTile(work: $0, trackCount: trackCount($0), collectionId: collectionId) }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: shape == .poster ? 122 : 160), spacing: 18, alignment: .top)], spacing: 22) {
+                    ForEach(works) { WorkTile(work: $0, media: media[$0], shape: shape, collectionId: collectionId) }
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 20)
@@ -40,15 +68,13 @@ struct WorkList<Empty: View>: View {
         }
         .navigationSubtitle(works.isEmpty ? "" : "\(works.count) 部作品")
         .task(id: key) {
-            await database.observe({ [fetch] db in (try fetch(db), try WorkQueries.trackCounts(db)) }) {
+            await database.observe({ [fetch] db in (try fetch(db), try LibraryMedia.fetch(db)) }) {
                 works = $0.0
-                trackCounts = $0.1
+                media = $0.1
                 loaded = true
             }
         }
     }
-
-    private func trackCount(_ work: Work) -> Int { trackCounts[work.productId] ?? 0 }
 }
 
 struct ViewModePicker: View {
@@ -66,19 +92,21 @@ struct ViewModePicker: View {
 /// shows up under the pointer plays it.
 struct WorkTile: View {
     let work: Work
-    let trackCount: Int
+    let media: WorkMedia
+    var shape = CoverShape.landscape
     var collectionId: String?
 
     @Environment(AppModel.self) private var model
     @Environment(PlaybackController.self) private var player
+    @Environment(VideoController.self) private var video
     @Environment(\.appDatabase) private var database
     @State private var hovering = false
 
     var body: some View {
         Button { model.push(.work(work.productId)) } label: {
             VStack(alignment: .leading, spacing: 1) {
-                LocalImage(path: work.mainImageLocalPath, seed: work.productId)
-                    .aspectRatio(4 / 3, contentMode: .fit)
+                WorkArtwork(work: work, shape: shape)
+                    .aspectRatio(shape.aspectRatio, contentMode: .fit)
                     .clipShape(.rect(cornerRadius: 8))
                     .overlay(alignment: .bottomTrailing) {
                         if work.isFavorite {
@@ -100,18 +128,18 @@ struct WorkTile: View {
         }
         .buttonStyle(.plain)
         .overlay(alignment: .top) {
-            if hovering && trackCount > 0 {
+            if hovering && !media.isEmpty {
                 Color.clear
-                    .aspectRatio(4 / 3, contentMode: .fit)
+                    .aspectRatio(shape.aspectRatio, contentMode: .fit)
                     .overlay(alignment: .bottomLeading) { playButton.padding(8) }
             }
         }
         .onHover { hovering = $0 }
-        .workContextMenu(work, trackCount: trackCount, collectionId: collectionId)
+        .workContextMenu(work, media: media, collectionId: collectionId)
     }
 
     private var playButton: some View {
-        Button { player.playWork(work.productId, database: database) } label: {
+        Button { model.play(work, media, audio: player, video: video, database: database) } label: {
             Image(systemName: "play.fill")
                 .foregroundStyle(Color.sealInk)
                 .frame(width: 32, height: 32)
@@ -124,7 +152,8 @@ struct WorkTile: View {
 
 private struct WorkRow: View {
     let work: Work
-    let trackCount: Int
+    let media: WorkMedia
+    let shape: CoverShape
     let striped: Bool
     let collectionId: String?
 
@@ -133,8 +162,8 @@ private struct WorkRow: View {
     var body: some View {
         Button { model.push(.work(work.productId)) } label: {
             HStack(spacing: 12) {
-                LocalImage(path: work.mainImageLocalPath, seed: work.productId)
-                    .frame(width: 56, height: 42)
+                WorkArtwork(work: work, shape: shape)
+                    .frame(width: shape == .poster ? 38 : 56, height: shape == .poster ? 54 : 42)
                     .clipShape(.rect(cornerRadius: 5))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(work.displayTitle).fontWeight(.medium)
@@ -145,7 +174,9 @@ private struct WorkRow: View {
                 if let date = work.releaseDate {
                     Text(Formatting.date(date)).foregroundStyle(.secondary).monospacedDigit()
                 }
-                Text("\(trackCount) 首").foregroundStyle(.secondary).monospacedDigit().frame(width: 48, alignment: .trailing)
+                if shape == .landscape {
+                    Text(media.trackCount > 0 ? "\(media.trackCount) 首" : "").foregroundStyle(.secondary).monospacedDigit().frame(width: 48, alignment: .trailing)
+                }
             }
             .lineLimit(1)
             .padding(.horizontal, 10)
@@ -154,31 +185,32 @@ private struct WorkRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .workContextMenu(work, trackCount: trackCount, collectionId: collectionId)
+        .workContextMenu(work, media: media, collectionId: collectionId)
     }
 }
 
 extension View {
     /// The right-click menu shared by every place a work is listed. In a
     /// group it takes the work out of that group rather than the library.
-    func workContextMenu(_ work: Work, trackCount: Int, collectionId: String? = nil) -> some View {
-        modifier(WorkContextMenu(work: work, trackCount: trackCount, collectionId: collectionId))
+    func workContextMenu(_ work: Work, media: WorkMedia, collectionId: String? = nil) -> some View {
+        modifier(WorkContextMenu(work: work, media: media, collectionId: collectionId))
     }
 }
 
 private struct WorkContextMenu: ViewModifier {
     let work: Work
-    let trackCount: Int
+    let media: WorkMedia
     let collectionId: String?
 
     @Environment(AppModel.self) private var model
     @Environment(PlaybackController.self) private var player
+    @Environment(VideoController.self) private var video
     @Environment(\.appDatabase) private var database
 
     func body(content: Content) -> some View {
         content.contextMenu {
-            if trackCount > 0 {
-                Button("播放", systemImage: "play") { player.playWork(work.productId, database: database) }
+            if !media.isEmpty {
+                Button("播放", systemImage: "play") { model.play(work, media, audio: player, video: video, database: database) }
             }
             Button(work.isFavorite ? "取消收藏" : "添加收藏", systemImage: work.isFavorite ? "heart.slash" : "heart") {
                 try! database.setFavorite(work.productId, !work.isFavorite)
@@ -196,6 +228,16 @@ private struct WorkContextMenu: ViewModifier {
             } else {
                 Button("移除作品…", systemImage: "trash", role: .destructive) { model.removingWork = work }
             }
+        }
+    }
+}
+
+extension AppModel {
+    func play(_ work: Work, _ media: WorkMedia, audio: PlaybackController, video: VideoController, database: AppDatabase) {
+        if media.trackCount > 0 {
+            audio.playWork(work.productId, database: database)
+        } else {
+            playVideo(try! database.reader.read { try VideoQueries.playTarget(of: work.productId, $0) }!, with: video)
         }
     }
 }

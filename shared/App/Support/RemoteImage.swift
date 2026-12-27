@@ -1,6 +1,5 @@
 import SwiftUI
 import TonariCore
-import UIKit
 
 /// A DLsite or chobit image, from the URL cache whenever it holds one:
 /// these images don't change, so once fetched they're never asked for
@@ -15,7 +14,7 @@ struct RemoteImage<Content: View, Placeholder: View>: View {
     @ViewBuilder let content: (Image) -> Content
     @ViewBuilder let placeholder: () -> Placeholder
 
-    @State private var image: UIImage?
+    @State private var image: NativeImage?
 
     init(url: URL, @ViewBuilder content: @escaping (Image) -> Content, @ViewBuilder placeholder: @escaping () -> Placeholder) {
         self.url = url
@@ -29,7 +28,7 @@ struct RemoteImage<Content: View, Placeholder: View>: View {
         // Group distributes .task over its children, so an outer conditional
         // view (if / if-let) in an overlay would apply it to zero views.
         ZStack {
-            if let image { content(Image(uiImage: image)) } else { placeholder() }
+            if let image { content(Image(native: image)) } else { placeholder() }
         }
         .task(id: url) {
             if let cached = RemoteImages.memory.object(forKey: url as NSURL) { return image = cached }
@@ -41,13 +40,13 @@ struct RemoteImage<Content: View, Placeholder: View>: View {
 
 enum RemoteImages {
     static let memory = {
-        let cache = NSCache<NSURL, UIImage>()
+        let cache = NSCache<NSURL, NativeImage>()
         cache.totalCostLimit = 150_000_000
         return cache
     }()
 
     /// The image at `url`, from memory, else fetched and kept there.
-    static func image(_ url: URL) async -> UIImage? {
+    static func image(_ url: URL) async -> NativeImage? {
         if let cached = memory.object(forKey: url as NSURL) { return cached }
         guard let loaded = await load(url) else { return nil }
         let bitmap = loaded.cgImage!
@@ -57,11 +56,11 @@ enum RemoteImages {
 
     /// Decoded off the main thread, ready to draw.
     @concurrent
-    private static func load(_ url: URL) async -> UIImage? {
+    private static func load(_ url: URL) async -> NativeImage? {
         let request = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad)
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
-            guard let image = UIImage(data: data) else {
+            guard let image = NativeImage(data: data) else {
                 URLCache.shared.removeCachedResponse(for: request)
                 let status = (response as! HTTPURLResponse).statusCode
                 DiagnosticLog.shared.write("discover", "image_unreadable", ["url": url.absoluteString, "status": status, "bytes": data.count])

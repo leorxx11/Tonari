@@ -330,13 +330,3 @@ extension LocalImportMenu where MenuLabel == Label<Text, Image> {
         self.init(pickFolder: pickFolder, pickVideos: pickVideos) { Label("从「文件」导入", systemImage: "iphone") }
     }
 }
-
-extension Catalog {
-    /// The library row's symbol.
-    var systemImage: String {
-        switch self {
-        case .dlsite: "headphones"
-        case .fanza: "film.stack"
-        }
-    }
-}

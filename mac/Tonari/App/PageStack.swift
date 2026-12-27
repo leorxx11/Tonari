@@ -6,13 +6,16 @@ import TonariCore
 struct PageStack: View {
     let root: SidebarItem
 
+    @Environment(MainWindow.self) private var window
     @Environment(AppModel.self) private var model
     /// Where going back came from, the nearest last.
     @State private var forward: [NavigationPath] = []
 
     var body: some View {
-        @Bindable var model = model
-        NavigationStack(path: $model.libraryPath) {
+        // The stack being replaced empties the path on its way out, by then
+        // the next one's.
+        let path = Binding(get: { model.libraryPath }, set: { if window.selection == root { model.libraryPath = $0 } })
+        NavigationStack(path: path) {
             page(root)
                 .modifier(PageChrome(forward: $forward))
                 .navigationDestination(for: Route.self) { route in
@@ -35,9 +38,11 @@ struct PageStack: View {
     @ViewBuilder private func page(_ item: SidebarItem) -> some View {
         switch item {
         case .home: HomeView()
-        case .works: WorksView()
+        case .works(let catalog): WorksView(catalog: catalog)
+        case .videos: VideoLibraryView()
         case .favorites: CollectionDetailView(collectionId: nil)
         case .voiceActors: VoiceActorsView()
+        case .actresses: ActressesView()
         case .history: PlayHistoryView()
         case .account(let account): CloudAccountView(account: account)
         case .server(let id): CloudServerView(serverId: id)
@@ -48,7 +53,12 @@ struct PageStack: View {
     /// Only the pages built so far; nothing here links to the others.
     @ViewBuilder private func page(_ route: Route) -> some View {
         switch route {
-        case .work(let id): WorkDetailView(productId: id)
+        case .work(let id):
+            switch Catalog.of(id) {
+            case .dlsite: WorkDetailView(productId: id)
+            case .fanza: FanzaDetailView(productId: id)
+            }
+        case .fanzaReviews(let productId, let cid): FanzaReviewsView(productId: productId, cid: cid)
         case .files(let id, let folder, let highlight): WorkFilesView(productId: id, path: folder, highlight: highlight)
         case .chip(let chip): ChipWorksView(chip: chip)
         case .shelf(let shelf): ShelfWorksView(shelf: shelf)
@@ -66,12 +76,12 @@ private struct PageChrome: ViewModifier {
     @Binding var forward: [NavigationPath]
 
     @Environment(AppModel.self) private var model
-    @Environment(PlaybackController.self) private var player
+    @Environment(NowPlaying.self) private var nowPlaying
 
     func body(content: Content) -> some View {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if player.hasCurrent { PlayerBar() }
+                if nowPlaying.hasCurrent { PlayerBar() }
             }
             .toolbar {
                 if !model.libraryPath.isEmpty || !forward.isEmpty {

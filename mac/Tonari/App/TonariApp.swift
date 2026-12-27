@@ -5,13 +5,14 @@ import TonariCore
 @main
 struct TonariApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
-    @State private var window = MainWindow()
+    @State private var window: MainWindow
     @State private var accounts = CloudAccounts()
     @State private var model: AppModel
     @State private var enrichment: EnrichmentQueue
     @State private var player: PlaybackController
     @State private var video: VideoController
     @State private var nowPlaying: NowPlaying
+    @Environment(\.openWindow) private var openWindow
     @AppStorage(Appearance.preferenceKey) private var appearance = Appearance.system
     private let database: AppDatabase
 
@@ -36,8 +37,15 @@ struct TonariApp: App {
         let video = VideoController(database: database, sleep: player.sleep)
         AudioRoute.onChange { player.routeChanged() }
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { player.savePosition() }
+            MainActor.assumeIsolated {
+                player.savePosition()
+                // Pausing saves, which would make a video left paused the last played.
+                if video.isPlaying { video.pause() }
+            }
         }
+        let window = MainWindow()
+        video.isInBackground = { !window.showsVideo }
+        _window = State(initialValue: window)
         _model = State(initialValue: model)
         _enrichment = State(initialValue: enrichment)
         _player = State(initialValue: player)
@@ -64,15 +72,7 @@ struct TonariApp: App {
     var body: some Scene {
         // One window: the players and the pages open are the app's, not a window's.
         Window("Tonari", id: "main") {
-            RootView()
-                .environment(window)
-                .environment(accounts)
-                .environment(model)
-                .environment(enrichment)
-                .environment(player)
-                .environment(video)
-                .environment(nowPlaying)
-                .environment(\.appDatabase, database)
+            withAppState(RootView())
         }
         .defaultSize(width: 1100, height: 720)
         .onChange(of: appearance, initial: true) { NSApplication.shared.appearance = appearance.nsAppearance }
@@ -81,8 +81,29 @@ struct TonariApp: App {
                 ImportCommand(window: window, model: model)
             }
             CommandMenu("播放") {
-                PlaybackMenu(window: window, player: player)
+                PlaybackMenu(window: window, model: model, nowPlaying: nowPlaying)
             }
+        }
+
+        Window("视频", id: "video") {
+            withAppState(VideoPlayerWindow())
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentMinSize)
+        .defaultSize(width: 960, height: 540)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+        // It opens with a video, not from the Window menu.
+        .commandsRemoved()
+        .onChange(of: model.showingVideo) {
+            // A request rather than a state: asking again brings the window forward.
+            guard model.showingVideo else { return }
+            model.showingVideo = false
+            openWindow(id: "video")
+        }
+        // A video started from the bar or a media key still needs its picture.
+        .onChange(of: video.isPlaying || video.isLoading) { _, starting in
+            if starting && !window.showsVideo { openWindow(id: "video") }
         }
 
         Settings {
@@ -94,6 +115,18 @@ struct TonariApp: App {
                 .environment(player)
                 .environment(\.appDatabase, database)
         }
+    }
+
+    private func withAppState(_ content: some View) -> some View {
+        content
+            .environment(window)
+            .environment(accounts)
+            .environment(model)
+            .environment(enrichment)
+            .environment(player)
+            .environment(video)
+            .environment(nowPlaying)
+            .environment(\.appDatabase, database)
     }
 }
 

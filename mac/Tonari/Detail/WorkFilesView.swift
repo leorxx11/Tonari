@@ -12,6 +12,7 @@ struct WorkFilesView: View {
     @Environment(MainWindow.self) private var window
     @Environment(AppModel.self) private var model
     @Environment(PlaybackController.self) private var player
+    @Environment(VideoController.self) private var video
     @Environment(\.appDatabase) private var database
     @State private var tree: [WorkTreeNode] = []
     @State private var source: ImportedFolder?
@@ -92,9 +93,11 @@ struct WorkFilesView: View {
                 highlighted: playing
             )
         case .file(let file):
+            let playing = video.video.map { $0.id == PlayableVideo(file: file, source: source)?.id } ?? false
             FileRow(
-                symbol: fileIcon(file.fileKind).0, title: file.fileName,
-                detail: matched[file.filePath].map { "\($0.lineCount) 句" } ?? Formatting.bytes(file.fileSizeBytes)
+                symbol: playing ? "play.rectangle.fill" : fileIcon(file.fileKind).0, title: file.fileName,
+                detail: matched[file.filePath].map { "\($0.lineCount) 句" } ?? Formatting.bytes(file.fileSizeBytes),
+                highlighted: playing
             )
         }
     }
@@ -110,6 +113,9 @@ struct WorkFilesView: View {
             }
             reveal(track.filePath)
         case .file(let file):
+            if file.fileKind == "video" {
+                Button("播放", systemImage: "play") { open(node) }
+            }
             if ["subtitle", "image", "text", "document"].contains(file.fileKind) {
                 Button("打开", systemImage: "eye") { open(node) }
             }
@@ -149,6 +155,7 @@ struct WorkFilesView: View {
             )
         case "text": textPreview = .work(file, source: source)
         case "document": documentPreview = .work(file, source: source)
+        case "video": model.playVideo(PlayableVideo(file: file, source: source)!, with: video)
         default: break
         }
     }

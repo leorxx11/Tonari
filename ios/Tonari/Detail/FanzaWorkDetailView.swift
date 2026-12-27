@@ -374,14 +374,3 @@ struct FanzaWorkDetailView: View {
         }
     }
 }
-
-/// FANZA's pictures come in many shapes (jackets from 4:3 to 16:10, the odd
-/// upright one; samples at 3:2, 16:9 or upright), so the gallery frame takes
-/// the jacket's and every picture fills it; the full-screen gallery shows
-/// them whole.
-enum FanzaGallery {
-    static func frameRatio(_ jacket: CGSize?) -> CGFloat {
-        guard let jacket else { return 3 / 2 }
-        return min(max(jacket.width / jacket.height, 4 / 3), 16 / 9)
-    }
-}

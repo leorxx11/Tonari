@@ -135,3 +135,72 @@ struct WorkDescriptionSection: View {
         }
     }
 }
+
+/// One of a work's numbers.
+struct WorkFact: Identifiable {
+    let label: String
+    let value: String
+
+    var id: String { label }
+
+    /// Only what the site gave us.
+    static func list(_ values: [(String, String?)]) -> [WorkFact] {
+        values.compactMap { label, value in value.flatMap { $0.isEmpty ? nil : WorkFact(label: label, value: $0) } }
+    }
+}
+
+/// The numbers beside the title in a wide window.
+struct FactColumn: View {
+    let facts: [WorkFact]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(facts) { fact in
+                HStack {
+                    Text(fact.label).foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Text(fact.value).lineLimit(1)
+                }
+                .frame(height: 29.5)
+            }
+        }
+        .frame(width: 192)
+    }
+}
+
+/// The first of them on a line, in a narrow one.
+struct FactLine: View {
+    let facts: [WorkFact]
+
+    var body: some View {
+        if !facts.isEmpty {
+            FlowLayout(spacing: 16, lineSpacing: 4) {
+                ForEach(facts.prefix(4)) { fact in
+                    HStack(spacing: 4) {
+                        Text(fact.label).foregroundStyle(.secondary)
+                        Text(fact.value).fontWeight(.medium)
+                    }
+                }
+            }
+            .padding(.bottom, 12)
+        }
+    }
+}
+
+extension AppModel {
+    /// Runs a metadata refresh as a task, its images counted as they arrive.
+    func refresh(
+        _ productId: String, _ title: String, done: String, with enrichment: EnrichmentQueue,
+        _ operation: @escaping (MetadataEnrichment, @escaping MetadataEnrichment.ImageProgress) async throws -> Void
+    ) {
+        let tasks = tasks
+        Task {
+            await tasks.run(title, detail: productId) {
+                try await operation(enrichment.service) { completed, total, label in
+                    Task { @MainActor in tasks.report("\(label)（\(completed)/\(total)）") }
+                }
+                return done
+            }
+        }
+    }
+}

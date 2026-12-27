@@ -7,7 +7,8 @@ struct RootView: View {
     @Environment(EnrichmentQueue.self) private var enrichment
     @Environment(PlaybackController.self) private var player
     @Environment(\.appDatabase) private var database
-    @State private var dropping = false
+    @Environment(NowPlaying.self) private var nowPlaying
+    @State private var drop: ImportKind?
 
     var body: some View {
         @Bindable var window = window
@@ -31,48 +32,38 @@ struct RootView: View {
             .animation(.spring(duration: 0.45), value: window.showsPlayer)
         }
         .onChange(of: player.hasCurrent) { _, hasCurrent in if !hasCurrent { window.showsPlayer = false } }
+        .onChange(of: nowPlaying.front) { window.showsPlayer = false }
         .overlay {
             if let selection = window.gallery {
                 GalleryView(selection: selection) { window.gallery = nil }
             }
         }
         .overlay {
-            if dropping { DropHint() }
+            if let drop { DropHint(target: drop) }
         }
         .overlay(alignment: .top) {
             NoticeBanner(notices: model.notices).animation(.snappy, value: model.notices.current)
         }
-        .dropDestination(for: URL.self) { urls, _ in
-            let folders = urls.filter(\.hasDirectoryPath)
-            guard !folders.isEmpty, !model.tasks.isBusy else { return false }
-            importFolders(folders)
-            return true
-        } isTargeted: { dropping = $0 }
-        .fileImporter(isPresented: $window.pickingFolder, allowedContentTypes: [.folder], allowsMultipleSelection: true) { result in
-            if case .success(let urls) = result { importFolders(urls) }
+        .overlay { ImportDrop(isBusy: model.tasks.isBusy, target: $drop, add: add) }
+        .fileImporter(
+            isPresented: $window.isImporting,
+            allowedContentTypes: window.importKind == .videos ? LocalVideoImport.contentTypes : [.folder],
+            allowsMultipleSelection: true
+        ) { result in
+            if case .success(let urls) = result { add(urls, as: window.importKind) }
         }
         .sheet(item: $window.serverForm) { WebdavFormSheet(server: $0.server) }
         .modifier(WorkPrompts())
     }
 
-    private func importFolders(_ urls: [URL]) {
-        Task { await model.importLocalFolders(urls, catalog: .dlsite, database: database, enrichment: enrichment) }
-    }
-}
-
-private struct DropHint: View {
-    var body: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "square.and.arrow.down").font(.system(size: 40)).foregroundStyle(Color.seal)
-            Text("导入到 DLsite").font(.title3.weight(.semibold))
+    private func add(_ urls: [URL], as kind: ImportKind) {
+        switch kind {
+        case .works(let catalog):
+            guard model.canImport(catalog) else { return }
+            Task { await model.importLocalFolders(urls, catalog: catalog, database: database, enrichment: enrichment) }
+        case .videos:
+            Task { await model.importVideos(urls, database: database) }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.background.opacity(0.86), in: .rect(cornerRadius: 14))
-        .overlay {
-            RoundedRectangle(cornerRadius: 14).strokeBorder(Color.seal, style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
-        }
-        .padding(12)
-        .allowsHitTesting(false)
     }
 }
 

@@ -15,6 +15,14 @@ extension Color {
 }
 
 extension NSImage {
+    var cgImage: CGImage? { cgImage(forProposedRect: nil, context: nil, hints: nil) }
+
+    @concurrent
+    nonisolated func byPreparingForDisplay() async -> NSImage? {
+        guard let picture = cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        return await byPreparingThumbnail(ofSize: CGSize(width: picture.width, height: picture.height))
+    }
+
     /// The image decoded and scaled to `size` in pixels, off the main thread.
     @concurrent
     nonisolated func byPreparingThumbnail(ofSize size: CGSize) async -> NSImage? {

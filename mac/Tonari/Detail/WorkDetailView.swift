@@ -32,7 +32,7 @@ struct WorkDetailView: View {
                 let work = snapshot.work
                 VStack(alignment: .leading, spacing: 0) {
                     header(work)
-                    if !isWide { factLine(work) }
+                    if !isWide { FactLine(facts: facts(work)) }
                     WorkTags(work: work)
                     trackSection(snapshot).padding(.top, 20)
                     WorkDescriptionSection(work: work)
@@ -79,7 +79,7 @@ struct WorkDetailView: View {
 
     private func header(_ work: Work) -> some View {
         HStack(alignment: .top, spacing: isWide ? 22 : 18) {
-            CoverPager(work: work, index: $coverIndex)
+            CoverPager(images: [work.mainImageLocalPath].compactMap(\.self) + work.sampleImageLocalPaths, seed: work.productId, index: $coverIndex)
                 .frame(width: isWide ? 236 : 190)
             VStack(alignment: .leading, spacing: 0) {
                 Text(work.displayTitle)
@@ -105,17 +105,7 @@ struct WorkDetailView: View {
             .frame(maxWidth: .infinity, minHeight: isWide ? 177 : 142, alignment: .leading)
             if isWide, !facts(work).isEmpty {
                 Divider()
-                VStack(spacing: 0) {
-                    ForEach(facts(work), id: \.label) { fact in
-                        HStack {
-                            Text(fact.label).foregroundStyle(.secondary)
-                            Spacer(minLength: 8)
-                            Text(fact.value).lineLimit(1)
-                        }
-                        .frame(height: 29.5)
-                    }
-                }
-                .frame(width: 192)
+                FactColumn(facts: facts(work))
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -156,43 +146,22 @@ struct WorkDetailView: View {
         }
     }
 
-    private struct Fact {
-        let label: String
-        let value: String
-    }
-
     /// Only what DLsite gave us.
-    private func facts(_ work: Work) -> [Fact] {
+    private func facts(_ work: Work) -> [WorkFact] {
         let ranks = [("24 小时", work.rankDay), ("7 日", work.rankWeek), ("30 日", work.rankMonth)]
         let rating = work.rating.flatMap { rating in
             rating > 0 ? rating.formatted(.number.precision(.fractionLength(2))) + (work.ratingCount.map { " (\(Formatting.count($0)))" } ?? "") : nil
         }
         let file = [work.fileSize, work.fileFormats.isEmpty ? nil : work.fileFormats.joined(separator: "、")]
             .compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ")
-        let values: [(String, String?)] = [
+        return WorkFact.list([
             ("评分", rating),
             ("销量", work.dlCount.map(Formatting.count)),
             ("排名", ranks.compactMap { label, rank in rank.map { "\(label)第 \($0) 名" } }.first),
             ("价格", (work.currentPrice ?? work.officialPrice).map { "\(Formatting.count($0)) JPY" }),
             ("文件", file),
             ("年龄", work.ageRating),
-        ]
-        return values.compactMap { label, value in value.flatMap { $0.isEmpty ? nil : Fact(label: label, value: $0) } }
-    }
-
-    @ViewBuilder private func factLine(_ work: Work) -> some View {
-        let facts = facts(work).prefix(4)
-        if !facts.isEmpty {
-            FlowLayout(spacing: 16, lineSpacing: 4) {
-                ForEach(facts, id: \.label) { fact in
-                    HStack(spacing: 4) {
-                        Text(fact.label).foregroundStyle(.secondary)
-                        Text(fact.value).fontWeight(.medium)
-                    }
-                }
-            }
-            .padding(.bottom, 12)
-        }
+        ])
     }
 
     // MARK: - Tracks
@@ -294,10 +263,10 @@ struct WorkDetailView: View {
                     Divider()
                     Group {
                         Button("刷新资料", systemImage: "arrow.triangle.2.circlepath") {
-                            runRefresh("刷新资料", done: "资料已刷新") { [productId] in try await $0.refreshMetadata(productId, fresh: true, onImage: $1) }
+                            model.refresh(productId, "刷新资料", done: "资料已刷新", with: enrichment) { [productId] in try await $0.refreshMetadata(productId, fresh: true, onImage: $1) }
                         }
                         Button("重新下载图片", systemImage: "photo.on.rectangle") {
-                            runRefresh("重新下载图片", done: "图片已重新下载") { [productId] in try await $0.refreshImages(productId, onImage: $1) }
+                            model.refresh(productId, "重新下载图片", done: "图片已重新下载", with: enrichment) { [productId] in try await $0.refreshImages(productId, onImage: $1) }
                         }
                         Button("重新扫描", systemImage: "arrow.clockwise") { model.rescanWork(work, database: database) }
                     }
@@ -308,90 +277,6 @@ struct WorkDetailView: View {
             }
             .menuIndicator(.hidden)
         }
-    }
-
-    private func runRefresh(
-        _ title: String, done: String,
-        _ operation: @escaping (MetadataEnrichment, @escaping MetadataEnrichment.ImageProgress) async throws -> Void
-    ) {
-        let tasks = model.tasks
-        Task {
-            await tasks.run(title, detail: productId) {
-                try await operation(enrichment.service) { completed, total, label in
-                    Task { @MainActor in tasks.report("\(label)（\(completed)/\(total)）") }
-                }
-                return done
-            }
-        }
-    }
-}
-
-/// The cover and samples in one frame: swipe on a trackpad, or the arrows
-/// that show under the pointer. Clicking fills the window with the picture.
-private struct CoverPager: View {
-    let work: Work
-    @Binding var index: Int?
-
-    @Environment(MainWindow.self) private var window
-    @State private var hovering = false
-
-    var body: some View {
-        let images = [work.mainImageLocalPath].compactMap(\.self) + work.sampleImageLocalPaths
-        let current = index ?? 0
-        ScrollView(.horizontal) {
-            LazyHStack(spacing: 0) {
-                ForEach(Array(images.enumerated()), id: \.offset) { offset, path in
-                    LocalImage(path: path, contentMode: .fit)
-                        .containerRelativeFrame([.horizontal, .vertical])
-                        .contentShape(.rect)
-                        .onTapGesture {
-                            window.gallery = GallerySelection(images: images.map(GalleryImage.local), index: offset) { index = $0 }
-                        }
-                        .id(offset)
-                }
-            }
-            .scrollTargetLayout()
-        }
-        .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $index)
-        .scrollIndicators(.never)
-        .aspectRatio(4 / 3, contentMode: .fit)
-        .background {
-            if images.isEmpty { CoverPlaceholder(seed: work.productId) } else { Color.imageBackground }
-        }
-        .overlay(alignment: .bottom) {
-            if images.count > 1 {
-                HStack(spacing: 5) {
-                    ForEach(images.indices, id: \.self) { Circle().fill(.white.opacity($0 == current ? 1 : 0.45)).frame(width: 6, height: 6) }
-                }
-                .shadow(color: .black.opacity(0.4), radius: 2)
-                .padding(.bottom, 8)
-            }
-        }
-        .overlay {
-            if hovering && images.count > 1 {
-                HStack {
-                    if current > 0 { arrow("上一张", "chevron.left", to: current - 1) }
-                    Spacer()
-                    if current < images.count - 1 { arrow("下一张", "chevron.right", to: current + 1) }
-                }
-                .padding(7)
-            }
-        }
-        .clipShape(.rect(cornerRadius: 10))
-        .onHover { hovering = $0 }
-    }
-
-    private func arrow(_ title: String, _ symbol: String, to target: Int) -> some View {
-        Button { withAnimation { index = target } } label: {
-            Image(systemName: symbol)
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(width: 26, height: 26)
-                .background(.black.opacity(0.42), in: .circle)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
     }
 }
 

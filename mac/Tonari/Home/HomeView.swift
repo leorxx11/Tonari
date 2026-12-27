@@ -15,28 +15,30 @@ struct HomeView: View {
         let resume: HomeQueries.ContinueListening?
         let recent: [Work]
         let unplayed: [Work]
-        let trackCounts: [String: Int]
+        let watching: ContinueWatching
+        let media: LibraryMedia
         let hasWorks: Bool
     }
 
     var body: some View {
         ScrollView {
-            if let content, content.hasWorks {
+            if let content, content.hasWorks || !content.watching.progress.isEmpty {
                 VStack(alignment: .leading, spacing: 26) {
                     if let resume = content.resume {
                         ResumeCard(resume: resume) { pickButtons }.padding(.horizontal, 24)
                     } else {
                         HStack(spacing: 10) { pickButtons }.padding(.horizontal, 24)
                     }
-                    shelf("最近播放", content.recent, route: .playHistory, trackCounts: content.trackCounts)
-                    shelf(HomeShelf.unplayed.title, content.unplayed, route: .shelf(.unplayed), trackCounts: content.trackCounts)
+                    if !content.watching.progress.isEmpty { ContinueWatchingRow(watching: content.watching) }
+                    shelf("最近播放", content.recent, route: .playHistory, media: content.media)
+                    shelf(HomeShelf.unplayed.title, content.unplayed, route: .shelf(.unplayed), media: content.media)
                 }
                 .padding(.vertical, 20)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay {
-            if let content, !content.hasWorks { ImportPrompt() }
+            if let content, !content.hasWorks, content.watching.progress.isEmpty { ImportPrompt() }
         }
         .navigationTitle("首页")
         .sheet(isPresented: $pickingTags) { TagPickerSheet() }
@@ -46,7 +48,8 @@ struct HomeView: View {
                     resume: try HomeQueries.continueListening(db),
                     recent: try CollectionQueries.recentlyPlayedWorks(audioOnly: true, limit: Self.rowLimit, db),
                     unplayed: try HomeQueries.unplayed(limit: Self.rowLimit, db),
-                    trackCounts: try WorkQueries.trackCounts(db),
+                    watching: try ContinueWatching.fetch(db),
+                    media: try LibraryMedia.fetch(db),
                     hasWorks: try Work.filter(Column("is_removed") == false).fetchCount(db) > 0
                 )
             }) { content = $0 }
@@ -60,7 +63,7 @@ struct HomeView: View {
             .buttonStyle(PillButtonStyle())
     }
 
-    @ViewBuilder private func shelf(_ title: String, _ works: [Work], route: Route, trackCounts: [String: Int]) -> some View {
+    @ViewBuilder private func shelf(_ title: String, _ works: [Work], route: Route, media: LibraryMedia) -> some View {
         if !works.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 Button { model.push(route) } label: {
@@ -74,7 +77,7 @@ struct HomeView: View {
                 .padding(.horizontal, 24)
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: 16) {
-                        ForEach(works) { WorkTile(work: $0, trackCount: trackCounts[$0.productId] ?? 0).frame(width: 168) }
+                        ForEach(works) { WorkTile(work: $0, media: media[$0]).frame(width: 168) }
                     }
                 }
                 .scrollIndicators(.hidden)
