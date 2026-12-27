@@ -1,11 +1,85 @@
 import SwiftUI
 import TonariCore
 
+extension EnvironmentValues {
+    /// Where a tag, series or creator leads: the library's works, or the
+    /// site's on a page read live.
+    @Entry var chipRoute: (WorkChip) -> Route = { .chip($0) }
+}
+
+/// Cover, title and numbers side by side, heading a work's page.
+struct WorkHeader<Cover: View, Info: View>: View {
+    let facts: [WorkFact]
+    let isWide: Bool
+    var minHeight: CGFloat?
+    @ViewBuilder let cover: () -> Cover
+    @ViewBuilder let info: () -> Info
+
+    var body: some View {
+        HStack(alignment: .top, spacing: isWide ? 22 : 18) {
+            cover()
+            VStack(alignment: .leading, spacing: 0, content: info)
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .leading)
+            if isWide, !facts.isEmpty {
+                Divider()
+                FactColumn(facts: facts)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.bottom, 14)
+    }
+}
+
+/// Title, voice actors, then circle, date and languages.
+struct WorkTitle: View {
+    let work: Work
+    let isWide: Bool
+
+    @Environment(AppModel.self) private var model
+    @Environment(\.chipRoute) private var chipRoute
+
+    var body: some View {
+        Text(work.displayTitle)
+            .font(.system(size: isWide ? 18 : 16, weight: .bold))
+            .lineLimit(3)
+            .textSelection(.enabled)
+            .help(work.title)
+        if !work.voiceActors.isEmpty {
+            FlowLayout(spacing: 0, lineSpacing: 2) {
+                ForEach(Array(work.voiceActors.enumerated()), id: \.offset) { index, name in
+                    Button((index > 0 ? "、" : "") + name) { model.push(.voiceActor(name)) }
+                }
+            }
+            .font(.system(size: 14))
+            .foregroundStyle(Color.seal)
+            .padding(.top, 6)
+        }
+        credits.padding(.top, 4)
+    }
+
+    private var credits: some View {
+        let circle = work.circleName.flatMap { $0.isEmpty ? nil : $0 }
+        let rest = [work.releaseDate.map(Formatting.date), work.supportedLanguages.isEmpty ? nil : work.supportedLanguages.joined(separator: "、")]
+            .compactMap(\.self).joined(separator: " · ")
+        return HStack(spacing: 0) {
+            if let circle {
+                Button(circle) { model.push(chipRoute(WorkChip(.circle, circle))) }
+                if !rest.isEmpty { Text(" · ") }
+            }
+            Text(rest)
+        }
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+    }
+}
+
 /// Tags and series as capsules that open the works sharing them.
 struct WorkTags: View {
     let work: Work
 
     @Environment(AppModel.self) private var model
+    @Environment(\.chipRoute) private var chipRoute
 
     var body: some View {
         let chips = work.genreNames.map { WorkChip(.genre, $0) }
@@ -13,7 +87,7 @@ struct WorkTags: View {
         if !chips.isEmpty {
             FlowLayout(spacing: 7, lineSpacing: 7) {
                 ForEach(chips, id: \.self) { chip in
-                    Button(chip.kind == .series ? chip.label : chip.value) { model.push(.chip(chip)) }
+                    Button(chip.kind == .series ? chip.label : chip.value) { model.push(chipRoute(chip)) }
                         .buttonStyle(ChipButtonStyle())
                 }
             }
@@ -26,6 +100,7 @@ struct WorkCredits: View {
     let work: Work
 
     @Environment(AppModel.self) private var model
+    @Environment(\.chipRoute) private var chipRoute
 
     var body: some View {
         let columns: [(WorkChip.Kind, [String])] = [
@@ -39,7 +114,7 @@ struct WorkCredits: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(kind.label).foregroundStyle(.secondary)
                             ForEach(names, id: \.self) { name in
-                                Button(name) { model.push(.chip(WorkChip(kind, name))) }.buttonStyle(.plain)
+                                Button(name) { model.push(chipRoute(WorkChip(kind, name))) }.buttonStyle(.plain)
                             }
                         }
                     }
@@ -146,6 +221,37 @@ struct WorkFact: Identifiable {
     /// Only what the site gave us.
     static func list(_ values: [(String, String?)]) -> [WorkFact] {
         values.compactMap { label, value in value.flatMap { $0.isEmpty ? nil : WorkFact(label: label, value: $0) } }
+    }
+
+    static func dlsite(_ work: Work) -> [WorkFact] {
+        let ranks = [("24 小时", work.rankDay), ("7 日", work.rankWeek), ("30 日", work.rankMonth)]
+        let rating = work.rating.flatMap { rating in
+            rating > 0 ? rating.formatted(.number.precision(.fractionLength(2))) + (work.ratingCount.map { " (\(Formatting.count($0)))" } ?? "") : nil
+        }
+        let file = [work.fileSize, work.fileFormats.isEmpty ? nil : work.fileFormats.joined(separator: "、")]
+            .compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ")
+        return list([
+            ("评分", rating),
+            ("销量", work.dlCount.map(Formatting.count)),
+            ("排名", ranks.compactMap { label, rank in rank.map { "\(label)第 \($0) 名" } }.first),
+            ("价格", (work.currentPrice ?? work.officialPrice).map { "\(Formatting.count($0)) JPY" }),
+            ("文件", file),
+            ("年龄", work.ageRating),
+        ])
+    }
+
+    static func fanza(_ work: Work) -> [WorkFact] {
+        let rank = [("周榜", work.rankWeek), ("月榜", work.rankMonth)]
+            .compactMap { label, rank in rank.map { (label, $0) } }.min { $0.1 < $1.1 }
+        let detail = work.fanzaDetail
+        return list([
+            ("评分", work.rating.map { $0.formatted(.number.precision(.fractionLength(2))) + (work.ratingCount.map { " (\(Formatting.count($0)))" } ?? "") }),
+            ("收藏", work.wishlistCount.map(Formatting.count)),
+            ("排名", rank.map { "\($0.0)第 \($0.1) 名" }),
+            ("配信", detail.map { Formatting.slashDate($0.deliveryStartAt, in: Fanza.timeZone) }),
+            ("时长", detail.flatMap { $0.durationSeconds > 0 ? "\($0.durationSeconds / 60) 分钟" : nil }),
+            ("片商", work.circleName),
+        ])
     }
 }
 

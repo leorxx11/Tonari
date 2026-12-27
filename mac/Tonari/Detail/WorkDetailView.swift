@@ -32,7 +32,7 @@ struct WorkDetailView: View {
                 let work = snapshot.work
                 VStack(alignment: .leading, spacing: 0) {
                     header(work)
-                    if !isWide { FactLine(facts: facts(work)) }
+                    if !isWide { FactLine(facts: WorkFact.dlsite(work)) }
                     WorkTags(work: work)
                     trackSection(snapshot).padding(.top, 20)
                     WorkDescriptionSection(work: work)
@@ -78,53 +78,17 @@ struct WorkDetailView: View {
     // MARK: - Header
 
     private func header(_ work: Work) -> some View {
-        HStack(alignment: .top, spacing: isWide ? 22 : 18) {
-            CoverPager(images: [work.mainImageLocalPath].compactMap(\.self) + work.sampleImageLocalPaths, seed: work.productId, index: $coverIndex)
-                .frame(width: isWide ? 236 : 190)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(work.displayTitle)
-                    .font(.system(size: isWide ? 18 : 16, weight: .bold))
-                    .lineLimit(3)
-                    .textSelection(.enabled)
-                    .help(work.title)
-                if !work.voiceActors.isEmpty {
-                    FlowLayout(spacing: 0, lineSpacing: 2) {
-                        ForEach(Array(work.voiceActors.enumerated()), id: \.offset) { index, name in
-                            Button((index > 0 ? "、" : "") + name) { model.push(.chip(WorkChip(.voiceActor, name))) }
-                        }
-                    }
-                    .font(.system(size: 14))
-                    .foregroundStyle(Color.seal)
-                    .padding(.top, 6)
-                }
-                credits(work).padding(.top, 4)
-                Spacer(minLength: 12)
-                playButtons(work)
+        let images = [work.mainImageLocalPath].compactMap(\.self) + work.sampleImageLocalPaths
+        return WorkHeader(facts: WorkFact.dlsite(work), isWide: isWide, minHeight: isWide ? 177 : 142) {
+            CoverPager(images: images.map(GalleryImage.local), seed: work.productId, index: $coverIndex) {
+                LocalImage(path: images[$0], contentMode: .fit)
             }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, minHeight: isWide ? 177 : 142, alignment: .leading)
-            if isWide, !facts(work).isEmpty {
-                Divider()
-                FactColumn(facts: facts(work))
-            }
+            .frame(width: isWide ? 236 : 190)
+        } info: {
+            WorkTitle(work: work, isWide: isWide)
+            Spacer(minLength: 12)
+            playButtons(work)
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.bottom, 14)
-    }
-
-    private func credits(_ work: Work) -> some View {
-        let circle = work.circleName.flatMap { $0.isEmpty ? nil : $0 }
-        let rest = [work.releaseDate.map(Formatting.date), work.supportedLanguages.isEmpty ? nil : work.supportedLanguages.joined(separator: "、")]
-            .compactMap(\.self).joined(separator: " · ")
-        return HStack(spacing: 0) {
-            if let circle {
-                Button(circle) { model.push(.chip(WorkChip(.circle, circle))) }
-                if !rest.isEmpty { Text(" · ") }
-            }
-            Text(rest)
-        }
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
     }
 
     private func playButtons(_ work: Work) -> some View {
@@ -144,24 +108,6 @@ struct WorkDetailView: View {
             .labelStyle(.iconOnly)
             .buttonStyle(PillButtonStyle())
         }
-    }
-
-    /// Only what DLsite gave us.
-    private func facts(_ work: Work) -> [WorkFact] {
-        let ranks = [("24 小时", work.rankDay), ("7 日", work.rankWeek), ("30 日", work.rankMonth)]
-        let rating = work.rating.flatMap { rating in
-            rating > 0 ? rating.formatted(.number.precision(.fractionLength(2))) + (work.ratingCount.map { " (\(Formatting.count($0)))" } ?? "") : nil
-        }
-        let file = [work.fileSize, work.fileFormats.isEmpty ? nil : work.fileFormats.joined(separator: "、")]
-            .compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ")
-        return WorkFact.list([
-            ("评分", rating),
-            ("销量", work.dlCount.map(Formatting.count)),
-            ("排名", ranks.compactMap { label, rank in rank.map { "\(label)第 \($0) 名" } }.first),
-            ("价格", (work.currentPrice ?? work.officialPrice).map { "\(Formatting.count($0)) JPY" }),
-            ("文件", file),
-            ("年龄", work.ageRating),
-        ])
     }
 
     // MARK: - Tracks

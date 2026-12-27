@@ -37,10 +37,3 @@ struct TileShelf<Tiles: View>: View {
         }
     }
 }
-
-extension Catalog {
-    /// Heads the works a site has, with how many once known.
-    func heading(total: Int?) -> String {
-        total.map { "\(label) · \(Formatting.count($0)) 部" } ?? label
-    }
-}

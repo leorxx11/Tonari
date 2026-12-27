@@ -42,8 +42,20 @@ final class FanzaDiscoverStore {
         lists[list] ?? List()
     }
 
-    func remember(_ work: Work, for ref: FanzaWorkRef) {
-        works[ref] = work
+    /// Reads a work live, finding its cid first when only the 番号 is known.
+    func open(_ ref: FanzaWorkRef) async throws {
+        let server = try TonariServer.configured()
+        let cid: String
+        switch ref {
+        case .cid(let id):
+            cid = id
+        case .number(let number):
+            guard let first = try await server.match(number).candidates.first else {
+                throw Fanza.Failure("FANZA 上没有 \(number) 的数字版")
+            }
+            cid = first.cid
+        }
+        works[ref] = Work.fanzaOnline(try await server.work(cid))
     }
 
     /// The first page, unless this list was read already.

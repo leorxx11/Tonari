@@ -3,6 +3,7 @@ import TonariCore
 
 enum GalleryImage: Hashable {
     case local(String)
+    case remote(URL)
     /// A picture bundled with a work.
     case file(PreviewFile)
 }
@@ -38,12 +39,12 @@ struct GalleryView: View {
                 .padding(.horizontal, 100)
                 .padding(.vertical, 48)
             HStack {
-                button("上一张", "chevron.left", size: 40) { step(-1) }
+                OverlayButton(title: "上一张", symbol: "chevron.left", size: 40) { step(-1) }
                     .keyboardShortcut(.leftArrow, modifiers: [])
                     .opacity(index > 0 ? 1 : 0)
                     .disabled(index == 0)
                 Spacer()
-                button("下一张", "chevron.right", size: 40) { step(1) }
+                OverlayButton(title: "下一张", symbol: "chevron.right", size: 40) { step(1) }
                     .keyboardShortcut(.rightArrow, modifiers: [])
                     .opacity(index < selection.images.count - 1 ? 1 : 0)
                     .disabled(index == selection.images.count - 1)
@@ -51,7 +52,7 @@ struct GalleryView: View {
             .padding(.horizontal, 36)
         }
         .overlay(alignment: .topTrailing) {
-            button("关闭", "xmark", size: 30, action: close)
+            OverlayButton(title: "关闭", symbol: "xmark", size: 30, action: close)
                 .keyboardShortcut(.cancelAction)
                 .padding(14)
         }
@@ -68,8 +69,16 @@ struct GalleryView: View {
         index += delta
         selection.follow?(index)
     }
+}
 
-    private func button(_ title: String, _ symbol: String, size: CGFloat, action: @escaping () -> Void) -> some View {
+/// A round button over what fills the window.
+struct OverlayButton: View {
+    let title: String
+    let symbol: String
+    let size: CGFloat
+    let action: () -> Void
+
+    var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size * 0.42, weight: .semibold))
@@ -109,6 +118,8 @@ private struct GalleryPicture: View {
         switch image {
         case .local(let path):
             return NSImage(contentsOf: .appData.appending(path: path))
+        case .remote(let url):
+            return await RemoteImages.image(url)
         case .file(let file):
             do {
                 return NSImage(data: try await file.data(database))

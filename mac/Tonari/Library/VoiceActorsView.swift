@@ -13,7 +13,7 @@ struct VoiceActorsView: View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 8)], spacing: 4) {
                 ForEach(shown, id: \.name) { entry in
-                    Button { model.push(.chip(WorkChip(.voiceActor, entry.name))) } label: {
+                    Button { model.push(.voiceActor(entry.name)) } label: {
                         HStack(spacing: 10) {
                             Image(systemName: "person.fill")
                                 .foregroundStyle(.secondary)
@@ -78,7 +78,7 @@ struct ActressesView: View {
         ScrollView {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 14, alignment: .top)], spacing: 20) {
                 ForEach(shown, id: \.name) { entry in
-                    Button { model.push(.chip(WorkChip(.voiceActor, entry.name))) } label: {
+                    Button { model.push(database.route(to: entry.name, in: .actresses)) } label: {
                         VStack(spacing: 2) {
                             FanzaAvatar(name: entry.name, imageUrl: entry.actress?.imageUrl, size: 84).padding(.bottom, 5)
                             Text(entry.name).fontWeight(.medium)

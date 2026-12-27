@@ -1,13 +1,10 @@
 import AVFoundation
-import AVKit
 import Observation
 import TonariCore
-import UIKit
 
 /// Plays a work's chobit preview on the work page: one track after another,
-/// nothing on the lock screen, gone when the page goes; a preview video
-/// opens in the system player. Starting either pauses whatever the app was
-/// playing, and leaving the app pauses both.
+/// nothing on the lock screen, gone when the page goes. Starting it pauses
+/// whatever the app was playing.
 @Observable
 final class SamplePlayer {
     private(set) var tracks: [ChobitSample.Track] = []
@@ -20,15 +17,8 @@ final class SamplePlayer {
     @ObservationIgnored private let player = AVPlayer()
     @ObservationIgnored private var timeObserver: Any?
     @ObservationIgnored private var endObserver: (any NSObjectProtocol)?
-    @ObservationIgnored private var backgroundObserver: (any NSObjectProtocol)?
 
     init() {
-        backgroundObserver = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.isPlaying else { return }
-                self.pause()
-            }
-        }
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 4), queue: .main) { [weak self] time in
             MainActor.assumeIsolated {
                 guard let self, let duration = self.player.currentItem?.duration.seconds, duration > 0 else { return }
@@ -43,28 +33,6 @@ final class SamplePlayer {
         guard sample.tracks != tracks else { return }
         stop()
         tracks = sample.tracks
-    }
-
-    func play(_ video: ChobitSample.Video, yielding nowPlaying: NowPlaying) {
-        stop()
-        Self.present(video.url, yielding: nowPlaying)
-    }
-
-    /// Full screen in the system player, like a trailer; it stays out of
-    /// the play history.
-    static func present(_ url: URL, yielding nowPlaying: NowPlaying) {
-        nowPlaying.yieldToPreview()
-        let controller = AVPlayerViewController()
-        let preview = AVPlayer(url: url)
-        preview.audiovisualBackgroundPlaybackPolicy = .pauses
-        controller.player = preview
-        // A preview is watched and closed; it shouldn't float on after.
-        controller.allowsPictureInPicturePlayback = false
-        controller.updatesNowPlayingInfoCenter = false
-        let scene = UIApplication.shared.connectedScenes.first as! UIWindowScene
-        var top = scene.keyWindow!.rootViewController!
-        while let presented = top.presentedViewController { top = presented }
-        top.present(controller, animated: true) { controller.player?.play() }
     }
 
     /// Plays `index`, or pauses / resumes it when it's the current one.
@@ -85,7 +53,7 @@ final class SamplePlayer {
         progress = 0
     }
 
-    private func pause() {
+    func pause() {
         player.pause()
         isPlaying = false
     }

@@ -3,7 +3,10 @@ import SwiftUI
 import TonariCore
 
 enum SidebarItem: Hashable {
-    case home
+    case search, home
+    /// What's new on a site.
+    case discover(Catalog)
+    case wishlist
     case works(Catalog)
     case videos, favorites, voiceActors, actresses, history
     case account(RemoteAccount)
@@ -36,11 +39,16 @@ final class MainWindow {
     var showsPlayer = false
     var playerPanel: Panel? = .lyrics
     var gallery: GallerySelection?
+    /// A trailer or preview video, in a window of its own.
+    var preview: PreviewVideo?
     /// The video's window is open.
     var showsVideo = false
     var isImporting = false
     private(set) var importKind = ImportKind.works(.dlsite)
     var serverForm: WebdavForm?
+    var settingsTab = SettingsTab.general
+    /// Bumped to put the cursor in the search field.
+    private(set) var searchRequests = 0
 
     /// The panel on screen, in the player or beside the page.
     var shownPanel: Panel? {
@@ -55,6 +63,15 @@ final class MainWindow {
 
     func toggle(_ panel: Panel) {
         shownPanel = shownPanel == panel ? nil : panel
+    }
+
+    /// Opens the search page, whatever is over it.
+    func search(in model: AppModel) {
+        showsPlayer = false
+        gallery = nil
+        model.libraryPath = NavigationPath()
+        selection = .search
+        searchRequests += 1
     }
 
     /// Shows a work, unless its page is already the one open.

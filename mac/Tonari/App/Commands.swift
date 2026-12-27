@@ -22,16 +22,35 @@ struct ImportCommand: View {
     }
 }
 
-/// Works whichever player is in front.
+struct SearchCommand: View {
+    let window: MainWindow
+    let model: AppModel
+
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("搜索") {
+            openWindow(id: "main")
+            window.search(in: model)
+        }
+        .keyboardShortcut("f")
+    }
+}
+
+/// Works whichever player is in front, or the preview while one is open.
 struct PlaybackMenu: View {
     let window: MainWindow
     let model: AppModel
     let nowPlaying: NowPlaying
 
     var body: some View {
-        switch nowPlaying.front {
-        case .audio: AudioMenu(window: window, player: nowPlaying.audio)
-        case .video: VideoMenu(model: model, video: nowPlaying.video, step: nowPlaying.audio.prefs.seekStep)
+        if let preview = window.preview {
+            Button("播放 / 暂停", action: preview.toggle).keyboardShortcut(.space, modifiers: [])
+        } else {
+            switch nowPlaying.front {
+            case .audio: AudioMenu(window: window, player: nowPlaying.audio)
+            case .video: VideoMenu(model: model, video: nowPlaying.video, step: nowPlaying.audio.prefs.seekStep)
+            }
         }
     }
 }

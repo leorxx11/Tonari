@@ -1,15 +1,22 @@
 import SwiftUI
 import TonariCore
 
+enum SettingsTab {
+    case general, playback, cloud, sources, server, backup
+}
+
 struct SettingsView: View {
+    @Environment(MainWindow.self) private var window
+
     var body: some View {
-        TabView {
-            Tab("通用", systemImage: "gearshape") { GeneralSettings() }
-            Tab("播放", systemImage: "play") { PlaybackSettings() }
-            Tab("网盘", systemImage: "cloud") { CloudSettings() }
-            Tab("来源", systemImage: "folder") { SourceSettings() }
-            Tab("服务器", systemImage: "server.rack") { ServerSettings() }
-            Tab("备份", systemImage: "archivebox") { BackupSettings() }
+        @Bindable var window = window
+        TabView(selection: $window.settingsTab) {
+            Tab("通用", systemImage: "gearshape", value: SettingsTab.general) { GeneralSettings() }
+            Tab("播放", systemImage: "play", value: SettingsTab.playback) { PlaybackSettings() }
+            Tab("网盘", systemImage: "cloud", value: SettingsTab.cloud) { CloudSettings() }
+            Tab("来源", systemImage: "folder", value: SettingsTab.sources) { SourceSettings() }
+            Tab("服务器", systemImage: "server.rack", value: SettingsTab.server) { ServerSettings() }
+            Tab("备份", systemImage: "archivebox", value: SettingsTab.backup) { BackupSettings() }
         }
         .frame(width: 520)
         .fixedSize(horizontal: false, vertical: true)

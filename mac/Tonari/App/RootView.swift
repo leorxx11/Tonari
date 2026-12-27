@@ -19,6 +19,8 @@ struct RootView: View {
             PageStack(root: window.selection)
                 .id(window.selection)
         }
+        // Around the split view: pages pushed in it miss what its columns set.
+        .modifier(SiteMarksReader())
         .inspector(isPresented: Binding(get: { window.panel != nil }, set: { if !$0 { window.panel = nil } })) {
             PlayerPanel(panel: window.panel)
                 .inspectorColumnWidth(min: 260, ideal: 310, max: 420)

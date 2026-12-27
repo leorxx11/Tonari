@@ -14,7 +14,7 @@ extension Fanza {
         let (bytes, response) = try await URLSession.shared.bytes(for: request)
         bytes.task.cancel()
         let status = (response as! HTTPURLResponse).statusCode
-        if status == 403 { throw Failure("预览只能用日本网络播放，请让手机走日本出口后再试") }
+        if status == 403 { throw Failure("预览只能用日本网络播放，请切到日本出口后再试") }
         guard status == 200 || status == 206 else { throw Failure("预览打不开：HTTP \(status)") }
     }
 }

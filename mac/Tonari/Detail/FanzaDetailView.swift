@@ -32,7 +32,7 @@ struct FanzaDetailView: View {
                 let work = snapshot.work
                 VStack(alignment: .leading, spacing: 0) {
                     header(snapshot)
-                    if !isWide { FactLine(facts: facts(work)) }
+                    if !isWide { FactLine(facts: WorkFact.fanza(work)) }
                     WorkTags(work: work)
                     videoSection(snapshot).padding(.top, 20)
                     FanzaCastSection(work: work)
@@ -86,48 +86,21 @@ struct FanzaDetailView: View {
     private func header(_ snapshot: Snapshot) -> some View {
         let work = snapshot.work
         let images = work.sampleImageLocalPaths
-        return HStack(alignment: .top, spacing: isWide ? 22 : 18) {
+        return WorkHeader(facts: WorkFact.fanza(work), isWide: isWide) {
             CoverPager(
-                images: images, seed: productId,
-                ratio: FanzaGallery.frameRatio(images.first.flatMap(ThumbnailCache.shared.pixelSize)), contentMode: .fill, index: $coverIndex
-            )
+                images: images.map(GalleryImage.local), seed: productId,
+                ratio: FanzaGallery.frameRatio(images.first.flatMap(ThumbnailCache.shared.pixelSize)), index: $coverIndex
+            ) {
+                LocalImage(path: images[$0])
+            }
             .frame(width: isWide ? 300 : 230)
-            VStack(alignment: .leading, spacing: 0) {
-                status(work)
-                FanzaBadges(detail: work.fanzaDetail).padding(.bottom, work.fanzaDetail == nil ? 0 : 7)
-                Text(work.displayTitle)
-                    .font(.system(size: isWide ? 18 : 16, weight: .bold))
-                    .lineLimit(3)
-                    .textSelection(.enabled)
-                    .help(work.title)
-                if !work.voiceActors.isEmpty {
-                    FlowLayout(spacing: 0, lineSpacing: 2) {
-                        ForEach(Array(work.voiceActors.prefix(Self.castShown).enumerated()), id: \.offset) { index, name in
-                            Button((index > 0 ? "、" : "") + name) { model.push(.chip(WorkChip(.voiceActor, name))) }
-                        }
-                        if work.voiceActors.count > Self.castShown { Text(" 等 \(work.voiceActors.count) 位") }
-                    }
-                    .font(.system(size: 14))
-                    .foregroundStyle(Color.seal)
-                    .padding(.top, 6)
-                }
-                credits(work).padding(.top, 4)
-                Spacer(minLength: 12)
-                playButtons(snapshot)
-            }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if isWide, !facts(work).isEmpty {
-                Divider()
-                FactColumn(facts: facts(work))
-            }
+        } info: {
+            status(work)
+            FanzaTitle(work: work, isWide: isWide)
+            Spacer(minLength: 12)
+            playButtons(snapshot)
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.bottom, 14)
     }
-
-    /// The rest of a long cast is in its own section.
-    private static let castShown = 6
 
     @ViewBuilder private func status(_ work: Work) -> some View {
         Group {
@@ -143,19 +116,6 @@ struct FanzaDetailView: View {
         .padding(.bottom, 7)
     }
 
-    private func credits(_ work: Work) -> some View {
-        let chips = [work.circleName.map { WorkChip(.circle, $0) }, work.seriesName.map { WorkChip(.series, $0) }]
-            .compactMap(\.self).filter { !$0.value.isEmpty }
-        return HStack(spacing: 0) {
-            ForEach(Array(chips.enumerated()), id: \.offset) { index, chip in
-                if index > 0 { Text(" · ") }
-                Button(chip.value) { model.push(.chip(chip)) }
-            }
-        }
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
-    }
-
     private func playButtons(_ snapshot: Snapshot) -> some View {
         let target = snapshot.videos.first { $0.id == snapshot.playTarget }
         let work = snapshot.work
@@ -165,26 +125,15 @@ struct FanzaDetailView: View {
             }
             .buttonStyle(PillButtonStyle(kind: .solid))
             .disabled(target == nil)
+            if let cid = work.fanzaContentId, let detail = work.fanzaDetail {
+                FanzaPreviewButton(cid: cid, hasMovie: detail.hasSampleMovie)
+            }
             Button(work.isFavorite ? "取消收藏" : "添加收藏", systemImage: work.isFavorite ? "heart.fill" : "heart") {
                 try! database.setFavorite(productId, !work.isFavorite)
             }
             .labelStyle(.iconOnly)
             .buttonStyle(PillButtonStyle())
         }
-    }
-
-    private func facts(_ work: Work) -> [WorkFact] {
-        let rank = [("周榜", work.rankWeek), ("月榜", work.rankMonth)]
-            .compactMap { label, rank in rank.map { (label, $0) } }.min { $0.1 < $1.1 }
-        let detail = work.fanzaDetail
-        return WorkFact.list([
-            ("评分", work.rating.map { $0.formatted(.number.precision(.fractionLength(2))) + (work.ratingCount.map { " (\(Formatting.count($0)))" } ?? "") }),
-            ("收藏", work.wishlistCount.map(Formatting.count)),
-            ("排名", rank.map { "\($0.0)第 \($0.1) 名" }),
-            ("配信", detail.map { Formatting.slashDate($0.deliveryStartAt, in: Fanza.timeZone) }),
-            ("时长", detail.flatMap { $0.durationSeconds > 0 ? "\($0.durationSeconds / 60) 分钟" : nil }),
-            ("片商", work.circleName),
-        ])
     }
 
     // MARK: - Videos

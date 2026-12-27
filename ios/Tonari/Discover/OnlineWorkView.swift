@@ -2,39 +2,40 @@ import SwiftUI
 import TonariCore
 
 /// A DLsite work outside the library, laid out like the library's work page;
-/// nothing enters the library and images load over the network. A work
-/// opened before shows from disk; after a day its sales, rating and price
-/// are fetched again (the rest hardly changes), and pull to refresh fetches
-/// everything. The description
-/// starts open: the page is one lazy stack with a row per paragraph, so a
-/// long description lays out only as it scrolls in. The chobit preview's
-/// tracks play in the page; its videos open in the system player.
+/// nothing enters the library and images load over the network. The
+/// description starts open: the page is one lazy stack with a row per
+/// paragraph, so a long description lays out only as it scrolls in. The
+/// chobit preview's tracks play in the page; its videos open in the system
+/// player.
 struct OnlineWorkView: View {
-    let productId: String
-
     @Environment(AppModel.self) private var model
     @Environment(EnrichmentQueue.self) private var enrichment
     @Environment(PlaybackController.self) private var player
     @Environment(VideoController.self) private var video
     @Environment(NowPlaying.self) private var nowPlaying
     @Environment(\.appDatabase) private var database
-    @State private var samples = SamplePlayer()
-    @State private var work: Work?
-    @State private var error: String?
+    @State private var online: OnlineWork
     @State private var owned = false
     @State private var wanted = false
 
+    private var productId: String { online.productId }
+    private var samples: SamplePlayer { online.samples }
+
+    init(productId: String) {
+        _online = State(initialValue: OnlineWork(productId: productId))
+    }
+
     var body: some View {
         Group {
-            if let work {
+            if let work = online.work {
                 page(work)
-            } else if let error {
+            } else if let error = online.error {
                 ContentUnavailableView {
                     Label("加载失败", systemImage: "wifi.exclamationmark")
                 } description: {
                     Text(error)
                 } actions: {
-                    Button("重试") { Task { await load() } }
+                    Button("重试") { Task { await online.load(with: enrichment.service) } }
                 }
             } else {
                 ProgressView()
@@ -53,7 +54,7 @@ struct OnlineWorkView: View {
                 }
             }
         }
-        .task { await load() }
+        .task { await online.load(with: enrichment.service) }
         .onDisappear { samples.stop() }
         // The preview and the app's players never sound together: starting
         // the preview pauses them, and either of them starting ends it.
@@ -69,53 +70,6 @@ struct OnlineWorkView: View {
                 owned = $0.0
                 wanted = $0.1
             }
-        }
-    }
-
-    static let statsStaleAfter: TimeInterval = 24 * 3600
-
-    private func load() async {
-        error = nil
-        guard let cached = OnlineWorkCache.work(productId) else { return await reload(fresh: false) }
-        if work == nil { work = cached.work }
-        if let sample = OnlineWorkCache.sample(productId) {
-            samples.load(sample)
-        } else {
-            await loadSample()
-        }
-        guard Date.now.timeIntervalSince(cached.savedAt) > Self.statsStaleAfter else { return }
-        do {
-            let fresh = try await enrichment.service.refreshStats(of: cached.work)
-            work = fresh
-            OnlineWorkCache.save(fresh)
-        } catch {
-            DiagnosticLog.shared.write("discover", "stats_failed", ["productId": productId, "error": "\(error)"])
-        }
-    }
-
-    /// The whole work and its preview, fetched side by side so the preview
-    /// doesn't pop in after everything else. `fresh` skips the server's cache.
-    private func reload(fresh skipCache: Bool) async {
-        async let sample: Void = loadSample()
-        do {
-            let fresh = try await enrichment.service.preview(productId, fresh: skipCache)
-            work = fresh
-            OnlineWorkCache.save(fresh)
-        } catch {
-            DiagnosticLog.shared.write("discover", "work_failed", ["productId": productId, "error": "\(error)"])
-            if work == nil { self.error = error.localizedDescription }
-        }
-        await sample
-    }
-
-    /// "None" is kept too, so a work without a preview isn't asked again.
-    private func loadSample() async {
-        do {
-            let sample = try await TonariServer.configured().dlsiteSample(productId)
-            samples.load(sample)
-            OnlineWorkCache.save(sample, for: productId)
-        } catch {
-            DiagnosticLog.shared.write("discover", "sample_failed", ["productId": productId, "error": "\(error)"])
         }
     }
 
@@ -146,7 +100,7 @@ struct OnlineWorkView: View {
                     WorkCreditsSection(work: work)
                 }
                 .padding(.top, 10)
-                .environment(\.chipRoute) { Self.route($0, in: work) }
+                .environment(\.chipRoute, online.route)
                 if let html = work.descriptionHtml, let items = try? WorkDescription.parse(html), !items.isEmpty {
                     Text("简介").font(.title3.bold()).padding(.top, 10)
                     ForEach(Array(items.enumerated()), id: \.offset) { _, item in
@@ -167,7 +121,7 @@ struct OnlineWorkView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
         }
-        .refreshable { await reload(fresh: true) }
+        .refreshable { await online.reload(fresh: true, with: enrichment.service) }
     }
 
     /// 心愿单 · DLsite, where the library page has shuffle · play · favorite.
@@ -334,23 +288,6 @@ struct OnlineWorkView: View {
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .lineLimit(1)
-        }
-    }
-
-    /// Tags, series and creators lead to DLsite's lists. A tag DLsite gave
-    /// no id for can't be searched there, so it opens the library's instead.
-    private static func route(_ chip: WorkChip, in work: Work) -> Route {
-        switch chip.kind {
-        case .genre:
-            work.genresJson.first { $0.name == chip.value }?.id.map { .catalog(.genre(id: $0, name: chip.value)) } ?? .chip(chip)
-        case .series:
-            work.seriesId.map { .catalog(.series(id: $0, name: chip.value)) } ?? .chip(chip)
-        case .circle:
-            .catalog(.circle(chip.value))
-        case .voiceActor:
-            .voiceActor(chip.value)
-        case .scenarioWriter, .illustrator, .musician:
-            .catalog(.creator(chip.value))
         }
     }
 }

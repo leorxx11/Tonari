@@ -81,23 +81,8 @@ struct HomeView: View {
 
     @ViewBuilder private func shelf(_ title: String, _ works: [Work], route: Route, media: LibraryMedia) -> some View {
         if !works.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                Button { model.push(route) } label: {
-                    HStack(spacing: 4) {
-                        Text(title).font(.title3.bold())
-                        Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                    }
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 24)
-                ScrollView(.horizontal) {
-                    LazyHStack(alignment: .top, spacing: 16) {
-                        ForEach(works) { WorkTile(work: $0, media: media[$0]).frame(width: 168) }
-                    }
-                }
-                .scrollIndicators(.hidden)
-                .contentMargins(.horizontal, 24, for: .scrollContent)
+            Shelf(title: title) { model.push(route) } tiles: {
+                ForEach(works) { WorkTile(work: $0, media: media[$0]).frame(width: 168) }
             }
         }
     }

@@ -181,13 +181,6 @@ struct EmptyListRow: View {
     }
 }
 
-/// Product ids in the library, to mark what's already owned.
-enum LibraryIds {
-    nonisolated static func fetch(_ db: Database) throws -> Set<String> {
-        try Set(String.fetchAll(db, sql: "SELECT product_id FROM works WHERE is_removed = 0"))
-    }
-}
-
 /// Rank, cover, two-line title, credits, price and sales.
 struct CatalogRow: View {
     let item: CatalogItem
@@ -305,13 +298,6 @@ struct RemoteCover: View {
                 }
             }
             .clipShape(.rect(cornerRadius: cornerRadius))
-    }
-}
-
-extension CatalogItem {
-    /// Circle · voice actors, whichever the list gave.
-    var creditLine: String {
-        ([circle].compactMap(\.self) + voiceActors.prefix(2)).joined(separator: " · ")
     }
 }
 

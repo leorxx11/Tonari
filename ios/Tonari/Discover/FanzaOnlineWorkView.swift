@@ -10,7 +10,6 @@ struct FanzaOnlineWorkView: View {
     @Environment(AppModel.self) private var model
     @Environment(NowPlaying.self) private var nowPlaying
     @Environment(\.appDatabase) private var database
-    @State private var work: Work?
     @State private var error: String?
     @State private var owned = false
     @State private var wanted = false
@@ -19,7 +18,7 @@ struct FanzaOnlineWorkView: View {
     @Namespace private var galleryZoom
 
     var body: some View {
-        let work = work ?? model.fanzaDiscover.works[ref]
+        let work = model.fanzaDiscover.works[ref]
         Group {
             if let work {
                 page(work)
@@ -70,20 +69,7 @@ struct FanzaOnlineWorkView: View {
     private func load() async {
         error = nil
         do {
-            let server = try TonariServer.configured()
-            let cid: String
-            switch ref {
-            case .cid(let id):
-                cid = id
-            case .number(let number):
-                guard let first = try await server.match(number).candidates.first else {
-                    throw Fanza.Failure("FANZA 上没有 \(number) 的数字版")
-                }
-                cid = first.cid
-            }
-            let fetched = Work.fanzaOnline(try await server.work(cid))
-            model.fanzaDiscover.remember(fetched, for: ref)
-            work = fetched
+            try await model.fanzaDiscover.open(ref)
         } catch {
             self.error = error.localizedDescription
         }

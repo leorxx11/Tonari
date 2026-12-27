@@ -17,7 +17,7 @@ struct CategoryBrowseView: View {
         List(shown, id: \.name) { entry in
             Button { model.push(database.route(to: entry.name, in: category)) } label: {
                 HStack(spacing: 14) {
-                    Image(systemName: SearchView.symbol(kind))
+                    Image(systemName: kind.systemImage)
                         .font(.title3)
                         .foregroundStyle(.secondary)
                         .frame(width: 44, height: 44)

@@ -95,6 +95,8 @@ struct WorkTile: View {
     let media: WorkMedia
     var shape = CoverShape.landscape
     var collectionId: String?
+    /// Told as the work's page opens.
+    var opened: () -> Void = {}
 
     @Environment(AppModel.self) private var model
     @Environment(PlaybackController.self) private var player
@@ -103,7 +105,10 @@ struct WorkTile: View {
     @State private var hovering = false
 
     var body: some View {
-        Button { model.push(.work(work.productId)) } label: {
+        Button {
+            opened()
+            model.push(.work(work.productId))
+        } label: {
             VStack(alignment: .leading, spacing: 1) {
                 WorkArtwork(work: work, shape: shape)
                     .aspectRatio(shape.aspectRatio, contentMode: .fit)

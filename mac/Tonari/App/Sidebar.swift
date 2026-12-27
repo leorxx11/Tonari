@@ -16,7 +16,12 @@ struct Sidebar: View {
 
     var body: some View {
         List(selection: Binding(get: { window.selection }, set: { if let item = $0 { select(item) } })) {
+            row(.search, "搜索", "magnifyingglass")
             row(.home, "首页", "house")
+            Section("发现") {
+                ForEach(Catalog.allCases, id: \.self) { row(.discover($0), $0.label, $0.systemImage) }
+                row(.wishlist, "心愿单", "bookmark")
+            }
             Section("资料库") {
                 ForEach(Catalog.allCases, id: \.self) { row(.works($0), $0.label, $0.systemImage) }
                 row(.videos, "视频", "film")

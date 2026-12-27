@@ -3,13 +3,13 @@ import TonariCore
 
 /// The cover and samples in one frame: swipe on a trackpad, or the arrows
 /// that show under the pointer. Clicking fills the window with the picture.
-struct CoverPager: View {
-    let images: [String]
+struct CoverPager<Picture: View>: View {
+    let images: [GalleryImage]
     let seed: String
     var ratio: CGFloat = 4 / 3
-    /// How a picture of another shape sits in the frame.
-    var contentMode = ContentMode.fit
     @Binding var index: Int?
+    /// A picture at its place in `images`, filling the frame.
+    @ViewBuilder let picture: (Int) -> Picture
 
     @Environment(MainWindow.self) private var window
     @State private var hovering = false
@@ -18,12 +18,12 @@ struct CoverPager: View {
         let current = index ?? 0
         ScrollView(.horizontal) {
             LazyHStack(spacing: 0) {
-                ForEach(Array(images.enumerated()), id: \.offset) { offset, path in
-                    LocalImage(path: path, contentMode: contentMode)
+                ForEach(images.indices, id: \.self) { offset in
+                    picture(offset)
                         .containerRelativeFrame([.horizontal, .vertical])
                         .contentShape(.rect)
                         .onTapGesture {
-                            window.gallery = GallerySelection(images: images.map(GalleryImage.local), index: offset) { index = $0 }
+                            window.gallery = GallerySelection(images: images, index: offset) { index = $0 }
                         }
                         .id(offset)
                 }

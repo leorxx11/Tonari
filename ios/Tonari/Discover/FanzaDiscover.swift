@@ -191,38 +191,6 @@ struct FanzaListContent<Header: View>: View {
     }
 }
 
-extension FanzaList {
-    var title: String {
-        switch self {
-        case .ranking: "排行榜"
-        case .newReleases: "新作"
-        case .sale: "特价中"
-        case .search(let word, _): word
-        case .actress: "女优作品"
-        }
-    }
-
-    var isRanking: Bool {
-        if case .ranking = self { true } else { false }
-    }
-}
-
-extension FanzaListItem {
-    func isOwned(in library: Set<String>) -> Bool {
-        number.map(library.contains) ?? false
-    }
-
-    /// The library's page for a work it holds, else FANZA's, read live.
-    func route(in library: Set<String>) -> Route {
-        isOwned(in: library) ? .work(number!) : .fanzaOnlineWork(.cid(cid))
-    }
-
-    /// 番号 · VR · the first two actresses.
-    var creditLine: String {
-        ([number, contentType == "vr" ? "VR" : nil].compactMap(\.self) + actresses.prefix(2)).joined(separator: " · ")
-    }
-}
-
 /// Rank, poster, two-line title, credits, price, then rating and the
 /// sale's end.
 struct FanzaRow: View {

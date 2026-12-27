@@ -13,6 +13,7 @@ struct TonariApp: App {
     @State private var video: VideoController
     @State private var nowPlaying: NowPlaying
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
     @AppStorage(Appearance.preferenceKey) private var appearance = Appearance.system
     private let database: AppDatabase
 
@@ -29,9 +30,12 @@ struct TonariApp: App {
         model.tab = .library
         let enrichment = EnrichmentQueue(database: database)
         Task { [database] in
+            async let lists: Void = model.discover.refreshStale()
+            async let fanzaLists: Void = model.fanzaDiscover.refreshStale()
             await WorkImages.prune(database)
             await LocalImport(database: database).rescanFlaggedLocalWorks()
             await enrichment.runPending()
+            _ = await (lists, fanzaLists)
         }
         let player = PlaybackController(database: database)
         let video = VideoController(database: database, sleep: player.sleep)
@@ -80,6 +84,9 @@ struct TonariApp: App {
             CommandGroup(replacing: .newItem) {
                 ImportCommand(window: window, model: model)
             }
+            CommandGroup(after: .pasteboard) {
+                SearchCommand(window: window, model: model)
+            }
             CommandMenu("播放") {
                 PlaybackMenu(window: window, model: model, nowPlaying: nowPlaying)
             }
@@ -104,6 +111,20 @@ struct TonariApp: App {
         // A video started from the bar or a media key still needs its picture.
         .onChange(of: video.isPlaying || video.isLoading) { _, starting in
             if starting && !window.showsVideo { openWindow(id: "video") }
+        }
+
+        Window("预览", id: "preview") {
+            withAppState(PreviewWindow())
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowResizability(.contentMinSize)
+        .defaultSize(width: 960, height: 540)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+        // It opens with a preview, not from the Window menu.
+        .commandsRemoved()
+        .onChange(of: window.preview.map(ObjectIdentifier.init)) { _, preview in
+            if preview == nil { dismissWindow(id: "preview") } else { openWindow(id: "preview") }
         }
 
         Settings {

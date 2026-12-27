@@ -37,7 +37,10 @@ struct PageStack: View {
 
     @ViewBuilder private func page(_ item: SidebarItem) -> some View {
         switch item {
+        case .search: SearchView()
         case .home: HomeView()
+        case .discover(let site): DiscoverView(site: site)
+        case .wishlist: WishlistView()
         case .works(let catalog): WorksView(catalog: catalog)
         case .videos: VideoLibraryView()
         case .favorites: CollectionDetailView(collectionId: nil)
@@ -64,6 +67,12 @@ struct PageStack: View {
         case .shelf(let shelf): ShelfWorksView(shelf: shelf)
         case .playHistory: PlayHistoryView()
         case .remoteFolder(let stack): CloudFolderView(stack: stack)
+        case .catalog(let query): CatalogListView(query: query)
+        case .onlineWork(let id): OnlineWorkView(productId: id)
+        case .fanzaList(let list): FanzaListView(list: list)
+        case .fanzaOnlineWork(let ref): FanzaOnlineWorkView(ref: ref)
+        case .voiceActor(let name): VoiceActorView(name: name)
+        case .fanzaActress(let actress): FanzaActressView(actress: actress)
         default: fatalError("No page for \(route)")
         }
     }

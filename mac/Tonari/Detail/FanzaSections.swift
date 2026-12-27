@@ -1,7 +1,52 @@
 import SwiftUI
 import TonariCore
 
-/// Each actress with her photo; clicking one lists her works in the library.
+/// Badges, title, cast, then maker and series.
+struct FanzaTitle: View {
+    let work: Work
+    let isWide: Bool
+
+    @Environment(AppModel.self) private var model
+
+    /// The rest of a long cast is in its own section.
+    private static let castShown = 6
+
+    var body: some View {
+        FanzaBadges(detail: work.fanzaDetail).padding(.bottom, work.fanzaDetail == nil ? 0 : 7)
+        Text(work.displayTitle)
+            .font(.system(size: isWide ? 18 : 16, weight: .bold))
+            .lineLimit(3)
+            .textSelection(.enabled)
+            .help(work.title)
+        if let actresses = work.fanzaDetail?.actresses, !actresses.isEmpty {
+            FlowLayout(spacing: 0, lineSpacing: 2) {
+                ForEach(Array(actresses.prefix(Self.castShown).enumerated()), id: \.offset) { index, actress in
+                    Button((index > 0 ? "、" : "") + actress.name) { model.push(.fanzaActress(actress)) }
+                }
+                if actresses.count > Self.castShown { Text(" 等 \(actresses.count) 位") }
+            }
+            .font(.system(size: 14))
+            .foregroundStyle(Color.seal)
+            .padding(.top, 6)
+        }
+        credits.padding(.top, 4)
+    }
+
+    private var credits: some View {
+        let chips = [work.circleName.map { WorkChip(.circle, $0) }, work.seriesName.map { WorkChip(.series, $0) }]
+            .compactMap(\.self).filter { !$0.value.isEmpty }
+        return HStack(spacing: 0) {
+            ForEach(Array(chips.enumerated()), id: \.offset) { index, chip in
+                if index > 0 { Text(" · ") }
+                Button(chip.value) { model.push(.chip(chip)) }
+            }
+        }
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+    }
+}
+
+/// Each actress with her photo; clicking one opens her page.
 struct FanzaCastSection: View {
     let work: Work
 
@@ -13,7 +58,7 @@ struct FanzaCastSection: View {
                 Text("出演").font(.title3.bold())
                 FlowLayout(spacing: 16, lineSpacing: 14) {
                     ForEach(actresses) { actress in
-                        Button { model.push(.chip(WorkChip(.voiceActor, actress.name))) } label: {
+                        Button { model.push(.fanzaActress(actress)) } label: {
                             VStack(spacing: 5) {
                                 FanzaAvatar(name: actress.name, imageUrl: actress.imageUrl, size: 64)
                                 Text(actress.name).lineLimit(1)
